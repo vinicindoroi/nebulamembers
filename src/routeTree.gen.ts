@@ -35,6 +35,7 @@ import { Route as AppProfileRouteImport } from './routes/_app.profile'
 import { Route as AppSavedRouteImport } from './routes/_app.saved'
 import { Route as AppScheduleRouteImport } from './routes/_app.schedule'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as AppStripeHealthRouteImport } from './routes/_app.stripe-health'
 import { Route as AppTranscriptRouteImport } from './routes/_app.transcript'
 import { Route as AppUptimeRouteImport } from './routes/_app.uptime'
 import { Route as AdminAccessRouteImport } from './routes/admin.access'
@@ -191,6 +192,11 @@ const AppScheduleRoute = AppScheduleRouteImport.update({
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStripeHealthRoute = AppStripeHealthRouteImport.update({
+  id: '/stripe-health',
+  path: '/stripe-health',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTranscriptRoute = AppTranscriptRouteImport.update({
@@ -363,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/saved': typeof AppSavedRoute
   '/schedule': typeof AppScheduleRoute
   '/settings': typeof AppSettingsRoute
+  '/stripe-health': typeof AppStripeHealthRoute
   '/transcript': typeof AppTranscriptRoute
   '/uptime': typeof AppUptimeRoute
   '/admin/access': typeof AdminAccessRoute
@@ -418,6 +425,7 @@ export interface FileRoutesByTo {
   '/saved': typeof AppSavedRoute
   '/schedule': typeof AppScheduleRoute
   '/settings': typeof AppSettingsRoute
+  '/stripe-health': typeof AppStripeHealthRoute
   '/transcript': typeof AppTranscriptRoute
   '/uptime': typeof AppUptimeRoute
   '/admin/access': typeof AdminAccessRoute
@@ -475,6 +483,7 @@ export interface FileRoutesById {
   '/_app/saved': typeof AppSavedRoute
   '/_app/schedule': typeof AppScheduleRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_app/stripe-health': typeof AppStripeHealthRoute
   '/_app/transcript': typeof AppTranscriptRoute
   '/_app/uptime': typeof AppUptimeRoute
   '/admin/access': typeof AdminAccessRoute
@@ -532,6 +541,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/schedule'
     | '/settings'
+    | '/stripe-health'
     | '/transcript'
     | '/uptime'
     | '/admin/access'
@@ -587,6 +597,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/schedule'
     | '/settings'
+    | '/stripe-health'
     | '/transcript'
     | '/uptime'
     | '/admin/access'
@@ -643,6 +654,7 @@ export interface FileRouteTypes {
     | '/_app/saved'
     | '/_app/schedule'
     | '/_app/settings'
+    | '/_app/stripe-health'
     | '/_app/transcript'
     | '/_app/uptime'
     | '/admin/access'
@@ -876,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/stripe-health': {
+      id: '/_app/stripe-health'
+      path: '/stripe-health'
+      fullPath: '/stripe-health'
+      preLoaderRoute: typeof AppStripeHealthRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/transcript': {
       id: '/_app/transcript'
       path: '/transcript'
@@ -1103,6 +1122,7 @@ interface AppRouteChildren {
   AppSavedRoute: typeof AppSavedRoute
   AppScheduleRoute: typeof AppScheduleRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppStripeHealthRoute: typeof AppStripeHealthRoute
   AppTranscriptRoute: typeof AppTranscriptRoute
   AppUptimeRoute: typeof AppUptimeRoute
 }
@@ -1123,6 +1143,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSavedRoute: AppSavedRoute,
   AppScheduleRoute: AppScheduleRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppStripeHealthRoute: AppStripeHealthRoute,
   AppTranscriptRoute: AppTranscriptRoute,
   AppUptimeRoute: AppUptimeRoute,
 }

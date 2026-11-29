@@ -175,3 +175,80 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
       throw new Error("Não foi possível buscar seu histórico na Stripe agora.");
     }
   });
+
+/** Saúde da conta: contestações, estornos, alertas de fraude, saldo e saques (somente leitura). */
+export const getStripeHealth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertApproved(context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from(TABLE)
+      .select("key_ciphertext, account_name, livemode")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error((error as any).message);
+    if (!row) return { connected: false as const };
+    const r = row as { key_ciphertext: string; account_name: string | null; livemode: boolean };
+
+    const { decryptStripeKey } = await import("./stripe-crypto.server");
+    const { createStripeReader, StripeError } = await import("./stripe-api.server");
+    const { computeHealth, summarizeBalance, mapPayouts } = await import("./stripe-health");
+    const { stripeGet } = createStripeReader();
+    const key = await decryptStripeKey(r.key_ciphertext);
+    const missing: string[] = [];
+
+    // Lista paginada; sem permissão (403) vira null e entra em `missing`.
+    const list = async (label: string, path: string, params: Array<[string, string]>, maxPages: number) => {
+      const out: any[] = [];
+      let after: string | undefined;
+      try {
+        for (let p = 0; p < maxPages; p++) {
+          const page = await stripeGet(key, path, [["limit", "100"], ...params, ...(after ? [["starting_after", after] as [string, string]] : [])]);
+          const data = (page?.data ?? []) as any[];
+          out.push(...data);
+          if (!page?.has_more || !data.length) break;
+          after = data[data.length - 1].id;
+        }
+        return out;
+      } catch (e) {
+        if (e instanceof StripeError && e.status === 403) { missing.push(label); return null; }
+        throw e;
+      }
+    };
+    const one = async (label: string, path: string) => {
+      try { return await stripeGet(key, path); } catch (e) {
+        if (e instanceof StripeError && e.status === 403) { missing.push(label); return null; }
+        throw e;
+      }
+    };
+
+    const now = new Date();
+    const monthStart = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) / 1000);
+    const since90 = Math.floor(Date.now() / 1000) - 90 * 86400;
+    try {
+      const [charges, disputes, efws, refunds, account, balance, payouts] = await Promise.all([
+        list("Charges", "/charges", [["created[gte]", String(monthStart)]], 20),
+        list("Disputes", "/disputes", [["created[gte]", String(since90)]], 5),
+        list("Radar (alertas de fraude)", "/radar/early_fraud_warnings", [["created[gte]", String(since90)]], 5),
+        list("Refunds", "/refunds", [["created[gte]", String(monthStart)]], 10),
+        one("Account", "/account"),
+        one("Balance", "/balance"),
+        list("Payouts", "/payouts", [["created[gte]", String(since90)]], 3),
+      ]);
+      return {
+        connected: true as const,
+        accountName: r.account_name,
+        livemode: r.livemode,
+        missing,
+        health: computeHealth({ monthStart, charges, disputes, efws, refunds, account }),
+        balance: summarizeBalance(balance),
+        payouts: payouts ? mapPayouts(payouts).slice(0, 30) : null,
+        syncedAt: new Date().toISOString(),
+      };
+    } catch (e) {
+      if (e instanceof StripeError && e.status === 401) return { connected: true as const, invalidKey: true as const };
+      console.error("stripe-health", e);
+      throw new Error("Não foi possível consultar a saúde da sua Stripe agora.");
+    }
+  });
