@@ -2309,6 +2309,57 @@ export type Database = {
           },
         ]
       }
+      student_stripe_alerts: {
+        Row: {
+          active: boolean
+          code: string
+          first_seen_at: string
+          id: string
+          last_seen_at: string
+          message: string
+          resolved_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          message: string
+          resolved_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          first_seen_at?: string
+          id?: string
+          last_seen_at?: string
+          message?: string
+          resolved_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_stripe_alerts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_stripe_alerts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_stripe_connections: {
         Row: {
           account_name: string | null
@@ -2316,6 +2367,7 @@ export type Database = {
           key_ciphertext: string
           key_last4: string
           livemode: boolean
+          monitor_checked_at: string | null
           updated_at: string
           user_id: string
         }
@@ -2325,6 +2377,7 @@ export type Database = {
           key_ciphertext: string
           key_last4: string
           livemode?: boolean
+          monitor_checked_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2334,6 +2387,7 @@ export type Database = {
           key_ciphertext?: string
           key_last4?: string
           livemode?: boolean
+          monitor_checked_at?: string | null
           updated_at?: string
           user_id?: string
         }

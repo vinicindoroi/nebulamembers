@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { accountAlerts, connectionAlert } from "../src/lib/stripe-alerts.ts";
+assert.deepEqual(accountAlerts({ charges_enabled: false }).map(a => a.code), ["charges_disabled"]);
+assert.deepEqual(accountAlerts({ payouts_enabled: false }).map(a => a.code), ["payouts_disabled"]);
+assert.deepEqual(accountAlerts({ requirements: { disabled_reason: "rejected.fraud" } }).map(a => a.code), ["account_restricted"]);
+assert.deepEqual(accountAlerts({ requirements: { currently_due: ["business_profile.url"] } }).map(a => a.code), ["requirements_due"]);
+assert.deepEqual(accountAlerts(null), []);
+assert.deepEqual(accountAlerts({ charges_enabled: true, payouts_enabled: true }), []);
+assert.equal(connectionAlert(401)?.code, "key_invalid");
+assert.equal(connectionAlert(403)?.code, "charges_permission");
+assert.equal(connectionAlert(500)?.code, "stripe_unavailable");
+assert.equal(connectionAlert(0)?.code, "stripe_unavailable");
+assert.equal(connectionAlert(429), null);
+console.log("stripe-alerts ok");

@@ -9,6 +9,7 @@ import { useAdmin } from "@/hooks/use-admin";
 import { PaymentReminderBanner } from "@/components/PaymentReminderBanner";
 import { StripeSalesPanel } from "@/components/stripe/StripeSalesPanel";
 import { StripeSalesHistory } from "@/components/stripe/StripeSalesHistory";
+import { StripeAlertsBanner } from "@/components/stripe/StripeAlertsBanner";
 import { useScrollReveal, revealDelay } from "@/hooks/use-scroll-reveal";
 import { DashboardMotion } from "@/components/DashboardMotion";
 
@@ -251,6 +252,7 @@ function Dashboard() {
       </header>
 
       <PaymentReminderBanner />
+      <StripeAlertsBanner />
 
       <div data-reveal>
         <StripeSalesPanel mock={mockSales && isAdmin === true} period={salesPeriod} onPeriodChange={setSalesPeriod} />

@@ -36,3 +36,4 @@
 - Keep the member loading screen decorative and independent of auth timing; its client-mounted canvas uses semantic tokens, a 24fps cap, hidden/offscreen pause, and static reduced-motion rendering without fake percentages or minimum wait times.
 - Keep offer recreation guidance client-side in OfferCloneGuide, sourcing references only from the member's accessible offers; copying a prompt never implies an AI call or GitHub deployment.
 - Stripe Health reuses the student's encrypted restricted key via getStripeHealth; metrics/status/simulator math live only in src/lib/stripe-health.ts (tests/stripe-health.mjs), and sections the key can't read (403) are reported as missing instead of failing the page.
+- Stripe monitoring uses server-only restricted-key probes and owner-readable alert rows; new alert episodes notify through a database trigger, missing Account permission is explicit, and transport/auth failures never imply account suspension.

@@ -60,6 +60,7 @@ export const connectStripe = createServerFn({ method: "POST" })
         livemode: key.startsWith("rk_live_"),
         connected_at: now,
         updated_at: now,
+        monitor_checked_at: null,
       } as never,
       { onConflict: "user_id" },
     );
@@ -73,6 +74,9 @@ export const disconnectStripe = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from(TABLE).delete().eq("user_id", context.userId);
     if (error) throw new Error((error as any).message);
+    const { error: alertError } = await supabaseAdmin.from("student_stripe_alerts")
+      .update({ active: false, resolved_at: new Date().toISOString() }).eq("user_id", context.userId).eq("active", true);
+    if (alertError) throw new Error("A Stripe foi desconectada, mas não foi possível encerrar os alertas.");
     return { ok: true };
   });
 

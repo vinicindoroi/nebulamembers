@@ -25,3 +25,5 @@
 - [x] Cancelar a integração Meta e retirar Facebook Ads do Dashboard e das configurações a pedido do usuário.
 - [x] Refinar a tela de carregamento com motion graphics grafite/ciano sem atrasar a entrada.
 - [x] Enriquecer Ofertas com dicas de recriação, prompt personalizado com links disponíveis e orientação para GitHub Pages.
+- [x] Detectar problemas da Stripe e exibir alertas no Dashboard mesmo com Stripe Health fechada; conferência horária e ao abrir o painel.
+- [ ] Enviar alertas Stripe por e-mail — aguardando domínio de envio configurado.

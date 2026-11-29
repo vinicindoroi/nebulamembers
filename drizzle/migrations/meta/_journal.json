@@ -288,6 +288,13 @@
       "when": 1795817973034,
       "tag": "0040_student_meta_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795979580300,
+      "tag": "0041_stripe_account_alerts",
+      "breakpoints": true
     }
   ]
 }

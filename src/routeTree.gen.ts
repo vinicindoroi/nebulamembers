@@ -61,6 +61,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AppCoursesCourseIdRouteImport } from './routes/_app.courses.$courseId'
 import { Route as ApiPublicJobsClosePastCallsRouteImport } from './routes/api/public/jobs/close-past-calls'
 import { Route as ApiPublicJobsGurufuckerRouteImport } from './routes/api/public/jobs/gurufucker'
+import { Route as ApiPublicJobsStripeMonitorRouteImport } from './routes/api/public/jobs/stripe-monitor'
 import { Route as ApiPublicJobsUptimeCheckRouteImport } from './routes/api/public/jobs/uptime-check'
 import { Route as ApiPublicMetaCallbackRouteImport } from './routes/api/public/meta/callback'
 import { Route as ApiPublicTrackerEventWorkspaceIdRouteImport } from './routes/api/public/tracker-event.$workspaceId'
@@ -325,6 +326,12 @@ const ApiPublicJobsGurufuckerRoute = ApiPublicJobsGurufuckerRouteImport.update({
   path: '/api/public/jobs/gurufucker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsStripeMonitorRoute =
+  ApiPublicJobsStripeMonitorRouteImport.update({
+    id: '/api/public/jobs/stripe-monitor',
+    path: '/api/public/jobs/stripe-monitor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsUptimeCheckRoute =
   ApiPublicJobsUptimeCheckRouteImport.update({
     id: '/api/public/jobs/uptime-check',
@@ -395,6 +402,7 @@ export interface FileRoutesByFullPath {
   '/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
+  '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/tracker-event/$workspaceId': typeof ApiPublicTrackerEventWorkspaceIdRoute
@@ -451,6 +459,7 @@ export interface FileRoutesByTo {
   '/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
+  '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/tracker-event/$workspaceId': typeof ApiPublicTrackerEventWorkspaceIdRoute
@@ -509,6 +518,7 @@ export interface FileRoutesById {
   '/_app/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
+  '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/tracker-event/$workspaceId': typeof ApiPublicTrackerEventWorkspaceIdRoute
@@ -567,6 +577,7 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
+    | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
     | '/api/public/meta/callback'
     | '/api/public/tracker-event/$workspaceId'
@@ -623,6 +634,7 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
+    | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
     | '/api/public/meta/callback'
     | '/api/public/tracker-event/$workspaceId'
@@ -680,6 +692,7 @@ export interface FileRouteTypes {
     | '/_app/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
+    | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
     | '/api/public/meta/callback'
     | '/api/public/tracker-event/$workspaceId'
@@ -699,6 +712,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiPublicJobsClosePastCallsRoute: typeof ApiPublicJobsClosePastCallsRoute
   ApiPublicJobsGurufuckerRoute: typeof ApiPublicJobsGurufuckerRoute
+  ApiPublicJobsStripeMonitorRoute: typeof ApiPublicJobsStripeMonitorRoute
   ApiPublicJobsUptimeCheckRoute: typeof ApiPublicJobsUptimeCheckRoute
   ApiPublicMetaCallbackRoute: typeof ApiPublicMetaCallbackRoute
   ApiPublicTrackerEventWorkspaceIdRoute: typeof ApiPublicTrackerEventWorkspaceIdRoute
@@ -1070,6 +1084,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsGurufuckerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/stripe-monitor': {
+      id: '/api/public/jobs/stripe-monitor'
+      path: '/api/public/jobs/stripe-monitor'
+      fullPath: '/api/public/jobs/stripe-monitor'
+      preLoaderRoute: typeof ApiPublicJobsStripeMonitorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/uptime-check': {
       id: '/api/public/jobs/uptime-check'
       path: '/api/public/jobs/uptime-check'
@@ -1212,6 +1233,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiPublicJobsClosePastCallsRoute: ApiPublicJobsClosePastCallsRoute,
   ApiPublicJobsGurufuckerRoute: ApiPublicJobsGurufuckerRoute,
+  ApiPublicJobsStripeMonitorRoute: ApiPublicJobsStripeMonitorRoute,
   ApiPublicJobsUptimeCheckRoute: ApiPublicJobsUptimeCheckRoute,
   ApiPublicMetaCallbackRoute: ApiPublicMetaCallbackRoute,
   ApiPublicTrackerEventWorkspaceIdRoute: ApiPublicTrackerEventWorkspaceIdRoute,
