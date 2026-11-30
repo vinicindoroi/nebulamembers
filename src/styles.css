@@ -1140,13 +1140,6 @@
   border-radius: 9999px;
   pointer-events: none;
   will-change: transform;
-  background-color: #1a1a1a;
-  background-size: 104%;
-  background-position: center;
-  overflow: hidden;
-  box-shadow:
-    inset var(--mx, -6px) var(--my, -5px) 12px color-mix(in oklab, var(--background) 92%, transparent),
-    inset -1px -1px 3px color-mix(in oklab, var(--background) 70%, transparent),
-    0 0 18px color-mix(in oklab, var(--primary) 26%, transparent);
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--foreground) 12%, transparent));
   transition: filter 0.2s linear;
 }
