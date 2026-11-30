@@ -13,6 +13,7 @@ import {
 import { offerLinkLabel, readOfferLinks, readOfferPrompts, type OfferLink, type OfferPrompt } from "@/lib/offer-link";
 import { PromptCard } from "@/components/members/OfferPromptCard";
 import { OfferCloneGuide } from "@/components/members/OfferCloneGuide";
+import { OfferBuilder } from "@/components/members/OfferBuilder";
 import { toast } from "sonner";
 import {
   useMemberOffers,
@@ -73,6 +74,7 @@ function OffersPage() {
           Ofertas e materiais prontos do seu mentor, disponíveis para o seu plano.
         </p>
       </header>
+      <OfferBuilder />
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
         <Input
