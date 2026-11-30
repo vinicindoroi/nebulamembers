@@ -6,10 +6,14 @@ import {
   ShieldCheck,
   Loader2,
   ChevronDown,
+  ChevronRight,
+  ChevronLeft,
   Globe,
   KeyRound,
   Activity,
   CheckCircle2,
+  HelpCircle,
+  Rocket,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type OfferKey = "grok-reviews" | "spot-offer";
+type Step = 1 | 2 | 3;
 
 const OFFER_TEMPLATES: Record<
   OfferKey,
@@ -33,7 +38,7 @@ const OFFER_TEMPLATES: Record<
   "grok-reviews": {
     id: "grok-reviews",
     name: "Grok Reviews",
-    subtitle: "Funil completo + VSLs + Upsells + Tracking",
+    subtitle: "Funil completo com VSLs, Upsells e rastreamento",
     zipPaths: ["/templates/grok-reviews-core.zip", "/templates/grok-reviews-media.zip"],
     outputName: "grok-reviews-pronto.zip",
     up1Path: "/up1/index.html",
@@ -42,7 +47,7 @@ const OFFER_TEMPLATES: Record<
   "spot-offer": {
     id: "spot-offer",
     name: "Spot Rewards",
-    subtitle: "Quiz + VSL + Checkout + Upsells + WebApp",
+    subtitle: "Quiz interativo, VSL, Checkout, Upsells e WebApp",
     zipPaths: ["/templates/spot-offer.zip"],
     outputName: "spot-rewards-pronto.zip",
     up1Path: "/sp/up1/index.html",
@@ -66,24 +71,29 @@ function extractHost(url: string): string {
 }
 
 export function OfferBuilder() {
+  const [step, setStep] = useState<Step>(1);
   const [selectedOffer, setSelectedOffer] = useState<OfferKey>("grok-reviews");
   const [includeWorker, setIncludeWorker] = useState(true);
+  const [showApiTokens, setShowApiTokens] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [lastGenerated, setLastGenerated] = useState<string | null>(null);
 
+  // Passo 1 - Domínios
   const [funnelUrl, setFunnelUrl] = useState("");
   const [checkoutUrl, setCheckoutUrl] = useState("");
+
+  // Passo 2 - Pixels
   const [metaPixelId, setMetaPixelId] = useState("");
-  const [metaCapiToken, setMetaCapiToken] = useState("");
   const [tiktokPixelId, setTiktokPixelId] = useState("");
+  const [metaCapiToken, setMetaCapiToken] = useState("");
   const [tiktokAccessToken, setTiktokAccessToken] = useState("");
+
+  // Passo 3 - Stripe & Extras
   const [stripePk, setStripePk] = useState("");
   const [stripeSk, setStripeSk] = useState("");
-  const [resendApiKey, setResendApiKey] = useState("");
   const [supportEmail, setSupportEmail] = useState("");
-
-  // Avançados (opcionais)
+  const [resendApiKey, setResendApiKey] = useState("");
   const [clarityId, setClarityId] = useState("");
   const [utmifyToken, setUtmifyToken] = useState("");
   const [tracklyWorkspaceId, setTracklyWorkspaceId] = useState("");
@@ -92,6 +102,16 @@ export function OfferBuilder() {
   const [safeBrand, setSafeBrand] = useState("Digital Course Hub");
   const [membersUrl, setMembersUrl] = useState("");
 
+  function goToStep(next: Step) {
+    if (next > 1) {
+      if (!cleanUrl(funnelUrl) || !cleanUrl(checkoutUrl)) {
+        toast.error("Preencha o Domínio do Funil e o Domínio do Checkout antes de avançar.");
+        return;
+      }
+    }
+    setStep(next);
+  }
+
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
 
@@ -99,7 +119,8 @@ export function OfferBuilder() {
     const normalizedCheckout = cleanUrl(checkoutUrl);
 
     if (!normalizedFunnel || !normalizedCheckout) {
-      toast.error("Preencha pelo menos o Domínio do Funil e o Domínio do Checkout.");
+      toast.error("Volte ao Passo 1 e preencha os seus domínios.");
+      setStep(1);
       return;
     }
 
@@ -196,7 +217,7 @@ export function OfferBuilder() {
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 4000);
 
       setLastGenerated(template.outputName);
-      toast.success("Estrutura gerada e configurada com seus dados!");
+      toast.success("Pacote pronto baixado! Siga o guia rápido abaixo para publicar.");
     } catch (err: any) {
       console.error(err);
       toast.error(err?.message || "Erro ao gerar o pacote da oferta.");
@@ -205,8 +226,15 @@ export function OfferBuilder() {
     }
   }
 
+  const stepsInfo = [
+    { num: 1 as Step, label: "1. Oferta e Links", icon: Globe },
+    { num: 2 as Step, label: "2. Seus Pixels", icon: Activity },
+    { num: 3 as Step, label: "3. Stripe e Download", icon: KeyRound },
+  ];
+
   return (
     <section className="overflow-hidden rounded-xl border border-glass-border bg-glass backdrop-blur-xl">
+      {/* Cabeçalho */}
       <div className="border-b border-border/60 bg-primary/5 px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -215,298 +243,415 @@ export function OfferBuilder() {
             </div>
             <div>
               <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                Gerador Automático
+                Montador Guiado
               </span>
               <h2 className="text-lg font-bold tracking-tight">
-                Montar &amp; Baixar Minha Estrutura Pronta
+                Configure e Baixe Sua Oferta em 3 Passos
               </h2>
             </div>
           </div>
           <div className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
             <ShieldCheck className="h-3.5 w-3.5" />
-            100% local no navegador — chaves não são salvas
+            100% seguro no navegador — suas chaves nunca são salvas
           </div>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Escolha a oferta, preencha seus domínios, pixels e chaves da Stripe. O sistema injeta tudo
-          automaticamente nos arquivos e libera o <code>.zip</code> pronto para subir.
-        </p>
+
+        {/* Barra de etapas clicável */}
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          {stepsInfo.map((s) => {
+            const Icon = s.icon;
+            const active = step === s.num;
+            const done = step > s.num;
+            return (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => goToStep(s.num)}
+                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold transition-all sm:text-sm ${
+                  active
+                    ? "border-primary bg-primary/15 text-primary shadow-sm"
+                    : done
+                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                      : "border-border/60 bg-background/30 text-muted-foreground hover:border-primary/40"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{s.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <form onSubmit={handleGenerate} className="space-y-6 p-6">
-        {/* Seleção da oferta */}
-        <div className="space-y-2">
-          <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            1. Escolha a Oferta
-          </Label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(Object.keys(OFFER_TEMPLATES) as OfferKey[]).map((key) => {
-              const item = OFFER_TEMPLATES[key];
-              const active = selectedOffer === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setSelectedOffer(key)}
-                  className={`flex flex-col items-start rounded-lg border p-4 text-left transition-all ${
-                    active
-                      ? "border-primary bg-primary/10 shadow-sm"
-                      : "border-border/70 bg-background/40 hover:border-primary/40"
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="font-semibold">{item.name}</span>
-                    {active && <CheckCircle2 className="h-4 w-4 text-primary" />}
+        {/* PASSO 1: OFERTA E DOMÍNIOS */}
+        {step === 1 && (
+          <div className="space-y-6">
+            <div className="space-y-2.5">
+              <Label className="text-sm font-semibold">Qual oferta você quer subir agora?</Label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(Object.keys(OFFER_TEMPLATES) as OfferKey[]).map((key) => {
+                  const item = OFFER_TEMPLATES[key];
+                  const active = selectedOffer === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedOffer(key)}
+                      className={`flex flex-col items-start rounded-lg border p-4 text-left transition-all ${
+                        active
+                          ? "border-primary bg-primary/10 shadow-sm"
+                          : "border-border/70 bg-background/40 hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between">
+                        <span className="font-semibold">{item.name}</span>
+                        {active && <CheckCircle2 className="h-4 w-4 text-primary" />}
+                      </div>
+                      <span className="mt-1 text-xs text-muted-foreground">{item.subtitle}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ob-funnel-url" className="font-semibold">
+                  Seu Site Principal (Funil) *
+                </Label>
+                <Input
+                  id="ob-funnel-url"
+                  required
+                  placeholder="https://meusite.com"
+                  value={funnelUrl}
+                  onChange={(e) => setFunnelUrl(e.target.value)}
+                />
+                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
+                  Onde o cliente cai ao clicar no anúncio (Quiz e VSL).
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ob-checkout-url" className="font-semibold">
+                  Seu Domínio de Checkout *
+                </Label>
+                <Input
+                  id="ob-checkout-url"
+                  required
+                  placeholder="https://pay.meusite.com"
+                  value={checkoutUrl}
+                  onChange={(e) => setCheckoutUrl(e.target.value)}
+                />
+                <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
+                  Subdomínio onde o Worker da Stripe vai processar o cartão.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <Button type="button" onClick={() => goToStep(2)} className="gap-2">
+                Próximo: Configurar Pixels
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* PASSO 2: PIXELS */}
+        {step === 2 && (
+          <div className="space-y-5">
+            <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-xs text-muted-foreground">
+              <strong className="text-foreground">Dica rápida:</strong> Se você só roda tráfego no
+              Facebook/Meta, pode deixar o TikTok em branco (e vice-versa). Você encontra o ID no
+              Gerenciador de Eventos da sua conta de anúncios.
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ob-meta-pixel" className="font-semibold">
+                  Meta Pixel ID (Facebook / Instagram)
+                </Label>
+                <Input
+                  id="ob-meta-pixel"
+                  placeholder="Ex: 123456789012345"
+                  value={metaPixelId}
+                  onChange={(e) => setMetaPixelId(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Fica em: Gerenciador de Eventos → Configurações → Identificação do conjunto.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ob-tt-pixel" className="font-semibold">
+                  TikTok Pixel ID
+                </Label>
+                <Input
+                  id="ob-tt-pixel"
+                  placeholder="Ex: DBFOK0RC..."
+                  value={tiktokPixelId}
+                  onChange={(e) => setTiktokPixelId(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Fica em: TikTok Ads → Ativos → Eventos → Web Events.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowApiTokens((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+              >
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${showApiTokens ? "rotate-180" : ""}`}
+                />
+                {showApiTokens
+                  ? "Ocultar Tokens de API de Conversão (CAPI)"
+                  : "Tenho Tokens de API de Conversão (CAPI / Events API) — Opcional"}
+              </button>
+
+              {showApiTokens && (
+                <div className="mt-3 grid gap-4 rounded-lg border border-border/60 bg-background/30 p-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-meta-token">Meta CAPI Access Token</Label>
+                    <Input
+                      id="ob-meta-token"
+                      placeholder="EAA..."
+                      value={metaCapiToken}
+                      onChange={(e) => setMetaCapiToken(e.target.value)}
+                    />
                   </div>
-                  <span className="mt-1 text-xs text-muted-foreground">{item.subtitle}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-tt-token">TikTok Events API Token</Label>
+                    <Input
+                      id="ob-tt-token"
+                      placeholder="Token do TikTok"
+                      value={tiktokAccessToken}
+                      onChange={(e) => setTiktokAccessToken(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
-        {/* Domínios */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Globe className="h-3.5 w-3.5 text-primary" />
-            2. Seus Domínios
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-funnel-url">Domínio do Funil *</Label>
-              <Input
-                id="ob-funnel-url"
-                required
-                placeholder="https://seudominio.com"
-                value={funnelUrl}
-                onChange={(e) => setFunnelUrl(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-checkout-url">Domínio do Checkout (Worker) *</Label>
-              <Input
-                id="ob-checkout-url"
-                required
-                placeholder="https://pay.seudominio.com"
-                value={checkoutUrl}
-                onChange={(e) => setCheckoutUrl(e.target.value)}
-              />
+            <div className="flex justify-between pt-2">
+              <Button type="button" variant="outline" onClick={() => setStep(1)} className="gap-2">
+                <ChevronLeft className="h-4 w-4" />
+                Voltar
+              </Button>
+              <Button type="button" onClick={() => goToStep(3)} className="gap-2">
+                Próximo: Stripe e Download
+                <ChevronRight className="h-4 w-4" />
+              </Button>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Pixels */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Activity className="h-3.5 w-3.5 text-primary" />
-            3. Pixels &amp; Conversões (Meta e TikTok)
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-meta-pixel">Meta Pixel ID</Label>
-              <Input
-                id="ob-meta-pixel"
-                placeholder="Ex: 123456789012345"
-                value={metaPixelId}
-                onChange={(e) => setMetaPixelId(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-meta-token">Meta CAPI Access Token</Label>
-              <Input
-                id="ob-meta-token"
-                placeholder="EAA..."
-                value={metaCapiToken}
-                onChange={(e) => setMetaCapiToken(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-tt-pixel">TikTok Pixel ID</Label>
-              <Input
-                id="ob-tt-pixel"
-                placeholder="Ex: DBFOK..."
-                value={tiktokPixelId}
-                onChange={(e) => setTiktokPixelId(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-tt-token">TikTok Events API Token</Label>
-              <Input
-                id="ob-tt-token"
-                placeholder="Token do TikTok Ads"
-                value={tiktokAccessToken}
-                onChange={(e) => setTiktokAccessToken(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Stripe & Suporte */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <KeyRound className="h-3.5 w-3.5 text-primary" />
-              4. Stripe &amp; Suporte (Checkout Worker)
-            </div>
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={includeWorker}
-                onChange={(e) => setIncludeWorker(e.target.checked)}
-                className="h-4 w-4 rounded border-border accent-primary"
-              />
-              Incluir <code>worker-checkout.js</code> no ZIP
-            </label>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-stripe-pk">Stripe Publishable Key (pk_live_...)</Label>
-              <Input
-                id="ob-stripe-pk"
-                placeholder="pk_live_..."
-                value={stripePk}
-                onChange={(e) => setStripePk(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-stripe-sk">Stripe Secret Key (sk_live_...)</Label>
-              <Input
-                id="ob-stripe-sk"
-                type="password"
-                placeholder="sk_live_..."
-                value={stripeSk}
-                onChange={(e) => setStripeSk(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-resend-key">Resend API Key (E-mails / Reembolso)</Label>
-              <Input
-                id="ob-resend-key"
-                type="password"
-                placeholder="re_..."
-                value={resendApiKey}
-                onChange={(e) => setResendApiKey(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ob-support-email">E-mail de Suporte</Label>
-              <Input
-                id="ob-support-email"
-                type="email"
-                placeholder="suporte@seudominio.com"
-                value={supportEmail}
-                onChange={(e) => setSupportEmail(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Configurações Avançadas */}
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowAdvanced((v) => !v)}
-            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <ChevronDown
-              className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
-            />
-            Configurações Avançadas (Trackly, Clarity, UTMify, Safe Page)
-          </button>
-
-          {showAdvanced && (
-            <div className="mt-4 grid gap-4 rounded-lg border border-border/60 bg-background/30 p-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="ob-utmify">UTMify API Token</Label>
-                <Input
-                  id="ob-utmify"
-                  placeholder="Token da UTMify"
-                  value={utmifyToken}
-                  onChange={(e) => setUtmifyToken(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ob-clarity">Microsoft Clarity ID</Label>
-                <Input
-                  id="ob-clarity"
-                  placeholder="Ex: yft2re9p41"
-                  value={clarityId}
-                  onChange={(e) => setClarityId(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ob-trackly-w">Trackly Workspace ID</Label>
-                <Input
-                  id="ob-trackly-w"
-                  placeholder="UUID do Workspace"
-                  value={tracklyWorkspaceId}
-                  onChange={(e) => setTracklyWorkspaceId(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ob-trackly-f">Trackly Funnel ID</Label>
-                <Input
-                  id="ob-trackly-f"
-                  placeholder="UUID do Funil"
-                  value={tracklyFunnelId}
-                  onChange={(e) => setTracklyFunnelId(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ob-safe-brand">Nome da Marca Safe Page (Cloaker)</Label>
-                <Input
-                  id="ob-safe-brand"
-                  placeholder="Digital Course Hub"
-                  value={safeBrand}
-                  onChange={(e) => setSafeBrand(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ob-members-url">URL Área de Membros (Entrega)</Label>
-                <Input
-                  id="ob-members-url"
-                  placeholder="https://membros.seudominio.com"
-                  value={membersUrl}
-                  onChange={(e) => setMembersUrl(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="ob-trk-ep">Endpoint Tracking Custom (opcional)</Label>
-                <Input
-                  id="ob-trk-ep"
-                  placeholder="https://track.seudominio.com/event"
-                  value={trackingEndpoint}
-                  onChange={(e) => setTrackingEndpoint(e.target.value)}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
-          <div className="text-xs text-muted-foreground">
-            {lastGenerated ? (
-              <span className="text-emerald-400">
-                Último pacote gerado: <strong>{lastGenerated}</strong>
+        {/* PASSO 3: STRIPE & DOWNLOAD */}
+        {step === 3 && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-xs text-muted-foreground">
+              <span>
+                <strong className="text-foreground">Onde pegar na Stripe:</strong> Acesse{" "}
+                <em>Desenvolvedores → Chaves de API</em> e copie a chave publicável (
+                <code>pk_live_</code>) e a secreta (<code>sk_live_</code>).
               </span>
-            ) : (
-              <span>Arquivos gerados com seus IDs prontos para upload.</span>
-            )}
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
+                <input
+                  type="checkbox"
+                  checked={includeWorker}
+                  onChange={(e) => setIncludeWorker(e.target.checked)}
+                  className="h-4 w-4 rounded border-border accent-primary"
+                />
+                Incluir arquivo do Checkout (Worker)
+              </label>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ob-stripe-pk" className="font-semibold">
+                  Chave Publicável Stripe (pk_live_...)
+                </Label>
+                <Input
+                  id="ob-stripe-pk"
+                  placeholder="pk_live_..."
+                  value={stripePk}
+                  onChange={(e) => setStripePk(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ob-stripe-sk" className="font-semibold">
+                  Chave Secreta Stripe (sk_live_...)
+                </Label>
+                <Input
+                  id="ob-stripe-sk"
+                  type="password"
+                  placeholder="sk_live_..."
+                  value={stripeSk}
+                  onChange={(e) => setStripeSk(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="ob-support-email" className="font-semibold">
+                  Seu E-mail de Suporte (exibido no rodapé e recibos)
+                </Label>
+                <Input
+                  id="ob-support-email"
+                  type="email"
+                  placeholder="suporte@meusite.com"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${showAdvanced ? "rotate-180" : ""}`}
+                />
+                Configurações Opcionais (Resend, UTMify, Trackly, Clarity, Safe Page)
+              </button>
+
+              {showAdvanced && (
+                <div className="mt-3 grid gap-4 rounded-lg border border-border/60 bg-background/30 p-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-resend-key">Resend API Key (E-mails de Reembolso)</Label>
+                    <Input
+                      id="ob-resend-key"
+                      type="password"
+                      placeholder="re_..."
+                      value={resendApiKey}
+                      onChange={(e) => setResendApiKey(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-utmify">UTMify API Token</Label>
+                    <Input
+                      id="ob-utmify"
+                      placeholder="Token da UTMify"
+                      value={utmifyToken}
+                      onChange={(e) => setUtmifyToken(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-clarity">Microsoft Clarity ID</Label>
+                    <Input
+                      id="ob-clarity"
+                      placeholder="Ex: yft2re9p41"
+                      value={clarityId}
+                      onChange={(e) => setClarityId(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-safe-brand">Nome da Marca Safe Page (Cloaker)</Label>
+                    <Input
+                      id="ob-safe-brand"
+                      placeholder="Digital Course Hub"
+                      value={safeBrand}
+                      onChange={(e) => setSafeBrand(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-trackly-w">Trackly Workspace ID</Label>
+                    <Input
+                      id="ob-trackly-w"
+                      placeholder="UUID do Workspace"
+                      value={tracklyWorkspaceId}
+                      onChange={(e) => setTracklyWorkspaceId(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-trackly-f">Trackly Funnel ID</Label>
+                    <Input
+                      id="ob-trackly-f"
+                      placeholder="UUID do Funil"
+                      value={tracklyFunnelId}
+                      onChange={(e) => setTracklyFunnelId(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-members-url">URL Área de Membros (Entrega)</Label>
+                    <Input
+                      id="ob-members-url"
+                      placeholder="https://membros.meusite.com"
+                      value={membersUrl}
+                      onChange={(e) => setMembersUrl(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ob-trk-ep">Endpoint Tracking Custom</Label>
+                    <Input
+                      id="ob-trk-ep"
+                      placeholder="https://track.meusite.com/event"
+                      value={trackingEndpoint}
+                      onChange={(e) => setTrackingEndpoint(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-4">
+              <Button type="button" variant="outline" onClick={() => setStep(2)} className="gap-2">
+                <ChevronLeft className="h-4 w-4" />
+                Voltar
+              </Button>
+              <Button type="submit" disabled={generating} className="gap-2">
+                {generating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Montando seus arquivos...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4" />
+                    Gerar &amp; Baixar Tudo Pronto (.zip)
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
-          <Button type="submit" disabled={generating} className="gap-2">
-            {generating ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Empacotando Estrutura...
-              </>
-            ) : (
-              <>
-                <Download className="h-4 w-4" />
-                Gerar &amp; Baixar Estrutura (.zip)
-              </>
-            )}
-          </Button>
-        </div>
+        )}
+
+        {/* Guia Pós-Download */}
+        {lastGenerated && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+            <div className="flex items-center gap-2 font-semibold text-emerald-400">
+              <Rocket className="h-4 w-4" />
+              Pronto! O arquivo <code>{lastGenerated}</code> foi baixado. Como colocar no ar:
+            </div>
+            <ol className="mt-2.5 list-inside list-decimal space-y-1.5 text-xs text-muted-foreground">
+              <li>
+                <strong className="text-foreground">Subir o Funil:</strong> Extraia o{" "}
+                <code>.zip</code> e faça upload dos arquivos na <strong>Cloudflare Pages</strong>{" "}
+                (ou Netlify/VPS) conectado ao seu domínio principal.
+              </li>
+              <li>
+                <strong className="text-foreground">Subir o Checkout:</strong> Crie um Worker na{" "}
+                <strong>Cloudflare Workers</strong>, cole o conteúdo de{" "}
+                <code>CHECKOUT_WORKER/worker-checkout.js</code> e conecte ao seu domínio de
+                checkout.
+              </li>
+              <li>
+                <strong className="text-foreground">Testar:</strong> Abra seu domínio de checkout
+                com <code>?preview=black</code> no final para validar o formulário da Stripe antes
+                de rodar tráfego.
+              </li>
+            </ol>
+          </div>
+        )}
       </form>
     </section>
   );
