@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
-import { REVENUE_GOALS, revenueGoalProgress } from "../src/lib/revenue-goals.ts";
+import { REVENUE_GOALS, revenueGoalProgress, revenueInReais } from "../src/lib/revenue-goals.ts";
 import { toMajor } from "../src/lib/stripe-sales.ts";
 import { lifetimeRevenue, lifetimeCacheIsFresh, LIFETIME_CACHE_TTL_MS } from "../src/lib/stripe-lifetime.ts";
+
+// Goals are evaluated in reais, not by relabelling a foreign-currency amount.
+assert.equal(revenueInReais(12_414.30, "usd", 5), 62_071.50);
+assert.equal(revenueGoalProgress(revenueInReais(20_000, "usd", 5)).index, 1);
+assert.equal(revenueInReais(12_414.30, "brl", null), 12_414.30);
+assert.equal(revenueInReais(12_414.30, "usd", null), null);
+assert.equal(revenueInReais(12_414.30, "usd", 0), null);
+assert.equal(revenueInReais(12_414.30, "usd", NaN), null);
+assert.equal(revenueInReais(NaN, "brl", null), null);
+console.log("revenue-goals: reais conversion uses a valid quote; unavailable quotes never fabricate progress");
 
 // A stored total is shown at once and only renewed after its usable window.
 const now = Date.parse("2026-11-30T06:00:00Z");

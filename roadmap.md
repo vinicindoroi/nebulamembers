@@ -27,3 +27,4 @@
 - [x] Enriquecer Ofertas com dicas de recriação, prompt personalizado com links disponíveis e orientação para GitHub Pages.
 - [x] Detectar problemas da Stripe e exibir alertas no Dashboard mesmo com Stripe Health fechada; conferência horária e ao abrir o painel.
 - [ ] Enviar alertas Stripe por e-mail — aguardando domínio de envio configurado.
+- [x] Mostrar etapas da meta ao passar o mouse e calcular o progresso em reais com cotação real.
