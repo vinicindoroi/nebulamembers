@@ -1,9 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { ClientOnly, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, ArrowRight, Globe2, Megaphone, ShoppingBag, Receipt, Sparkles, Trophy } from "lucide-react";
-import { getStripeSales } from "@/lib/stripe-connect.functions";
+import { useStripeSalesQuery } from "@/hooks/use-stripe-sales-query";
 import { mockSummary } from "@/lib/mock-sales";
 import { SALES_WINDOWS, windowLabel, type SalesWindow } from "@/lib/stripe-sales";
 import { countryName, flag, money } from "./format";
@@ -53,15 +51,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   const [innerPeriod, setInnerPeriod] = useState<SalesWindow>(30);
   const period = extPeriod ?? innerPeriod;
   const setPeriod = (p: SalesWindow) => { setInnerPeriod(p); onPeriodChange?.(p); };
-  const fetchSales = useServerFn(getStripeSales);
-  const q = useQuery({
-    queryKey: ["stripe-sales", String(period)],
-    queryFn: () => fetchSales({ data: { period, offset: -new Date().getTimezoneOffset() } }),
-    staleTime: 10 * 60_000,
-    gcTime: 60 * 60_000,
-    retry: false,
-    enabled: !mock,
-  });
+  const q = useStripeSalesQuery(period, !mock);
 
   const d = mock
     ? { connected: true as const, livemode: false, accountName: "Conta de exemplo", summary: mockSummary(period), truncated: false }

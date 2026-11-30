@@ -37,3 +37,4 @@
 - Keep offer recreation guidance client-side in OfferCloneGuide, sourcing references only from the member's accessible offers; copying a prompt never implies an AI call or GitHub deployment.
 - Stripe Health reuses the student's encrypted restricted key via getStripeHealth; metrics/status/simulator math live only in src/lib/stripe-health.ts (tests/stripe-health.mjs), and sections the key can't read (403) are reported as missing instead of failing the page.
 - Stripe monitoring uses server-only restricted-key probes and owner-readable alert rows; new alert episodes notify through a database trigger, missing Account permission is explicit, and transport/auth failures never imply account suspension.
+- Revenue goals use a pure major-unit helper and share the member-scoped sales query with the Dashboard; this avoids duplicate Stripe calls and mixing currencies or demo revenue.
