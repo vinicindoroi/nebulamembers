@@ -1130,16 +1130,3 @@
   .health-ring, .health-bar > span { transition: none; }
 }
 
-/* Decorative 3D-looking moon orbiting the sales globe (position driven by SalesGlobe). */
-.globe-moon {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 20%;
-  aspect-ratio: 1;
-  border-radius: 9999px;
-  pointer-events: none;
-  will-change: transform;
-  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--foreground) 12%, transparent));
-  transition: filter 0.2s linear;
-}

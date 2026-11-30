@@ -1,6 +1,4 @@
 // Browser-only: imports the WebGL globe. Load with React.lazy behind <ClientOnly>.
-import moonMap from "@/assets/moon-map.jpg";
-import { createMoonRenderer } from "./moon-sphere";
 import { useEffect, useRef, useState } from "react";
 import createGlobe from "cobe";
 import { projectGlobePoint } from "@/lib/globe-projection";
@@ -33,8 +31,6 @@ const mix = (a: [number, number, number], b: [number, number, number], t: number
 
 export default function SalesGlobe({ points, focus, currency, period }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const moonRef = useRef<HTMLDivElement>(null);
-  const moonCanvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<GlobePoint | null>(null);
@@ -224,33 +220,8 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
 
-    // Decorative moon on a tilted elliptical orbit; passes behind the planet on the far side.
-    let moonA = 0.6;
-    const moonGl = moonCanvasRef.current ? createMoonRenderer(moonCanvasRef.current, moonMap) : null;
-    let moonFrame = 0;
-    const placeMoon = () => {
-      const moon = moonRef.current;
-      if (!moon) return;
-      const r = size * 0.56;
-      const depth = Math.sin(moonA);            // >0 in front, <0 behind
-      const x = Math.cos(moonA) * r;
-      const y = depth * r * 0.26 - Math.cos(moonA) * r * 0.12;
-      const scale = 0.78 + (depth + 1) * 0.16;
-      moon.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${scale})`;
-      moon.style.zIndex = depth > 0 ? "20" : "0";
-      // Behind the planet: dim into its shadow; deepest when nearly eclipsed behind the disc.
-      const behind = Math.max(0, -depth);
-      const eclipse = behind * Math.max(0, 1 - Math.abs(Math.cos(moonA)) * 1.6);
-      moon.style.filter = `brightness(${(1 - behind * 0.55 - eclipse * 0.35).toFixed(3)}) saturate(${(1 - behind * 0.5).toFixed(3)})`;
-      moon.style.opacity = String(1 - behind * 0.35 - eclipse * 0.4);
-      // Sun fixed in the scene (front-left), so the lit face shifts as the moon orbits.
-      if (reduce || moonFrame++ % 2 === 0) moonGl?.draw(moonA * 0.6, -0.6 + Math.cos(moonA) * 0.5);
-    };
-
     let raf = 0;
     const tick = () => {
-      if (!reduce) moonA += 0.0035;
-      placeMoon();
       if (!reduce) {
         speed += (tgtSpeed - speed) * 0.03;
         if (!dragging && !active) {
@@ -314,13 +285,6 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       ))}
       <div className="globe-orbit globe-orbit-dashed" style={{ inset: "-4%" }} aria-hidden />
       <div className="globe-orbit globe-orbit-dot" style={{ inset: "3%" }} aria-hidden />
-      <div
-        ref={moonRef}
-        className="globe-moon"
-        aria-hidden
-      >
-        <canvas ref={moonCanvasRef} className="h-full w-full" />
-      </div>
       <div
         ref={wrapRef}
         className="relative z-10 w-full h-full cursor-grab select-none"
