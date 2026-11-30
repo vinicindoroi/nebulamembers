@@ -2,8 +2,60 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { bestDay, dailySeries, isRestrictedStripeKey, keyLast4, recentSales, SALES_PERIODS, summarizeDeclines, summarizeSales, validateRange, windowStartUnix, type SalesWindow } from "@/lib/stripe-sales";
+import { lifetimeCacheIsFresh } from "@/lib/stripe-lifetime";
 
 const TABLE = "student_stripe_connections" as never;
+const LIFETIME_TABLE = "stripe_lifetime_totals" as never;
+
+type LifetimeCache = {
+  currency: string;
+  revenue: number;
+  orders: number;
+  livemode: boolean;
+  through_ts: number;
+  updated_at: string;
+};
+
+/** Cached lifetime totals, readable only through this server function's owner check. */
+async function readLifetimeCache(userId: string): Promise<LifetimeCache | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from(LIFETIME_TABLE)
+    .select("currency, revenue, orders, livemode, through_ts, updated_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error((error as any).message);
+  return (data as LifetimeCache | null) ?? null;
+}
+
+/** Read every charge page and store the net totals so the next open is instant. */
+async function recomputeLifetimeTotals(userId: string, key: string, livemode: boolean) {
+  const { createStripeReader } = await import("./stripe-api.server");
+  const { lifetimeRevenue } = await import("./stripe-lifetime");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const until = String(Math.floor(Date.now() / 1000));
+  const { stripeGet } = createStripeReader();
+  const summary = await lifetimeRevenue((cursor) => stripeGet(key, "/charges", [
+    ["limit", "100"], ["status", "succeeded"], ["created[lte]", until],
+    ...(cursor ? [["starting_after", cursor] as [string, string]] : []),
+  ]));
+  if (summary.currency) {
+    const { error } = await supabaseAdmin.from(LIFETIME_TABLE).upsert(
+      {
+        user_id: userId,
+        currency: summary.currency,
+        revenue: summary.revenue,
+        orders: summary.orders,
+        livemode,
+        through_ts: Number(until),
+        updated_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error((error as any).message);
+  }
+  return summary;
+}
 
 async function assertApproved(supabase: any) {
   const { data, error } = await supabase.rpc("is_member_approved");
@@ -65,6 +117,8 @@ export const connectStripe = createServerFn({ method: "POST" })
       { onConflict: "user_id" },
     );
     if (error) throw new Error((error as any).message);
+    const { error: cacheError } = await supabaseAdmin.from(LIFETIME_TABLE).delete().eq("user_id", context.userId);
+    if (cacheError) throw new Error("A Stripe foi conectada, mas não foi possível reiniciar o total acumulado.");
     return { ok: true, accountName };
   });
 
@@ -77,6 +131,8 @@ export const disconnectStripe = createServerFn({ method: "POST" })
     const { error: alertError } = await supabaseAdmin.from("student_stripe_alerts")
       .update({ active: false, resolved_at: new Date().toISOString() }).eq("user_id", context.userId).eq("active", true);
     if (alertError) throw new Error("A Stripe foi desconectada, mas não foi possível encerrar os alertas.");
+    const { error: cacheError } = await supabaseAdmin.from(LIFETIME_TABLE).delete().eq("user_id", context.userId);
+    if (cacheError) throw new Error("A Stripe foi desconectada, mas não foi possível limpar o total acumulado.");
     return { ok: true };
   });
 
@@ -134,24 +190,47 @@ export const getStripeLifetimeRevenue = createServerFn({ method: "POST" })
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };
     const r = row as { key_ciphertext: string; livemode: boolean };
+
+    const cached = await readLifetimeCache(context.userId);
+    if (cached && cached.currency && cached.livemode === r.livemode) {
+      // Show the stored total at once; a stale one is refreshed in the background.
+      return {
+        connected: true as const,
+        livemode: r.livemode,
+        summary: { currency: cached.currency, revenue: cached.revenue, orders: cached.orders },
+        stale: !lifetimeCacheIsFresh(cached.updated_at, Date.now()),
+      };
+    }
+
     const { decryptStripeKey } = await import("./stripe-crypto.server");
-    const { createStripeReader, StripeError } = await import("./stripe-api.server");
-    const { lifetimeRevenue } = await import("./stripe-lifetime");
+    const { StripeError } = await import("./stripe-api.server");
     const key = await decryptStripeKey(r.key_ciphertext);
-    const { stripeGet } = createStripeReader();
-    const until = String(Math.floor(Date.now() / 1000));
     try {
-      const summary = await lifetimeRevenue((cursor) => stripeGet(key, "/charges", [
-        ["limit", "100"], ["created[lte]", until],
-        ...(cursor ? [["starting_after", cursor] as [string, string]] : []),
-      ]));
-      return { connected: true as const, livemode: r.livemode, summary };
+      const summary = await recomputeLifetimeTotals(context.userId, key, r.livemode);
+      return { connected: true as const, livemode: r.livemode, summary, stale: false as const };
     } catch (e) {
       if (e instanceof StripeError && (e.status === 401 || e.status === 403)) {
         return { connected: true as const, invalidKey: true as const, livemode: r.livemode };
       }
       throw new Error("Não foi possível buscar seu faturamento acumulado na Stripe agora.");
     }
+  });
+
+/** Re-read every charge page so the next open of the widget is instant. */
+export const refreshStripeLifetimeRevenue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertApproved(context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin.from(TABLE)
+      .select("key_ciphertext, livemode").eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error((error as any).message);
+    if (!row) return { ok: false as const };
+    const r = row as { key_ciphertext: string; livemode: boolean };
+    const { decryptStripeKey } = await import("./stripe-crypto.server");
+    const key = await decryptStripeKey(r.key_ciphertext);
+    await recomputeLifetimeTotals(context.userId, key, r.livemode);
+    return { ok: true as const };
   });
 
 /** Sales history for a custom range: totals, top countries/campaigns, daily series and latest sales. */

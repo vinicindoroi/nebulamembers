@@ -295,6 +295,13 @@
       "when": 1795979580300,
       "tag": "0041_stripe_account_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796020847211,
+      "tag": "0042_stripe_lifetime_totals_cache",
+      "breakpoints": true
     }
   ]
 }

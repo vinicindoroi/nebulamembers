@@ -1,11 +1,11 @@
-import { Check, Target, Trophy } from "lucide-react";
+import { Target, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Progress } from "@/components/ui/progress";
 import { useStripeLifetimeRevenueQuery } from "@/hooks/use-stripe-sales-query";
-import { revenueGoalProgress, REVENUE_GOALS } from "@/lib/revenue-goals";
+import { revenueGoalProgress } from "@/lib/revenue-goals";
 import { toMajor } from "@/lib/stripe-sales";
-import { money } from "./format";
 
+/** Compact, right-aligned milestone widget: one thin track, no full-width section. */
 export function RevenueGoalBar() {
   const query = useStripeLifetimeRevenueQuery();
   const data = query.data;
@@ -13,47 +13,58 @@ export function RevenueGoalBar() {
   const currency = summary?.currency ?? null;
   const progress = revenueGoalProgress(summary && currency ? toMajor(summary.revenue, currency) : 0);
   const ready = Boolean(summary && currency);
+  const testing = Boolean(data?.connected && "livemode" in data && data.livemode === false);
   const status = query.isPending ? "Buscando faturamento…"
     : query.isError ? "Faturamento indisponível"
     : !data?.connected ? "Conecte sua Stripe"
     : !summary ? "Verifique sua conexão Stripe"
     : !currency ? "Nenhuma venda registrada" : null;
-  const targetMoney = (amount: number) => currency
-    ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: 0 }).format(amount)
+
+  const compact = (amount: number) => currency
+    ? new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: currency.toUpperCase(),
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }).format(amount)
     : "—";
 
+  const percent = progress.percent.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
   return (
-    <section aria-label="Metas de faturamento" className="relative min-w-0 border-b border-border pb-5 pt-1">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 mb-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="dash-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-lg">
-            {progress.complete && ready ? <Trophy className="h-5 w-5" /> : <Target className="h-5 w-5" />}
+    <section
+      aria-label="Meta de faturamento"
+      className="ml-auto w-full max-w-[230px] min-w-0"
+    >
+      <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5 backdrop-blur">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+            {progress.complete && ready
+              ? <Trophy className="h-3 w-3 shrink-0 text-primary" />
+              : <Target className="h-3 w-3 shrink-0 text-primary" />}
+            <span className="truncate">{ready ? progress.goal.label : "Meta"}</span>
           </span>
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold">Metas de faturamento</h2>
-            <p className="text-[11px] text-muted-foreground">Acumulado desde o início{data?.connected && "livemode" in data && data.livemode === false ? " · Modo teste" : ""}</p>
-          </div>
+          <span className="shrink-0 text-[11px] font-medium tabular-nums text-foreground">
+            {ready ? `${percent}%` : ""}
+          </span>
         </div>
-        <div className="min-w-0 sm:text-right" aria-live="polite">
-          {ready && summary ? <>
-            <p className="text-xl font-semibold tabular-nums break-words">{money(summary.revenue, currency)} <span className="text-xs font-normal text-muted-foreground">/ {targetMoney(progress.goal.to)}</span></p>
-            <p className="text-[11px] text-muted-foreground">{progress.complete ? "Todas as metas alcançadas" : `Faltam ${targetMoney(progress.remaining)} para a próxima meta`}</p>
-          </> : <p className="text-xs text-muted-foreground">{status}{!query.isPending && !query.isError && !data?.connected && <Link to="/settings" className="ml-2 text-primary hover:underline">Conectar</Link>}</p>}
-        </div>
-      </div>
-      <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
-        {REVENUE_GOALS.map((goal, i) => {
-          const achieved = ready && (progress.segments[i] ?? 0) === 100;
-          const active = ready && i === progress.index;
-          return <div key={goal.to} className="min-w-0">
-            <div className={`mb-2 flex h-5 items-center gap-1 text-[9px] sm:text-xs tabular-nums ${active || achieved ? "text-primary" : "text-muted-foreground"}`}>
-              {achieved && <Check className="hidden sm:block h-3 w-3 shrink-0" />}
-              <span className="whitespace-nowrap">{goal.label}</span>
-            </div>
-            <Progress aria-label={`Meta ${goal.label}`} aria-valuenow={ready ? progress.segments[i] ?? 0 : 0} value={ready ? progress.segments[i] ?? 0 : 0} className="h-1.5 bg-muted [&>div]:motion-reduce:transition-none" />
-            <div className="mt-2 h-3 text-[9px] sm:text-[10px] text-primary">{active ? `${progress.percent.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : achieved ? "✓" : ""}</div>
-          </div>;
-        })}
+
+        <Progress
+          aria-label={`Meta ${progress.goal.label}`}
+          aria-valuenow={ready ? Math.round(progress.percent) : 0}
+          value={ready ? progress.percent : 0}
+          className="mt-2 h-1 bg-muted [&>div]:motion-reduce:transition-none"
+        />
+
+        <p className="mt-1.5 truncate text-[11px] text-muted-foreground tabular-nums" aria-live="polite">
+          {ready ? (
+            progress.complete
+              ? <>Todas as metas alcançadas {testing && <span className="text-[9px] uppercase">· teste</span>}</>
+              : <>Faltam {compact(progress.remaining)} {testing && <span className="text-[9px] uppercase">· teste</span>}</>
+          ) : (
+            <>{status}{!query.isPending && !query.isError && !data?.connected && <Link to="/settings" className="ml-1.5 text-primary hover:underline">Conectar</Link>}</>
+          )}
+        </p>
       </div>
     </section>
   );

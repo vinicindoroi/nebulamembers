@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getStripeSales, getStripeLifetimeRevenue } from "@/lib/stripe-connect.functions";
+import { getStripeSales, getStripeLifetimeRevenue, refreshStripeLifetimeRevenue } from "@/lib/stripe-connect.functions";
 import type { SalesWindow } from "@/lib/stripe-sales";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -20,10 +20,22 @@ export function useStripeSalesQuery(period: SalesWindow, enabled = true) {
 
 export function useStripeLifetimeRevenueQuery() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const fetchRevenue = useServerFn(getStripeLifetimeRevenue);
+  const refreshRevenue = useServerFn(refreshStripeLifetimeRevenue);
+  const queryKey = ["stripe-lifetime-revenue", user?.id];
   return useQuery({
-    queryKey: ["stripe-lifetime-revenue", user?.id],
-    queryFn: () => fetchRevenue(),
+    queryKey,
+    queryFn: async () => {
+      const result = await fetchRevenue();
+      if (result && "stale" in result && result.stale) {
+        // The stored total is already on screen; renew it without blocking the widget.
+        void refreshRevenue()
+          .then(() => queryClient.invalidateQueries({ queryKey }))
+          .catch(() => { /* keep showing the stored total */ });
+      }
+      return result;
+    },
     staleTime: 10 * 60_000,
     gcTime: 60 * 60_000,
     retry: false,

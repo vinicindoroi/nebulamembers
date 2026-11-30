@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { REVENUE_GOALS, revenueGoalProgress } from "../src/lib/revenue-goals.ts";
 import { toMajor } from "../src/lib/stripe-sales.ts";
-import { lifetimeRevenue } from "../src/lib/stripe-lifetime.ts";
+import { lifetimeRevenue, lifetimeCacheIsFresh, LIFETIME_CACHE_TTL_MS } from "../src/lib/stripe-lifetime.ts";
+
+// A stored total is shown at once and only renewed after its usable window.
+const now = Date.parse("2026-11-30T06:00:00Z");
+assert.equal(lifetimeCacheIsFresh(new Date(now - 1_000).toISOString(), now), true);
+assert.equal(lifetimeCacheIsFresh(new Date(now - (LIFETIME_CACHE_TTL_MS - 1_000)).toISOString(), now), true);
+assert.equal(lifetimeCacheIsFresh(new Date(now - LIFETIME_CACHE_TTL_MS).toISOString(), now), false);
+assert.equal(lifetimeCacheIsFresh(new Date(now - LIFETIME_CACHE_TTL_MS - 1_000).toISOString(), now), false);
+assert.equal(lifetimeCacheIsFresh(null, now), false);
+assert.equal(lifetimeCacheIsFresh(undefined, now), false);
+assert.equal(lifetimeCacheIsFresh("não é data", now), false);
+console.log("revenue-goals: cached lifetime totals stay usable for six hours");
 
 // Each user-defined interval, including its exact rollover boundary.
 for (const [index, from, to] of [[0, 0, 100_000], [1, 100_000, 500_000], [2, 500_000, 1_000_000], [3, 1_000_000, 5_000_000], [4, 5_000_000, 10_000_000]]) {

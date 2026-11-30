@@ -2195,6 +2195,36 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_lifetime_totals: {
+        Row: {
+          currency: string
+          livemode: boolean
+          orders: number
+          revenue: number
+          through_ts: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          currency: string
+          livemode?: boolean
+          orders?: number
+          revenue?: number
+          through_ts?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          currency?: string
+          livemode?: boolean
+          orders?: number
+          revenue?: number
+          through_ts?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       student_meta_connections: {
         Row: {
           connected_at: string

@@ -1,4 +1,19 @@
-import { chargeToSale } from "./stripe-sales";
+import { chargeToSale } from "./stripe-sales.ts";
+
+/** A cached lifetime total stays usable for this long before a background refresh. */
+export const LIFETIME_CACHE_TTL_MS = 6 * 60 * 60_000;
+
+/** True when a cached total is recent enough to show without re-reading Stripe. */
+export function lifetimeCacheIsFresh(
+  updatedAt: string | null | undefined,
+  nowMs: number,
+  ttlMs: number = LIFETIME_CACHE_TTL_MS,
+) {
+  if (!updatedAt) return false;
+  const at = Date.parse(updatedAt);
+  if (!Number.isFinite(at)) return false;
+  return at <= nowMs + 60_000 && nowMs - at < ttlMs;
+}
 
 type ChargePage = { data: Array<{ id: string }>; has_more: boolean };
 
