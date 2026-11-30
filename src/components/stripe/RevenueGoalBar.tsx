@@ -1,13 +1,13 @@
 import { Check, Target, Trophy } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Progress } from "@/components/ui/progress";
-import { useStripeSalesQuery } from "@/hooks/use-stripe-sales-query";
+import { useStripeLifetimeRevenueQuery } from "@/hooks/use-stripe-sales-query";
 import { revenueGoalProgress, REVENUE_GOALS } from "@/lib/revenue-goals";
-import { toMajor, windowLabel, type SalesWindow } from "@/lib/stripe-sales";
+import { toMajor } from "@/lib/stripe-sales";
 import { money } from "./format";
 
-export function RevenueGoalBar({ period }: { period: SalesWindow }) {
-  const query = useStripeSalesQuery(period);
+export function RevenueGoalBar() {
+  const query = useStripeLifetimeRevenueQuery();
   const data = query.data;
   const summary = data?.connected && "summary" in data ? data.summary : null;
   const currency = summary?.currency ?? null;
@@ -17,7 +17,7 @@ export function RevenueGoalBar({ period }: { period: SalesWindow }) {
     : query.isError ? "Faturamento indisponível"
     : !data?.connected ? "Conecte sua Stripe"
     : !summary ? "Verifique sua conexão Stripe"
-    : !currency ? "Nenhuma venda no período" : null;
+    : !currency ? "Nenhuma venda registrada" : null;
   const targetMoney = (amount: number) => currency
     ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: 0 }).format(amount)
     : "—";
@@ -31,13 +31,13 @@ export function RevenueGoalBar({ period }: { period: SalesWindow }) {
           </span>
           <div className="min-w-0">
             <h2 className="text-sm font-semibold">Metas de faturamento</h2>
-            <p className="text-[11px] text-muted-foreground">{windowLabel(period)}{data?.connected && "livemode" in data && data.livemode === false ? " · Modo teste" : ""}</p>
+            <p className="text-[11px] text-muted-foreground">Acumulado desde o início{data?.connected && "livemode" in data && data.livemode === false ? " · Modo teste" : ""}</p>
           </div>
         </div>
         <div className="min-w-0 sm:text-right" aria-live="polite">
           {ready && summary ? <>
             <p className="text-xl font-semibold tabular-nums break-words">{money(summary.revenue, currency)} <span className="text-xs font-normal text-muted-foreground">/ {targetMoney(progress.goal.to)}</span></p>
-            <p className="text-[11px] text-muted-foreground">{data && "truncated" in data && data.truncated ? "Dados parciais · " : ""}{progress.complete ? "Todas as metas alcançadas" : `Faltam ${targetMoney(progress.remaining)} para a próxima meta`}</p>
+            <p className="text-[11px] text-muted-foreground">{progress.complete ? "Todas as metas alcançadas" : `Faltam ${targetMoney(progress.remaining)} para a próxima meta`}</p>
           </> : <p className="text-xs text-muted-foreground">{status}{!query.isPending && !query.isError && !data?.connected && <Link to="/settings" className="ml-2 text-primary hover:underline">Conectar</Link>}</p>}
         </div>
       </div>

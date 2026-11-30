@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { REVENUE_GOALS, revenueGoalProgress } from "../src/lib/revenue-goals.ts";
 import { toMajor } from "../src/lib/stripe-sales.ts";
+import { lifetimeRevenue } from "../src/lib/stripe-lifetime.ts";
 
 // Each user-defined interval, including its exact rollover boundary.
 for (const [index, from, to] of [[0, 0, 100_000], [1, 100_000, 500_000], [2, 500_000, 1_000_000], [3, 1_000_000, 5_000_000], [4, 5_000_000, 10_000_000]]) {
@@ -21,3 +22,34 @@ assert.equal(revenueGoalProgress(NaN).percent, 0);
 assert.equal(revenueGoalProgress(toMajor(10_000_000, "brl")).index, 1);
 assert.equal(revenueGoalProgress(toMajor(100_000, "jpy")).index, 1);
 console.log("revenue-goals: five intervals, boundaries and currency units OK");
+
+// Lifetime includes old sales and every page, beyond the period reader's five-page cap.
+const cursors = [];
+const accumulated = await lifetimeRevenue(async (cursor) => {
+  cursors.push(cursor);
+  const index = cursor === null ? 0 : Number(cursor.slice(3)) + 1;
+  return {
+    data: [{ id: `ch_${index}`, status: "succeeded", paid: true, currency: "brl", amount: 2_000_000, amount_refunded: 0, created: 1 }],
+    has_more: index < 6,
+  };
+});
+assert.deepEqual(cursors, [null, "ch_0", "ch_1", "ch_2", "ch_3", "ch_4", "ch_5"]);
+assert.deepEqual(accumulated, { currency: "brl", revenue: 14_000_000, orders: 7 });
+assert.equal(revenueGoalProgress(toMajor(accumulated.revenue, "brl")).index, 1);
+
+// Same net-sales and main-currency rules as the Dashboard; no cross-currency sums.
+const net = await lifetimeRevenue(async () => ({ data: [
+  { id: "a", status: "succeeded", amount: 10_000, amount_refunded: 2_000, currency: "usd", created: 1 },
+  { id: "b", status: "succeeded", amount: 5_000, currency: "usd", created: 2 },
+  { id: "c", status: "failed", amount: 90_000, currency: "usd" },
+  { id: "d", status: "succeeded", amount: 1_000, amount_refunded: 1_000, currency: "usd" },
+  { id: "e", status: "succeeded", amount: 99_000, currency: "brl" },
+], has_more: false }));
+assert.deepEqual(net, { currency: "usd", revenue: 13_000, orders: 2 });
+assert.deepEqual(await lifetimeRevenue(async () => ({ data: [], has_more: false })), { currency: null, revenue: 0, orders: 0 });
+await assert.rejects(lifetimeRevenue(async () => ({ data: [], has_more: true })));
+await assert.rejects(lifetimeRevenue(async (cursor) => {
+  if (cursor) throw new Error("Falha na segunda página");
+  return { data: [{ id: "a", status: "succeeded", amount: 100, currency: "usd" }], has_more: true };
+}));
+console.log("revenue-goals: lifetime pagination, old sales, net totals and currency isolation OK");

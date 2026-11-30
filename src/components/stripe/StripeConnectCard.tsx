@@ -34,6 +34,7 @@ export function StripeConnectCard() {
       setEditing(false);
       await qc.invalidateQueries({ queryKey: ["stripe-connection"] });
       qc.invalidateQueries({ queryKey: ["stripe-sales"] });
+      qc.invalidateQueries({ queryKey: ["stripe-lifetime-revenue"] });
       qc.invalidateQueries({ queryKey: ["stripe-sales-history"] });
       toast.success(res.accountName ? `Stripe conectada: ${res.accountName}` : "Stripe conectada");
     } catch (e) {
@@ -51,6 +52,7 @@ export function StripeConnectCard() {
       await doDisconnect();
       await qc.invalidateQueries({ queryKey: ["stripe-connection"] });
       qc.invalidateQueries({ queryKey: ["stripe-sales"] });
+      qc.invalidateQueries({ queryKey: ["stripe-lifetime-revenue"] });
       qc.invalidateQueries({ queryKey: ["stripe-sales-history"] });
       toast.success("Stripe desconectada");
     } catch (e) {

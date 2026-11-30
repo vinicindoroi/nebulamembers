@@ -124,6 +124,36 @@ export const getStripeSales = createServerFn({ method: "POST" })
     }
   });
 
+export const getStripeLifetimeRevenue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertApproved(context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin.from(TABLE)
+      .select("key_ciphertext, livemode").eq("user_id", context.userId).maybeSingle();
+    if (error) throw new Error((error as any).message);
+    if (!row) return { connected: false as const };
+    const r = row as { key_ciphertext: string; livemode: boolean };
+    const { decryptStripeKey } = await import("./stripe-crypto.server");
+    const { createStripeReader, StripeError } = await import("./stripe-api.server");
+    const { lifetimeRevenue } = await import("./stripe-lifetime");
+    const key = await decryptStripeKey(r.key_ciphertext);
+    const { stripeGet } = createStripeReader();
+    const until = String(Math.floor(Date.now() / 1000));
+    try {
+      const summary = await lifetimeRevenue((cursor) => stripeGet(key, "/charges", [
+        ["limit", "100"], ["created[lte]", until],
+        ...(cursor ? [["starting_after", cursor] as [string, string]] : []),
+      ]));
+      return { connected: true as const, livemode: r.livemode, summary };
+    } catch (e) {
+      if (e instanceof StripeError && (e.status === 401 || e.status === 403)) {
+        return { connected: true as const, invalidKey: true as const, livemode: r.livemode };
+      }
+      throw new Error("Não foi possível buscar seu faturamento acumulado na Stripe agora.");
+    }
+  });
+
 /** Sales history for a custom range: totals, top countries/campaigns, daily series and latest sales. */
 export const getStripeSalesHistory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

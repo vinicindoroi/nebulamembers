@@ -196,7 +196,7 @@ function Dashboard() {
         </button>,
         document.body,
       )}
-      <RevenueGoalBar period={salesPeriod} />
+      <RevenueGoalBar />
       {/* Hero */}
       <header className="dash-hero rounded-2xl border border-border p-6 sm:p-8">
         <DashboardMotion />
