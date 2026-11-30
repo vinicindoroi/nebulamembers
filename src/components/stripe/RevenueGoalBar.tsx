@@ -21,6 +21,8 @@ export function RevenueGoalBar() {
   const { user } = useAuth();
   const query = useStripeLifetimeRevenueQuery();
   const data = query.data;
+  const reportedAmount = data && "reportedRevenueBRL" in data ? data.reportedRevenueBRL : null;
+  const isReported = reportedAmount !== null;
   const summary = data?.connected && "summary" in data ? data.summary : null;
   const currency = summary?.currency ?? null;
   const fetchRate = useServerFn(getRevenueExchangeRate);
@@ -32,9 +34,9 @@ export function RevenueGoalBar() {
     gcTime: 12 * 60 * 60_000,
     retry: false,
   });
-  const amount = summary && currency
+  const amount = reportedAmount ?? (summary && currency
     ? revenueInReais(toMajor(summary.revenue, currency), currency, fx.data?.rate ?? null)
-    : null;
+    : null);
   const ready = amount !== null;
   const progress = revenueGoalProgress(amount ?? 0);
   const testing = Boolean(data?.connected && "livemode" in data && data.livemode === false);
@@ -91,7 +93,7 @@ export function RevenueGoalBar() {
               <Trophy className="size-4 text-primary" />
             </div>
             <div className="text-2xl font-semibold tabular-nums text-foreground">{ready ? reais(amount) : "—"}</div>
-            <p className="mt-1 text-[11px] text-muted-foreground">Acumulado desde o início{testing ? " · modo teste" : ""}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{isReported ? "Histórico de faturamento informado por você" : "Acumulado desde o início"}{testing ? " · modo teste" : ""}</p>
             {ready ? <p className="mt-3 flex items-center gap-1.5 text-xs text-primary"><ChevronRight className="size-3.5" />{progress.complete ? "Todas as metas alcançadas" : `Faltam ${reais(progress.remaining)} para a próxima meta`}</p>
               : <p className="mt-3 text-xs text-muted-foreground">{status}</p>}
             {!data?.connected && !query.isError && <Button asChild variant="link" size="sm" className="mt-2 h-auto p-0"><Link to="/settings">Conectar Stripe</Link></Button>}
@@ -118,7 +120,7 @@ export function RevenueGoalBar() {
             })}
           </ol>
           <div className="border-t border-border/60 px-5 py-3 text-[10px] leading-relaxed text-muted-foreground">
-            {currency && currency.toLowerCase() !== "brl" && fx.data ? <>
+            {isReported ? "Metas em reais · histórico informado, não verificado pela Stripe" : currency && currency.toLowerCase() !== "brl" && fx.data ? <>
               1 {currency.toUpperCase()} = {reais(fx.data.rate)} · {fx.data.date.split("-").reverse().join("/")}<br />
               {fx.data.source} · estimativa pela última cotação disponível
             </> : "Metas em reais · faturamento líquido da Stripe"}

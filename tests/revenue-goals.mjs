@@ -38,6 +38,10 @@ for (const [index, from, to] of [[0, 0, 100_000], [1, 100_000, 500_000], [2, 500
 assert.deepEqual(revenueGoalProgress(10_000_000).segments, [100, 100, 100, 100, 100]);
 assert.equal(revenueGoalProgress(12_000_000).remaining, 0);
 assert.equal(revenueGoalProgress(12_000_000).complete, true);
+// The owner's reported historical BRL total exceeds all five milestones.
+assert.deepEqual(revenueGoalProgress(12_567_128).segments, [100, 100, 100, 100, 100]);
+assert.equal(revenueGoalProgress(12_567_128).complete, true);
+assert.equal(revenueGoalProgress(12_567_128).remaining, 0);
 assert.equal(revenueGoalProgress(-100).percent, 0);
 assert.equal(revenueGoalProgress(NaN).percent, 0);
 assert.equal(revenueGoalProgress(toMajor(10_000_000, "brl")).index, 1);

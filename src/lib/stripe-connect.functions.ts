@@ -184,6 +184,17 @@ export const getStripeLifetimeRevenue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertApproved(context.supabase);
+    const { data: reported, error: reportedError } = await context.supabase
+      .from("member_reported_revenue")
+      .select("amount_brl")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (reportedError) throw new Error("Não foi possível consultar seu histórico informado.");
+    if (reported) return {
+      connected: true as const,
+      reportedRevenueBRL: Number(reported.amount_brl),
+      stale: false as const,
+    };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin.from(TABLE)
       .select("key_ciphertext, livemode").eq("user_id", context.userId).maybeSingle();

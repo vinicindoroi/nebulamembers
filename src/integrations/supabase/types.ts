@@ -1357,6 +1357,39 @@ export type Database = {
         }
         Relationships: []
       }
+      member_reported_revenue: {
+        Row: {
+          amount_brl: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_brl: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_brl?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_reported_revenue_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_reported_revenue_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_tag_assignments: {
         Row: {
           created_at: string
