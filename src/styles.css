@@ -1140,11 +1140,10 @@
   border-radius: 9999px;
   pointer-events: none;
   will-change: transform;
-  background:
-    radial-gradient(circle at 62% 38%, color-mix(in oklab, var(--foreground) 18%, transparent) 0 9%, transparent 10%),
-    radial-gradient(circle at 38% 64%, color-mix(in oklab, var(--foreground) 14%, transparent) 0 7%, transparent 8%),
-    radial-gradient(circle at 70% 70%, color-mix(in oklab, var(--foreground) 12%, transparent) 0 5%, transparent 6%),
-    radial-gradient(circle at 32% 30%, color-mix(in oklab, var(--foreground) 92%, var(--primary)) 0%, color-mix(in oklab, var(--foreground) 55%, var(--background)) 45%, color-mix(in oklab, var(--background) 85%, var(--primary)) 100%);
+  background-color: #1a1a1a;
+  background-size: 104%;
+  background-position: center;
+  overflow: hidden;
   box-shadow:
     inset var(--mx, -6px) var(--my, -5px) 12px color-mix(in oklab, var(--background) 92%, transparent),
     inset -1px -1px 3px color-mix(in oklab, var(--background) 70%, transparent),

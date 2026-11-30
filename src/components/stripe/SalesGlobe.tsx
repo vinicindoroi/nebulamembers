@@ -1,4 +1,5 @@
 // Browser-only: imports the WebGL globe. Load with React.lazy behind <ClientOnly>.
+import moonSurface from "@/assets/moon-surface.jpg";
 import { useEffect, useRef, useState } from "react";
 import createGlobe from "cobe";
 import { projectGlobePoint } from "@/lib/globe-projection";
@@ -315,6 +316,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       <div
         ref={moonRef}
         className="globe-moon"
+        style={{ backgroundImage: `url(${moonSurface})` }}
         aria-hidden
       />
       <div
