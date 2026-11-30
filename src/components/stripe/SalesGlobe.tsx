@@ -31,6 +31,7 @@ const mix = (a: [number, number, number], b: [number, number, number], t: number
 
 export default function SalesGlobe({ points, focus, currency, period }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const moonRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<GlobePoint | null>(null);
@@ -220,8 +221,25 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
 
+    // Decorative moon on a tilted elliptical orbit; passes behind the planet on the far side.
+    let moonA = 0.6;
+    const placeMoon = () => {
+      const moon = moonRef.current;
+      if (!moon) return;
+      const r = size * 0.56;
+      const depth = Math.sin(moonA);            // >0 in front, <0 behind
+      const x = Math.cos(moonA) * r;
+      const y = depth * r * 0.26 - Math.cos(moonA) * r * 0.12;
+      const scale = 0.78 + (depth + 1) * 0.16;
+      moon.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${scale})`;
+      moon.style.zIndex = depth > 0 ? "20" : "0";
+      moon.style.opacity = String(0.55 + (depth + 1) * 0.225);
+    };
+
     let raf = 0;
     const tick = () => {
+      if (!reduce) moonA += 0.0035;
+      placeMoon();
       if (!reduce) {
         speed += (tgtSpeed - speed) * 0.03;
         if (!dragging && !active) {
@@ -286,8 +304,13 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       <div className="globe-orbit globe-orbit-dashed" style={{ inset: "-4%" }} aria-hidden />
       <div className="globe-orbit globe-orbit-dot" style={{ inset: "3%" }} aria-hidden />
       <div
+        ref={moonRef}
+        className="globe-moon"
+        aria-hidden
+      />
+      <div
         ref={wrapRef}
-        className="relative w-full h-full cursor-grab select-none"
+        className="relative z-10 w-full h-full cursor-grab select-none"
         style={{ touchAction: "pan-y" }}
       >
         <canvas ref={canvasRef} className="w-full h-full opacity-0 transition-opacity duration-700" style={{ contain: "layout paint size" }} />
