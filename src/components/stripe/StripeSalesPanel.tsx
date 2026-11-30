@@ -34,12 +34,12 @@ function LiveDot() {
   );
 }
 
-function GlobeStage({ points, focus, children }: { points: GlobePoint[]; focus: [number, number] | null; children?: ReactNode }) {
+function GlobeStage({ points, focus, currency = null, period = 30, children }: { points: GlobePoint[]; focus: [number, number] | null; currency?: string | null; period?: SalesWindow; children?: ReactNode }) {
   return (
     <div className="globe-stage relative flex items-center justify-center p-6 sm:p-10 border-b lg:border-b-0 lg:border-r border-border min-h-[320px]">
       <ClientOnly fallback={<GlobeFallback />}>
         <Suspense fallback={<GlobeFallback />}>
-          <SalesGlobe points={points} focus={focus} />
+          <SalesGlobe points={points} focus={focus} currency={currency} period={period} />
         </Suspense>
       </ClientOnly>
       {children}
@@ -62,12 +62,16 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   const liveKey = [...fl.liveByCountry].map(([c, n]) => c + n).join(",");
   const points = useMemo<GlobePoint[]>(
     () => [
-      ...(summary?.countries ?? [])
-        .filter((c) => COUNTRY_CENTROIDS[c.key])
-        .map((c) => ({ location: COUNTRY_CENTROIDS[c.key]!, weight: c.revenue, kind: "sale" as const })),
+      ...(summary?.countries ?? []).flatMap((c) => {
+        const location = COUNTRY_CENTROIDS[c.key];
+        return location ? [{ location, weight: c.revenue, kind: "sale" as const, country: c.key, revenue: c.revenue, orders: c.orders }] : [];
+      }),
       ...[...fl.liveByCountry]
-        .filter(([c]) => COUNTRY_CENTROIDS[c])
-        .map(([c, n]) => ({ location: COUNTRY_CENTROIDS[c]!, weight: n, kind: "visit" as const })),
+        .flatMap(([c, n]) => {
+          const location = COUNTRY_CENTROIDS[c];
+          const sales = summary?.countries.find((row) => row.key === c);
+          return location ? [{ location, weight: n, kind: "visit" as const, country: c, revenue: sales?.revenue ?? 0, orders: sales?.orders ?? 0 }] : [];
+        }),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [summary, liveKey],
@@ -154,7 +158,8 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
     );
   }
 
-  const s = summary!;
+  if (!summary) return null;
+  const s = summary;
   const cur = s.currency;
   const stats = [
     { label: "Vendas", value: s.orders.toLocaleString("pt-BR"), icon: ShoppingBag },
@@ -165,7 +170,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
     <section className="relative rounded-2xl border border-border member-surface overflow-hidden">
       <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
       <div className="grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <GlobeStage points={points} focus={focus}>
+        <GlobeStage points={points} focus={focus} currency={cur} period={period}>
           <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 backdrop-blur px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
             <LiveDot /> {mock || d.livemode ? "Ao vivo" : "Modo teste"}
           </span>

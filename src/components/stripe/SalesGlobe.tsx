@@ -1,8 +1,11 @@
 // Browser-only: imports the WebGL globe. Load with React.lazy behind <ClientOnly>.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import createGlobe from "cobe";
+import { projectGlobePoint } from "@/lib/globe-projection";
+import { windowLabel, type SalesWindow } from "@/lib/stripe-sales";
+import { countryName, flag, money } from "./format";
 
-export type GlobePoint = { location: [number, number]; weight: number; kind?: "sale" | "visit" };
+export type GlobePoint = { location: [number, number]; weight: number; kind?: "sale" | "visit"; country?: string; revenue?: number; orders?: number };
 
 /** Resolve any CSS color (oklch, var-based…) to 0..1 RGB through a 1px canvas. */
 function cssToRgb(color: string): [number, number, number] {
@@ -26,14 +29,19 @@ const TILT_MAX = 1.35;
 const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
   [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; focus: [number, number] | null }) {
+export default function SalesGlobe({ points, focus, currency, period }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState<GlobePoint | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
+    setHovered(null);
+    let active: GlobePoint | null = null;
+    let pointer: { x: number; y: number } | null = null;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let size = wrap.offsetWidth || 360;
 
@@ -118,8 +126,33 @@ export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; fo
     let dragging = false;
     let lastX = 0, lastY = 0, lastT = 0;
 
+    const pickCountry = () => {
+      let next: GlobePoint | null = null;
+      let distance = Math.max(22, size * 0.055);
+      if (pointer && !dragging) {
+        for (const point of points) {
+          if (!point.country) continue;
+          const projected = projectGlobePoint(point.location, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), size);
+          if (!projected.visible) continue;
+          const delta = Math.hypot(projected.x - pointer.x, projected.y - pointer.y);
+          if (delta < distance) { next = point; distance = delta; }
+        }
+      }
+      if (next?.country !== active?.country) {
+        active = next;
+        setHovered(next);
+      }
+      const popup = popupRef.current;
+      if (active && pointer && popup) {
+        popup.style.left = `${clamp(pointer.x - 112, 8, Math.max(8, size - 232))}px`;
+        popup.style.top = `${pointer.y > 145 ? pointer.y - popup.offsetHeight - 18 : pointer.y + 24}px`;
+      }
+    };
+
     const onDown = (e: PointerEvent) => {
       dragging = true;
+      pointer = null;
+      pickCountry();
       lastX = e.clientX;
       lastY = e.clientY;
       lastT = performance.now();
@@ -149,6 +182,14 @@ export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; fo
         return;
       }
       const r = wrap.getBoundingClientRect();
+      pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
+      pickCountry();
+      if (active) {
+        tgtPhi = offPhi;
+        tgtTheta = offTheta;
+        tgtSpeed = 0;
+        return;
+      }
       const x = ((e.clientX - r.left) / r.width) * 2 - 1;   // -1..1
       const y = ((e.clientY - r.top) / r.height) * 2 - 1;
       tgtPhi = x * 0.6;
@@ -164,6 +205,9 @@ export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; fo
     };
 
     const onLeave = () => {
+      pointer = null;
+      active = null;
+      setHovered(null);
       if (dragging) return;
       tgtPhi = 0;
       tgtTheta = 0;
@@ -180,7 +224,7 @@ export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; fo
     const tick = () => {
       if (!reduce) {
         speed += (tgtSpeed - speed) * 0.03;
-        if (!dragging) {
+        if (!dragging && !active) {
           spin += speed;
           if (Math.abs(velPhi) > 1e-6 || Math.abs(velTheta) > 1e-6) {
             spin += velPhi;
@@ -202,6 +246,7 @@ export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; fo
           ? { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4) }
           : { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4), markers: pulseMarkers(performance.now()) },
       );
+      pickCountry();
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -246,6 +291,22 @@ export default function SalesGlobe({ points, focus }: { points: GlobePoint[]; fo
         style={{ touchAction: "pan-y" }}
       >
         <canvas ref={canvasRef} className="w-full h-full opacity-0 transition-opacity duration-700" style={{ contain: "layout paint size" }} />
+        {hovered?.country && (
+          <div ref={popupRef} role="tooltip" className="pointer-events-none absolute left-2 top-2 z-30 w-56 max-w-[calc(100%-16px)] rounded-lg border border-primary/25 bg-popover/95 p-3.5 text-popover-foreground shadow-xl backdrop-blur-xl">
+            <div className="flex items-center gap-2.5">
+              <span className="text-3xl leading-none" aria-hidden>{flag(hovered.country)}</span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold break-words">{countryName(hovered.country)}</p>
+                <p className="text-[10px] text-muted-foreground">{windowLabel(period)}</p>
+              </div>
+            </div>
+            <div className="mt-3 border-t border-border pt-2.5">
+              <p className="text-[10px] text-muted-foreground">Faturamento</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums text-primary">{money(hovered.revenue ?? 0, currency)}</p>
+              <p className="mt-0.5 text-[10px] text-muted-foreground">{hovered.orders ?? 0} {(hovered.orders ?? 0) === 1 ? "venda" : "vendas"}</p>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -265,7 +326,8 @@ const STAR_LAYERS = [
     const x = r(k) * 120 - 10, y = r(k + 0.5) * 120 - 10;
     const dx = x - 50, dy = y - 50;
     if (Math.sqrt(dx * dx + dy * dy) < 40) continue; // keep clear of the planet
-    stars.push({ x, y, s: l.size[0]! + r(k + 0.25) * (l.size[1]! - l.size[0]!), o: 0.25 + r(k + 0.75) * 0.6, d: r(k + 0.1) * 6, t: 3 + r(k + 0.3) * 4 });
+    const minSize = l.size[0] ?? 1;
+    stars.push({ x, y, s: minSize + r(k + 0.25) * ((l.size[1] ?? minSize) - minSize), o: 0.25 + r(k + 0.75) * 0.6, d: r(k + 0.1) * 6, t: 3 + r(k + 0.3) * 4 });
   }
   return { depth: l.depth, stars };
 });
