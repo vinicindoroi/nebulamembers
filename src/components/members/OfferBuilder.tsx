@@ -315,6 +315,15 @@ export function OfferBuilder() {
               </div>
             </div>
 
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-muted-foreground">
+              <strong className="text-amber-300">Como funciona:</strong> Digite abaixo os
+              domínios que você já comprou e vai conectar na sua{" "}
+              <strong className="text-foreground">Cloudflare / hospedagem</strong>. Este gerador
+              configura os links <em>por dentro do código</em> para tudo conversar entre si — depois
+              de baixar o <code>.zip</code>, você só precisa subir os arquivos e apontar esses
+              mesmos domínios lá na sua Cloudflare.
+            </div>
+
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="ob-funnel-url" className="font-semibold">
@@ -367,6 +376,15 @@ export function OfferBuilder() {
               <strong className="text-foreground">Dica rápida:</strong> Se você só roda tráfego no
               Facebook/Meta, pode deixar o TikTok em branco (e vice-versa). Você encontra o ID no
               Gerenciador de Eventos da sua conta de anúncios.
+            </div>
+
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-muted-foreground">
+              <strong className="text-amber-300">Como funciona:</strong> Digite abaixo os
+              domínios que você já comprou e vai conectar na sua{" "}
+              <strong className="text-foreground">Cloudflare / hospedagem</strong>. Este gerador
+              configura os links <em>por dentro do código</em> para tudo conversar entre si — depois
+              de baixar o <code>.zip</code>, você só precisa subir os arquivos e apontar esses
+              mesmos domínios lá na sua Cloudflare.
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
@@ -634,20 +652,21 @@ export function OfferBuilder() {
             </div>
             <ol className="mt-2.5 list-inside list-decimal space-y-1.5 text-xs text-muted-foreground">
               <li>
-                <strong className="text-foreground">Subir o Funil:</strong> Extraia o{" "}
-                <code>.zip</code> e faça upload dos arquivos na <strong>Cloudflare Pages</strong>{" "}
-                (ou Netlify/VPS) conectado ao seu domínio principal.
+                <strong className="text-foreground">Subir e apontar o Funil:</strong> Extraia o{" "}
+                <code>.zip</code>, suba os arquivos na <strong>Cloudflare Pages</strong> (ou
+                Netlify/Vercel) e conecte o seu domínio principal em{" "}
+                <em>Custom Domains</em>.
               </li>
               <li>
-                <strong className="text-foreground">Subir o Checkout:</strong> Crie um Worker na{" "}
-                <strong>Cloudflare Workers</strong>, cole o conteúdo de{" "}
-                <code>CHECKOUT_WORKER/worker-checkout.js</code> e conecte ao seu domínio de
-                checkout.
+                <strong className="text-foreground">Subir e apontar o Checkout:</strong> Crie um
+                Worker na <strong>Cloudflare Workers</strong>, cole o código de{" "}
+                <code>CHECKOUT_WORKER/worker-checkout.js</code> e conecte o subdomínio de checkout
+                em <em>Settings → Domains &amp; Routes</em>.
               </li>
               <li>
-                <strong className="text-foreground">Testar:</strong> Abra seu domínio de checkout
-                com <code>?preview=black</code> no final para validar o formulário da Stripe antes
-                de rodar tráfego.
+                <strong className="text-foreground">Testar:</strong> Com o DNS propagado, abra seu
+                domínio de checkout com <code>?preview=black</code> no final para validar o
+                formulário da Stripe antes de rodar tráfego.
               </li>
             </ol>
           </div>
