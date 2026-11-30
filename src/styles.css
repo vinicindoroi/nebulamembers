@@ -1146,6 +1146,8 @@
     radial-gradient(circle at 70% 70%, color-mix(in oklab, var(--foreground) 12%, transparent) 0 5%, transparent 6%),
     radial-gradient(circle at 32% 30%, color-mix(in oklab, var(--foreground) 92%, var(--primary)) 0%, color-mix(in oklab, var(--foreground) 55%, var(--background)) 45%, color-mix(in oklab, var(--background) 85%, var(--primary)) 100%);
   box-shadow:
-    inset -6px -5px 10px color-mix(in oklab, var(--background) 80%, transparent),
-    0 0 18px color-mix(in oklab, var(--primary) 30%, transparent);
+    inset var(--mx, -6px) var(--my, -5px) 12px color-mix(in oklab, var(--background) 92%, transparent),
+    inset -1px -1px 3px color-mix(in oklab, var(--background) 70%, transparent),
+    0 0 18px color-mix(in oklab, var(--primary) 26%, transparent);
+  transition: filter 0.2s linear;
 }

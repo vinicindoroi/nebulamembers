@@ -233,7 +233,16 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       const scale = 0.78 + (depth + 1) * 0.16;
       moon.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${scale})`;
       moon.style.zIndex = depth > 0 ? "20" : "0";
-      moon.style.opacity = String(0.55 + (depth + 1) * 0.225);
+      // Behind the planet: dim into its shadow; deepest when nearly eclipsed behind the disc.
+      const behind = Math.max(0, -depth);
+      const eclipse = behind * Math.max(0, 1 - Math.abs(Math.cos(moonA)) * 1.6);
+      moon.style.filter = `brightness(${(1 - behind * 0.55 - eclipse * 0.35).toFixed(3)}) saturate(${(1 - behind * 0.5).toFixed(3)})`;
+      moon.style.opacity = String(1 - behind * 0.35 - eclipse * 0.4);
+      // Phase: sunlit side follows the orbit (light from the front-left).
+      const px = (-Math.cos(moonA) * 0.5 - 0.15) * moon.offsetWidth;
+      const py = -0.12 * moon.offsetWidth;
+      moon.style.setProperty("--mx", `${px.toFixed(1)}px`);
+      moon.style.setProperty("--my", `${py.toFixed(1)}px`);
     };
 
     let raf = 0;
