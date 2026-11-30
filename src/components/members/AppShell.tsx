@@ -13,6 +13,7 @@ import { useScrollRestore } from "@/hooks/use-scroll-restore";
 import { NotificationBell } from "@/components/members/NotificationBell";
 import { TutorialWizard } from "@/components/tutorial/TutorialWizard";
 import { WhatsappPrompt } from "@/components/members/WhatsappPrompt";
+import { RevenueGoalBar } from "@/components/stripe/RevenueGoalBar";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPlans, isPendingPlan, NO_ACCESS_FEATURES, FULL_ACCESS_FEATURES } from "@/hooks/use-plans";
@@ -607,6 +608,7 @@ export function AppShell() {
                 />
               </div>
             </div>
+            <RevenueGoalBar />
             <NotificationBell />
             <Tooltip>
               <TooltipTrigger asChild>

@@ -12,7 +12,6 @@ import { StripeSalesHistory } from "@/components/stripe/StripeSalesHistory";
 import { StripeAlertsBanner } from "@/components/stripe/StripeAlertsBanner";
 import { useScrollReveal, revealDelay } from "@/hooks/use-scroll-reveal";
 import { DashboardMotion } from "@/components/DashboardMotion";
-import { RevenueGoalBar } from "@/components/stripe/RevenueGoalBar";
 
 export const Route = createFileRoute("/_app/dashboard")({
   component: Dashboard,
@@ -196,7 +195,6 @@ function Dashboard() {
         </button>,
         document.body,
       )}
-      <RevenueGoalBar />
       {/* Hero */}
       <header className="dash-hero rounded-2xl border border-border p-6 sm:p-8">
         <DashboardMotion />
