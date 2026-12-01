@@ -154,7 +154,7 @@ function HealthView({ data }: { data: Loaded }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Stat icon={Wallet} label="Disponível na Stripe" value={balanceValue("available")} sub={data.balance.length ? "saldo liberado para saque" : "sem leitura de saldo"} />
           <Stat icon={Clock3} label="Saldo pendente" value={balanceValue("pending")} sub={data.balance.length ? "aguardando liberação na Stripe" : "sem leitura de saldo"} tone="text-primary" />
           <Stat icon={Banknote} label="A caminho do banco" value={data.payouts == null ? "—" : pendingPayoutValue || "Nenhum"} sub={data.payouts == null ? "sem leitura de saques" : pendingPayouts.length ? `${pendingPayouts.length} saque(s) aguardando depósito` : "nenhum saque pendente"} />
