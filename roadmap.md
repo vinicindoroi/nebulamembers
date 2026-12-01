@@ -28,3 +28,4 @@
 - [x] Detectar problemas da Stripe e exibir alertas no Dashboard mesmo com Stripe Health fechada; conferência horária e ao abrir o painel.
 - [ ] Enviar alertas Stripe por e-mail — aguardando domínio de envio configurado.
 - [x] Mostrar etapas da meta ao passar o mouse e calcular o progresso em reais com cotação real.
+- [x] Adicionar gráfico de vendas por hora no histórico, respeitando período e fuso local.

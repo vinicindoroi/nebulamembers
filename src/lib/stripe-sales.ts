@@ -168,6 +168,22 @@ export function dayKey(unix: number, offsetMin: number): string {
 
 export type DayPoint = { date: string; revenue: number; orders: number };
 
+export type HourPoint = { hour: string; revenue: number; orders: number };
+
+/** Totals by local hour of day across the selected range; zero-filled, main currency only. */
+export function hourlySeries(sales: Sale[], currency: string | null, fromUnix: number, toUnix: number, offsetMin: number): HourPoint[] {
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour: `${String(hour).padStart(2, "0")}:00`, revenue: 0, orders: 0 }));
+  for (const sale of sales) {
+    if (!currency || sale.currency !== currency || sale.created < fromUnix || sale.created > toUnix) continue;
+    const hour = new Date((sale.created + offsetMin * 60) * 1000).getUTCHours();
+    const point = hours[hour];
+    if (!point) continue;
+    point.revenue += sale.amount;
+    point.orders += 1;
+  }
+  return hours;
+}
+
 /** One point per local day in [from, to], zero-filled; only sales in `currency` are counted. */
 export function dailySeries(sales: Sale[], currency: string | null, fromUnix: number, toUnix: number, offsetMin: number): DayPoint[] {
   const days: DayPoint[] = [];

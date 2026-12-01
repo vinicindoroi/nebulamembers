@@ -7,8 +7,9 @@ import type { DateRange } from "react-day-picker";
 import { Area, Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, CalendarDays, CalendarRange, Globe2, History, Megaphone, Receipt, ShoppingBag, Trophy, Wallet, XCircle } from "lucide-react";
 import { getStripeSalesHistory } from "@/lib/stripe-connect.functions";
-import { mockHistory } from "@/lib/mock-sales";
-import { toMajor, declineCountLabel, declineRateLabel, diagnoseDeclines, type DeclineSource, type DayPoint, type DeclineSummary, type Ranked, type Sale } from "@/lib/stripe-sales";
+import { mockHistory, mockSalesForRange } from "@/lib/mock-sales";
+import { hourlySeries, toMajor, declineCountLabel, declineRateLabel, diagnoseDeclines, type HourPoint, type DeclineSource, type DayPoint, type DeclineSummary, type Ranked, type Sale } from "@/lib/stripe-sales";
+import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { countryName, flag, money } from "./format";
@@ -45,6 +46,7 @@ type History = {
   topCampaign: Ranked | null;
   withoutCampaign: number;
   series: DayPoint[];
+  hours: HourPoint[] | null;
   bestDay: DayPoint | null;
   recent: Sale[];
   truncated: boolean;
@@ -71,7 +73,8 @@ function previewHistory(): History {
     topCampaign: share("black-friday-cbo", 0.38, 0.36),
     withoutCampaign: 0,
     series,
-    bestDay: series.reduce((b, p) => (p.revenue > b.revenue ? p : b), series[0]!),
+    hours: null,
+    bestDay: series.reduce<DayPoint | null>((b, p) => (!b || p.revenue > b.revenue ? p : b), null),
     recent: [],
     truncated: false,
     declines: null,
@@ -96,7 +99,7 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
   const toUnix = Math.floor(range.to.getTime() / 1000);
 
   const q = useQuery({
-    queryKey: ["stripe-sales-history", fromUnix, toUnix],
+    queryKey: ["stripe-sales-history", "hourly-v1", fromUnix, toUnix, -new Date().getTimezoneOffset()],
     queryFn: () => fetchHistory({ data: { from: fromUnix, to: toUnix, offset: -new Date().getTimezoneOffset() } }),
     staleTime: 10 * 60_000,
     gcTime: 60 * 60_000,
@@ -112,12 +115,12 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
   const h: History | null = useMemo(() => {
     if (mock) {
       const m = mockHistory(fromUnix, toUnix);
-      return { ...m.summary, series: m.series, bestDay: m.bestDay, recent: m.recent, truncated: m.truncated, declines: m.declines };
+      return { ...m.summary, series: m.series, hours: hourlySeries(mockSalesForRange(fromUnix, toUnix), m.summary.currency, fromUnix, toUnix, -new Date().getTimezoneOffset()), bestDay: m.bestDay, recent: m.recent, truncated: m.truncated, declines: m.declines };
     }
     if (preview) return previewHistory();
     if (!d || !d.connected || "invalidKey" in d) return null;
-    const { summary, series, bestDay, recent, truncated, declines } = d;
-    return { ...summary, series, bestDay, recent, truncated, declines: declines ?? null };
+    const { summary, series, hours, bestDay, recent, truncated, declines } = d;
+    return { ...summary, series, hours, bestDay, recent, truncated, declines: declines ?? null };
   }, [d, preview, mock, fromUnix, toUnix]);
 
   if (invalidKey) return null; // the globe panel above already explains how to reconnect
@@ -206,7 +209,7 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
       ) : h ? (
         <div className={`space-y-6 ${preview ? "select-none" : ""}`}>
           <Kpis h={h} />
-          <RevenueChart series={h.series} currency={h.currency} />
+          <RevenueChart series={h.series} hours={h.hours} currency={h.currency} />
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             <CampaignBlock h={h} />
             <TopList
@@ -266,15 +269,27 @@ function Kpis({ h }: { h: History }) {
   );
 }
 
-function RevenueChart({ series, currency }: { series: DayPoint[]; currency: string | null }) {
-  const data = series.map((p) => ({ ...p, major: currency ? toMajor(p.revenue, currency) : 0 }));
+function RevenueChart({ series, hours, currency }: { series: DayPoint[]; hours: HourPoint[] | null; currency: string | null }) {
+  const [mode, setMode] = useState<"day" | "hour">("day");
+  const hourly = mode === "hour" && hours !== null;
+  const points = hourly ? hours.map((p) => ({ date: p.hour, revenue: p.revenue, orders: p.orders })) : series;
+  const data = points.map((p) => ({ ...p, major: currency ? toMajor(p.revenue, currency) : 0 }));
   // A line needs at least a few days; 1–3 days read better as bars.
   const few = data.length <= 3;
   const compact = (v: number) =>
     new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
   return (
     <div className="rounded-xl border border-border bg-muted/10 p-3 sm:p-4">
-      <p className="text-xs text-muted-foreground mb-3">Faturamento por dia</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <p className="text-xs text-muted-foreground">{hourly ? "Vendas por hora" : "Faturamento por dia"}</p>
+          {hourly && <p className="text-[10px] text-muted-foreground mt-1">Total por horário no período · hora local</p>}
+        </div>
+        <div role="group" aria-label="Agrupar vendas" className="flex items-center gap-1 rounded-lg border border-border p-0.5">
+          <Button size="sm" variant={!hourly ? "secondary" : "ghost"} aria-pressed={!hourly} onClick={() => setMode("day")} className="h-7">Por dia</Button>
+          <Button size="sm" variant={hourly ? "secondary" : "ghost"} aria-pressed={hourly} disabled={!hours} onClick={() => setMode("hour")} className="h-7">Por hora</Button>
+        </div>
+      </div>
       <div className="h-56 text-primary">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 4, right: 4, left: -12, bottom: 0 }}>
@@ -292,7 +307,7 @@ function RevenueChart({ series, currency }: { series: DayPoint[]; currency: stri
               fontSize={10}
               minTickGap={24}
               tick={{ fill: "var(--muted-foreground)" }}
-              tickFormatter={(v: string) => format(new Date(`${v}T12:00:00`), "dd/MM")}
+              tickFormatter={(v: string) => hourly ? v : format(new Date(`${v}T12:00:00`), "dd/MM")}
             />
             <YAxis tickLine={false} axisLine={false} fontSize={10} width={48} tick={{ fill: "var(--muted-foreground)" }} tickFormatter={compact} />
             <Tooltip
@@ -302,7 +317,7 @@ function RevenueChart({ series, currency }: { series: DayPoint[]; currency: stri
                 if (!p) return null;
                 return (
                   <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md">
-                    <p className="text-muted-foreground">{format(new Date(`${p.date}T12:00:00`), "EEE, dd 'de' MMM", { locale: ptBR })}</p>
+                    <p className="text-muted-foreground">{hourly ? `${p.date} – ${p.date.slice(0, 2)}:59 · período selecionado` : format(new Date(`${p.date}T12:00:00`), "EEE, dd 'de' MMM", { locale: ptBR })}</p>
                     <p className="font-medium tabular-nums mt-0.5">{money(p.revenue, currency)}</p>
                     <p className="text-muted-foreground">{p.orders} {p.orders === 1 ? "venda" : "vendas"}</p>
                   </div>

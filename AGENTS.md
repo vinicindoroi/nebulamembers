@@ -41,3 +41,4 @@
 - Convert milestone totals through the pure BRL helper and an authenticated exchange-rate function; cache only settled public quotes, expose their date/source, and show unavailable conversion rather than invent a rate.
 - Keep member-reported historical BRL totals in `member_reported_revenue` with approved owner-read RLS and service-only writes; lifetime milestones may use this explicitly labelled total without altering Stripe sales or its refreshable cache.
 - Globe country popups reuse period-filtered sales totals and the pure COBE-matched projection helper; hidden back-face markers cannot expose a popup.
+- Hourly sales use the shared pure hourlySeries helper and the same fetched sales as daily history; aggregate 24 local-hour buckets within the selected range without extra Stripe calls or mixed currencies.

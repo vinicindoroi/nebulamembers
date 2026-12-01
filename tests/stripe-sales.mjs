@@ -84,6 +84,19 @@ assert.deepEqual(recentSales(hist, 2).map((s) => s.amount), [500, 2000]);
 
 console.log("stripe-sales history: ok");
 
+const { hourlySeries } = await import("../src/lib/stripe-sales.ts");
+const hours = hourlySeries(hist, "brl", from, to, -180);
+assert.equal(hours.length, 24);
+assert.deepEqual(hours[9], { hour: "09:00", revenue: 4000, orders: 2 });
+assert.deepEqual(hours[17], { hour: "17:00", revenue: 2000, orders: 1 });
+assert.deepEqual(hours[22], { hour: "22:00", revenue: 500, orders: 1 });
+assert.deepEqual(hours[0], { hour: "00:00", revenue: 0, orders: 0 });
+assert.equal(hours.reduce((total, hour) => total + hour.revenue, 0), 6500);
+assert.equal(hourlySeries([at("2026-11-20T02:59:59Z", 9000), at("2026-11-24T03:00:00Z", 9000)], "brl", from, to, -180).reduce((total, hour) => total + hour.orders, 0), 0);
+assert.equal(hourlySeries([], null, from, to, -180).every((hour) => hour.revenue === 0 && hour.orders === 0), true);
+assert.deepEqual(hourlySeries([at("2026-11-20T18:45:00Z", 1500)], "brl", from, to, 330)[0], { hour: "00:00", revenue: 1500, orders: 1 });
+console.log("stripe-sales hourly: ok");
+
 // ---------- Janela "Hoje" (meia-noite do fuso do aluno) ----------
 const u = (iso) => Math.floor(Date.parse(iso) / 1000);
 

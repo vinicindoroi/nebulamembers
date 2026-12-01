@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { bestDay, dailySeries, isRestrictedStripeKey, keyLast4, recentSales, SALES_PERIODS, summarizeDeclines, summarizeSales, validateRange, windowStartUnix, type SalesWindow } from "@/lib/stripe-sales";
+import { bestDay, dailySeries, hourlySeries, isRestrictedStripeKey, keyLast4, recentSales, SALES_PERIODS, summarizeDeclines, summarizeSales, validateRange, windowStartUnix, type SalesWindow } from "@/lib/stripe-sales";
 import { lifetimeCacheIsFresh } from "@/lib/stripe-lifetime";
 
 const TABLE = "student_stripe_connections" as never;
@@ -290,6 +290,7 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
         truncated,
         summary,
         series,
+        hours: hourlySeries(sales, summary.currency, data.from, to, data.offset),
         bestDay: bestDay(series),
         recent: recentSales(sales.filter((s) => s.currency === summary.currency), 8),
         declines: failed ? { ...summarizeDeclines(failed.declines, sales.length), truncated: failed.truncated } : null,
