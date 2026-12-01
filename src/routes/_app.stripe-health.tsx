@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, Banknote, RefreshCw, ShieldCheck, ShieldAlert, Undo2, Gavel, Radar, Wallet, Lock } from "lucide-react";
+import { AlertTriangle, ArrowRight, Banknote, Clock3, RefreshCw, ShieldCheck, ShieldAlert, Undo2, Gavel, Radar, Wallet, Lock } from "lucide-react";
 import { getStripeHealth } from "@/lib/stripe-connect.functions";
 import { DISPUTE_SAFE, DISPUTE_WARN, NETWORK_LIMIT, simulatedRate, type HealthStatus, type Occurrence } from "@/lib/stripe-health";
 import { Slider } from "@/components/ui/slider";
@@ -108,6 +108,11 @@ function HealthView({ data }: { data: Loaded }) {
   const st = STATUS[h.status];
   const cur = h.currency;
   const pendingPayouts = (data.payouts ?? []).filter((p) => p.status === "in_transit" || p.status === "pending");
+  const payoutCurrencies = [...new Set(pendingPayouts.map((p) => p.currency))];
+  const pendingPayoutValue = payoutCurrencies.map((currency) => money(
+    pendingPayouts.filter((p) => p.currency === currency).reduce((total, p) => total + p.amount, 0), currency,
+  )).join(" · ");
+  const balanceValue = (field: "available" | "pending") => data.balance.map((b) => money(b[field], b.currency)).join(" · ") || "—";
 
   return (
     <>
@@ -150,7 +155,9 @@ function HealthView({ data }: { data: Loaded }) {
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <Stat icon={Wallet} label="Disponível" value={data.balance[0] ? money(data.balance[0].available, data.balance[0].currency) : "—"} sub={data.balance[0] ? `${money(data.balance[0].pending, data.balance[0].currency)} pendente` : "sem leitura de saldo"} />
+          <Stat icon={Wallet} label="Disponível na Stripe" value={balanceValue("available")} sub={data.balance.length ? "saldo liberado para saque" : "sem leitura de saldo"} />
+          <Stat icon={Clock3} label="Saldo pendente" value={balanceValue("pending")} sub={data.balance.length ? "aguardando liberação na Stripe" : "sem leitura de saldo"} tone="text-primary" />
+          <Stat icon={Banknote} label="A caminho do banco" value={data.payouts == null ? "—" : pendingPayoutValue || "Nenhum"} sub={data.payouts == null ? "sem leitura de saques" : pendingPayouts.length ? `${pendingPayouts.length} saque(s) aguardando depósito` : "nenhum saque pendente"} />
           <Stat icon={Gavel} label="Em aberto" value={String(h.openDisputes)} sub={h.openDisputes ? `${money(h.openVolume, cur)} contestados` : "nenhuma contestação aberta"} tone={h.openDisputes ? "text-warning" : undefined} />
           <Stat icon={Undo2} label="Estornos do mês" value={pct(h.refundRate)} sub={`${h.refundsCount} · ${money(h.refundVolume, cur)}`} tone={h.refundStatus === "EXCELLENT" ? undefined : "text-warning"} />
           <Stat icon={Radar} label="Blindagem Radar" value={h.shieldRate == null ? "—" : pct(h.shieldRate)} sub={h.efwTotal ? `${h.shielded} de ${h.efwTotal} alertas sem disputa` : "nenhum alerta de fraude"} />
@@ -201,7 +208,7 @@ function HealthView({ data }: { data: Loaded }) {
             <>
               {pendingPayouts.length > 0 && (
                 <p className="mb-3 text-xs text-muted-foreground">
-                  {pendingPayouts.length} a caminho · {money(pendingPayouts.reduce((s, p) => s + p.amount, 0), pendingPayouts[0]!.currency)}
+                  {pendingPayouts.length} aguardando depósito · {pendingPayoutValue}
                 </p>
               )}
               <ul className="divide-y divide-border">
@@ -248,8 +255,8 @@ function Stat({ icon: Icon, label, value, sub, tone }: { icon: typeof Gavel; lab
   return (
     <div className="dash-card dash-card-hover min-w-0 p-4">
       <div className="flex items-center gap-2 text-xs text-muted-foreground"><Icon className="h-3.5 w-3.5" />{label}</div>
-      <div className={cn("mt-2 truncate text-xl font-semibold tabular-nums", tone)}>{value}</div>
-      <div className="mt-1 truncate text-xs text-muted-foreground">{sub}</div>
+      <div className={cn("mt-2 break-words text-xl font-semibold tabular-nums", tone)}>{value}</div>
+      <div className="mt-1 text-xs text-muted-foreground">{sub}</div>
     </div>
   );
 }
