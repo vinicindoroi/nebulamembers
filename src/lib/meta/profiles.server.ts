@@ -15,7 +15,7 @@ export async function loadProfiles(userId: string) {
     const token = config ? await storage.metaTokenFor(row, userId) : null;
     if (!token || !config) return { ...base, reconnect: true, partial: false, accounts: [] as Array<MetaAccountRow>, token: null as string | null };
     try {
-      const key = `accounts:${config.version}:${row.id}`;
+      const key = `accounts:bm:${config.version}:${row.id}`;
       const cached = await storage.cachedMeta(userId, key);
       const list = cached ? cachedAccountsSchema.parse(cached) : await createMetaReader(token).accounts();
       if (!cached) await storage.saveMetaCache(userId, key, { rows: list.rows.map((a) => ({ ...a })), partial: list.partial }, "retryAt" in list && typeof list.retryAt === "string" ? list.retryAt : null);

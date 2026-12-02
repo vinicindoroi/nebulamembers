@@ -86,7 +86,19 @@ export function createMetaReader(token: string) {
       if (!permissions.rows.some((p) => p.permission === "ads_read" && p.status === "granted")) throw new Error("Autorize a leitura das campanhas para conectar o Facebook.");
       return z.object({ id: z.string(), name: z.string() }).parse(await get("me", { fields: "id,name" }));
     },
-    accounts: () => list("me/adaccounts", accountSchema, { fields: "id,name,currency,timezone_name,account_status" }),
+    /** Direct accounts plus Business Manager (owned + client) accounts, like TRACKLY: /me/adaccounts misses BM-only access. */
+    async accounts() {
+      const fields = "id,name,currency,timezone_name,account_status";
+      const direct = await list("me/adaccounts", accountSchema, { fields });
+      const byId = new Map(direct.rows.map((a) => [a.id, a]));
+      try {
+        const businesses = await list("me/businesses", z.object({ id: z.string() }), { fields: "id" });
+        for (const b of businesses.rows) for (const edge of ["owned_ad_accounts", "client_ad_accounts"]) {
+          try { for (const a of (await list(`${b.id}/${edge}`, accountSchema, { fields })).rows) if (!byId.has(a.id)) byId.set(a.id, a); } catch { /* no access to this BM edge */ }
+        }
+      } catch { /* business_management not granted: direct accounts only */ }
+      return { ...direct, rows: [...byId.values()] };
+    },
     async report(account: MetaAccount, period: MetaPeriod): Promise<MetaReport> {
       const range = metaDateRange(period, account.timezone_name);
       const campaigns = await list(`${account.id}/campaigns`, campaignSchema, { fields: "id,name,objective,effective_status", filtering: JSON.stringify([{ field: "effective_status", operator: "NOT_IN", value: ["ARCHIVED", "DELETED"] }]) });
