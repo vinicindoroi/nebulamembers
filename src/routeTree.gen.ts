@@ -13,13 +13,16 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AgendaRouteImport } from './routes/agenda'
+import { Route as ExclusaoDeDadosRouteImport } from './routes/exclusao-de-dados'
 import { Route as FormsRouteImport } from './routes/forms'
 import { Route as FunnelTrackerDotjsRouteImport } from './routes/funnel-tracker[.]js'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RespostasRouteImport } from './routes/respostas'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AppCommunityRouteImport } from './routes/_app.community'
 import { Route as AppCoursesRouteImport } from './routes/_app.courses'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
@@ -85,6 +88,11 @@ const AgendaRoute = AgendaRouteImport.update({
   path: '/agenda',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExclusaoDeDadosRoute = ExclusaoDeDadosRouteImport.update({
+  id: '/exclusao-de-dados',
+  path: '/exclusao-de-dados',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FormsRoute = FormsRouteImport.update({
   id: '/forms',
   path: '/forms',
@@ -105,6 +113,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -118,6 +131,11 @@ const RespostasRoute = RespostasRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCommunityRoute = AppCommunityRouteImport.update({
@@ -354,13 +372,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/exclusao-de-dados': typeof ExclusaoDeDadosRoute
   '/forms': typeof FormsRoute
   '/funnel-tracker.js': typeof FunnelTrackerDotjsRoute
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/termos': typeof TermosRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
@@ -411,13 +432,16 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/exclusao-de-dados': typeof ExclusaoDeDadosRoute
   '/forms': typeof FormsRoute
   '/funnel-tracker.js': typeof FunnelTrackerDotjsRoute
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/termos': typeof TermosRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
@@ -470,13 +494,16 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
   '/agenda': typeof AgendaRoute
+  '/exclusao-de-dados': typeof ExclusaoDeDadosRoute
   '/forms': typeof FormsRoute
   '/funnel-tracker.js': typeof FunnelTrackerDotjsRoute
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/termos': typeof TermosRoute
   '/_app/community': typeof AppCommunityRoute
   '/_app/courses': typeof AppCoursesRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRoute
@@ -529,13 +556,16 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/agenda'
+    | '/exclusao-de-dados'
     | '/forms'
     | '/funnel-tracker.js'
     | '/landing'
     | '/login'
+    | '/privacidade'
     | '/reset-password'
     | '/respostas'
     | '/sitemap.xml'
+    | '/termos'
     | '/community'
     | '/courses'
     | '/dashboard'
@@ -586,13 +616,16 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/agenda'
+    | '/exclusao-de-dados'
     | '/forms'
     | '/funnel-tracker.js'
     | '/landing'
     | '/login'
+    | '/privacidade'
     | '/reset-password'
     | '/respostas'
     | '/sitemap.xml'
+    | '/termos'
     | '/community'
     | '/courses'
     | '/dashboard'
@@ -644,13 +677,16 @@ export interface FileRouteTypes {
     | '/_app'
     | '/admin'
     | '/agenda'
+    | '/exclusao-de-dados'
     | '/forms'
     | '/funnel-tracker.js'
     | '/landing'
     | '/login'
+    | '/privacidade'
     | '/reset-password'
     | '/respostas'
     | '/sitemap.xml'
+    | '/termos'
     | '/_app/community'
     | '/_app/courses'
     | '/_app/dashboard'
@@ -703,13 +739,16 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
   AgendaRoute: typeof AgendaRoute
+  ExclusaoDeDadosRoute: typeof ExclusaoDeDadosRoute
   FormsRoute: typeof FormsRoute
   FunnelTrackerDotjsRoute: typeof FunnelTrackerDotjsRoute
   LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RespostasRoute: typeof RespostasRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermosRoute: typeof TermosRoute
   ApiPublicJobsClosePastCallsRoute: typeof ApiPublicJobsClosePastCallsRoute
   ApiPublicJobsGurufuckerRoute: typeof ApiPublicJobsGurufuckerRoute
   ApiPublicJobsStripeMonitorRoute: typeof ApiPublicJobsStripeMonitorRoute
@@ -748,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgendaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/exclusao-de-dados': {
+      id: '/exclusao-de-dados'
+      path: '/exclusao-de-dados'
+      fullPath: '/exclusao-de-dados'
+      preLoaderRoute: typeof ExclusaoDeDadosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forms': {
       id: '/forms'
       path: '/forms'
@@ -776,6 +822,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -795,6 +848,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/community': {
@@ -1224,13 +1284,16 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
   AgendaRoute: AgendaRoute,
+  ExclusaoDeDadosRoute: ExclusaoDeDadosRoute,
   FormsRoute: FormsRoute,
   FunnelTrackerDotjsRoute: FunnelTrackerDotjsRoute,
   LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RespostasRoute: RespostasRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermosRoute: TermosRoute,
   ApiPublicJobsClosePastCallsRoute: ApiPublicJobsClosePastCallsRoute,
   ApiPublicJobsGurufuckerRoute: ApiPublicJobsGurufuckerRoute,
   ApiPublicJobsStripeMonitorRoute: ApiPublicJobsStripeMonitorRoute,
