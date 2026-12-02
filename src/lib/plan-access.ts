@@ -23,6 +23,7 @@ export const MEMBER_TABS: MemberTab[] = [
   { path: "/funnels", label: "Funis", legacyKey: "funnels_access" },
   { path: "/funnel-tracker", label: "Funnel Tracker" },
   { path: "/uptime", label: "Uptime" },
+  { path: "/campaigns", label: "Campanhas" },
   { path: "/stripe-health", label: "Stripe Health" },
   { path: "/pixel-feeder", label: "Pixel Feeder" },
   { path: "/gurufucker", label: "Gurufucker" },

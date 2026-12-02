@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Plus, Edit3, Trash2, Package, Crown, Zap, Users, BookOpen,
   Layers, GitFork, MessageSquare, Check, Trello, StickyNote, Copy,
-  LayoutDashboard, Gift, Bookmark, BarChart3, Activity, Crosshair, FileText, CalendarDays, ShieldCheck
+  LayoutDashboard, Gift, Bookmark, BarChart3, Activity, Crosshair, FileText, CalendarDays, ShieldCheck,
+  Megaphone,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { MEMBER_TABS, isTabAllowed, withTabAccess, duplicatePlan, slugify } from "@/lib/plan-access";
@@ -68,6 +69,7 @@ const TAB_ICONS: Record<string, typeof Zap> = {
   "/funnels": GitFork,
   "/funnel-tracker": BarChart3,
   "/uptime": Activity,
+  "/campaigns": Megaphone,
   "/stripe-health": ShieldCheck,
   "/pixel-feeder": Crosshair,
   "/gurufucker": Zap,

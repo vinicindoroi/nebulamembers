@@ -23,6 +23,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RespostasRouteImport } from './routes/respostas'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as AppCampaignsRouteImport } from './routes/_app.campaigns'
 import { Route as AppCommunityRouteImport } from './routes/_app.community'
 import { Route as AppCoursesRouteImport } from './routes/_app.courses'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
@@ -137,6 +138,11 @@ const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppCampaignsRoute = AppCampaignsRouteImport.update({
+  id: '/campaigns',
+  path: '/campaigns',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppCommunityRoute = AppCommunityRouteImport.update({
   id: '/community',
@@ -382,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/campaigns': typeof AppCampaignsRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/campaigns': typeof AppCampaignsRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
   '/dashboard': typeof AppDashboardRoute
@@ -504,6 +512,7 @@ export interface FileRoutesById {
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/_app/campaigns': typeof AppCampaignsRoute
   '/_app/community': typeof AppCommunityRoute
   '/_app/courses': typeof AppCoursesRouteWithChildren
   '/_app/dashboard': typeof AppDashboardRoute
@@ -566,6 +575,7 @@ export interface FileRouteTypes {
     | '/respostas'
     | '/sitemap.xml'
     | '/termos'
+    | '/campaigns'
     | '/community'
     | '/courses'
     | '/dashboard'
@@ -626,6 +636,7 @@ export interface FileRouteTypes {
     | '/respostas'
     | '/sitemap.xml'
     | '/termos'
+    | '/campaigns'
     | '/community'
     | '/courses'
     | '/dashboard'
@@ -687,6 +698,7 @@ export interface FileRouteTypes {
     | '/respostas'
     | '/sitemap.xml'
     | '/termos'
+    | '/_app/campaigns'
     | '/_app/community'
     | '/_app/courses'
     | '/_app/dashboard'
@@ -856,6 +868,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/campaigns': {
+      id: '/_app/campaigns'
+      path: '/campaigns'
+      fullPath: '/campaigns'
+      preLoaderRoute: typeof AppCampaignsRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/community': {
       id: '/_app/community'
@@ -1188,6 +1207,7 @@ const AppCoursesRouteWithChildren = AppCoursesRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppCampaignsRoute: typeof AppCampaignsRoute
   AppCommunityRoute: typeof AppCommunityRoute
   AppCoursesRoute: typeof AppCoursesRouteWithChildren
   AppDashboardRoute: typeof AppDashboardRoute
@@ -1209,6 +1229,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCampaignsRoute: AppCampaignsRoute,
   AppCommunityRoute: AppCommunityRoute,
   AppCoursesRoute: AppCoursesRouteWithChildren,
   AppDashboardRoute: AppDashboardRoute,

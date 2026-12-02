@@ -316,6 +316,13 @@
       "when": 1796242142392,
       "tag": "0044_meta_multi_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796242473323,
+      "tag": "0045_meta_campaign_table_prefs",
+      "breakpoints": true
     }
   ]
 }

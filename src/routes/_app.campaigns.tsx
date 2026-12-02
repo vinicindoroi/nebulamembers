@@ -1,0 +1,158 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState, useMemo } from "react";
+import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { Download, Facebook } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { FiltersBar, type Period } from "@/components/campaigns/filters-bar";
+import { CampaignsTable } from "@/components/campaigns/campaigns-table";
+import { ColumnsModal } from "@/components/campaigns/columns-modal";
+import { DEFAULT_COLUMNS } from "@/lib/campaigns/columns";
+import { listCampaignRows, listCampaignAccounts, triggerMetaResync, getUserTablePreference, saveUserTablePreference, type CampaignLevel } from "@/lib/meta-campaigns.functions";
+import { useAuth } from "@/hooks/use-auth";
+import { money } from "@/lib/utils-format";
+import { exportCsv } from "@/lib/csv";
+
+export const Route = createFileRoute("/_app/campaigns")({
+  head: () => ({
+    meta: [
+      { title: "Campanhas — Nebula Members" },
+      { name: "description", content: "Acompanhe gastos, vendas e resultados das suas campanhas do Facebook Ads." },
+      { property: "og:title", content: "Campanhas — Nebula Members" },
+      { property: "og:description", content: "Acompanhe gastos, vendas e resultados das suas campanhas do Facebook Ads." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: CampaignsPage,
+});
+
+function periodRange(p: Period) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  if (p === "today") return { from: iso(today), to: iso(today) };
+  if (p === "yesterday") { const y = new Date(today.getTime() - 86400000); return { from: iso(y), to: iso(y) }; }
+  const days = p === "7d" ? 6 : 29;
+  return { from: iso(new Date(today.getTime() - days * 86400000)), to: iso(today) };
+}
+
+function CampaignsPage() {
+  const { user } = useAuth();
+  const workspaceId = user?.id ?? "me";
+  const qc = useQueryClient();
+  const [level, setLevel] = useState<CampaignLevel>("campaign");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("any");
+  const [period, setPeriod] = useState<Period>(() => ((typeof window !== "undefined" ? localStorage.getItem("campaigns:period") : null) as Period) || "7d");
+  const [adAccountIds, setAdAccountIds] = useState<string[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
+  const [adSetFilter, setAdSetFilter] = useState<string[]>([]);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const range = useMemo(() => periodRange(period), [period]);
+
+  const accountsFn = useServerFn(listCampaignAccounts);
+  const listFn = useServerFn(listCampaignRows);
+  const resyncFn = useServerFn(triggerMetaResync);
+  const getPrefFn = useServerFn(getUserTablePreference);
+  const savePrefFn = useServerFn(saveUserTablePreference);
+
+  const { data: accounts, isPending: accountsPending } = useQuery({ queryKey: ["meta", user?.id, "campaign-accounts"], queryFn: () => accountsFn(), enabled: !!user, staleTime: 5 * 60_000 });
+  const viewKey = `campaigns.${level}`;
+  const { data: pref } = useQuery({ queryKey: ["table-pref", viewKey], queryFn: () => getPrefFn({ data: { viewKey } }), enabled: !!user });
+  const visibleColumns = pref?.columns?.length ? pref.columns : DEFAULT_COLUMNS;
+  const savePref = useMutation({
+    mutationFn: (cols: string[]) => Promise.all(["account", "campaign", "adset", "ad"].map((l) => savePrefFn({ data: { viewKey: `campaigns.${l}`, columns: cols } }))),
+    onMutate: (cols: string[]) => { ["account", "campaign", "adset", "ad"].forEach((l) => qc.setQueryData(["table-pref", `campaigns.${l}`], { columns: cols })); },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["table-pref"] }),
+  });
+
+  const rowsQuery = useQuery({
+    queryKey: ["campaign-rows", workspaceId, level, range.from, range.to, adAccountIds.join(","), status, search, campaignFilter.join(","), adSetFilter.join(",")],
+    queryFn: () => listFn({ data: { workspaceId, level, from: range.from, to: range.to, adAccountIds: adAccountIds.length ? adAccountIds : undefined, status, search: search || undefined, campaignIds: campaignFilter.length ? campaignFilter : undefined, adSetIds: adSetFilter.length ? adSetFilter : undefined } }),
+    placeholderData: (p) => p, enabled: !!user && (accounts?.length ?? 0) > 0, staleTime: 60_000,
+  });
+
+  const resync = useMutation({
+    mutationFn: () => resyncFn({ data: { workspaceId } }),
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ["campaign-rows", workspaceId] }); toast.success("Dados do Meta atualizados"); },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao sincronizar"),
+  });
+
+  const allRows = rowsQuery.data?.rows ?? [];
+  const rows = period === "today" || period === "yesterday" ? allRows.filter((r) => (r.spend ?? 0) > 0 || (r.sales ?? 0) > 0) : allRows;
+  const totals = rowsQuery.data?.totals ?? { sales: 0, spend: 0, revenue: 0, ic: 0, impressions: 0, clicks: 0, budget: 0, reach: 0, inline_link_clicks: 0, outbound_clicks: 0, unique_clicks: 0, landing_page_views: 0, add_to_cart: 0, purchases_meta: 0, leads: 0, complete_registration: 0, add_payment_info: 0, video_plays: 0, video_p25: 0, video_p50: 0, video_p75: 0, video_p95: 0, video_p100: 0, video_thruplay: 0, sales_pending: 0, sales_refunded: 0, sales_rejected: 0, sales_incomplete: 0, sales_total: 0, revenue_pending: 0, revenue_refunded: 0, revenue_gross: 0 };
+  const currency = rowsQuery.data?.displayCurrency ?? "BRL";
+  const toggleSelected = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = (all: boolean) => setSelected(all ? new Set(rows.map((r) => r.id)) : new Set());
+
+  if (!accountsPending && !accounts?.length) return <div className="mx-auto max-w-xl py-20 text-center space-y-4">
+    <Facebook className="mx-auto h-8 w-8 text-primary" />
+    <h1 className="text-2xl font-semibold">Campanhas</h1>
+    <p className="text-sm text-muted-foreground">Conecte um perfil do Facebook e ative pelo menos uma conta de anúncios para ver suas campanhas aqui.</p>
+    <Button asChild><Link to="/settings" search={{ tab: "integrations" } as never}>Conectar Facebook</Link></Button>
+  </div>;
+
+  const profit = totals.revenue - totals.spend;
+  const margin = totals.revenue > 0 ? profit / totals.revenue : 0;
+
+  return <div className="space-y-0">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-3xl font-semibold tracking-tight">Campanhas</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Gastos e resultados das suas contas do Meta. Vendas e faturamento vêm das compras registradas pelo Pixel.</p>
+      </div>
+      <Button variant="outline" disabled={!rows.length} onClick={() => exportCsv(`campanhas-${level}-${range.from}_${range.to}.csv`, rows, [
+        { header: "Nome", value: (r) => r.name ?? "" }, { header: "Nível", value: () => level }, { header: "Status", value: (r) => r.status ?? "" },
+        { header: "Conta", value: (r) => r.account_name ?? "" }, { header: "Moeda", value: (r) => r.currency ?? "" },
+        { header: "Gasto", value: (r) => r.spend.toFixed(2) }, { header: "Faturamento (Pixel)", value: (r) => r.revenue.toFixed(2) }, { header: "Vendas (Pixel)", value: (r) => r.sales },
+        { header: "Impressões", value: (r) => r.impressions }, { header: "Cliques", value: (r) => r.clicks }, { header: "IC", value: (r) => r.ic },
+        { header: "ROAS", value: (r) => (r.spend ? r.revenue / r.spend : 0).toFixed(2) }, { header: "CPA", value: (r) => (r.sales ? r.spend / r.sales : 0).toFixed(2) },
+        { header: "CTR", value: (r) => (r.impressions ? r.clicks / r.impressions : 0).toFixed(4) }, { header: "CPC", value: (r) => (r.clicks ? r.spend / r.clicks : 0).toFixed(2) }, { header: "CPM", value: (r) => (r.impressions ? (r.spend / r.impressions) * 1000 : 0).toFixed(2) },
+      ])}><Download className="mr-1 h-4 w-4" />CSV</Button>
+    </div>
+
+    <Tabs value={level} onValueChange={(v) => {
+      const next = v as CampaignLevel; const order: CampaignLevel[] = ["account", "campaign", "adset", "ad"];
+      const cur = order.indexOf(level), nx = order.indexOf(next);
+      if (nx > cur && selected.size > 0) { if (level === "campaign") { setCampaignFilter([...selected]); setAdSetFilter([]); } else if (level === "adset") setAdSetFilter([...selected]); }
+      else if (nx <= cur) { if (next === "campaign" || next === "account") { setCampaignFilter([]); setAdSetFilter([]); } else if (next === "adset") setAdSetFilter([]); }
+      setLevel(next); setSelected(new Set());
+    }}>
+      <TabsList className="mb-3 w-full justify-start overflow-x-auto sm:w-auto">
+        <TabsTrigger value="account">Contas</TabsTrigger>
+        <TabsTrigger value="campaign">Campanhas</TabsTrigger>
+        <TabsTrigger value="adset">Conjuntos {campaignFilter.length > 0 && level === "adset" ? `(${campaignFilter.length})` : ""}</TabsTrigger>
+        <TabsTrigger value="ad">Anúncios {(adSetFilter.length > 0 || campaignFilter.length > 0) && level === "ad" ? "(filtrado)" : ""}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+    {(campaignFilter.length > 0 || adSetFilter.length > 0) && (level === "adset" || level === "ad") && <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+      <span>Filtrado por {campaignFilter.length > 0 ? `${campaignFilter.length} campanha(s)` : ""}{campaignFilter.length > 0 && adSetFilter.length > 0 ? " · " : ""}{adSetFilter.length > 0 ? `${adSetFilter.length} conjunto(s)` : ""}</span>
+      <button className="underline underline-offset-2 hover:no-underline" onClick={() => { setCampaignFilter([]); setAdSetFilter([]); }}>limpar filtro</button>
+    </div>}
+
+    <FiltersBar search={search} onSearch={setSearch} status={status} onStatus={setStatus}
+      period={period} onPeriod={(p) => { setPeriod(p); localStorage.setItem("campaigns:period", p); }}
+      adAccountIds={adAccountIds} onAdAccountIds={setAdAccountIds} accounts={accounts ?? []}
+      onRefresh={() => resync.mutate()} refreshing={resync.isPending || rowsQuery.isFetching}
+      lastSyncAt={rowsQuery.data?.lastSyncAt ?? null} onOpenColumns={() => setColumnsOpen(true)} />
+
+    {rowsQuery.data?.mixedCurrencies && <p className="mb-3 text-xs text-muted-foreground">As contas selecionadas usam moedas diferentes; os totais somam valores sem conversão. Filtre uma conta para comparar com precisão.</p>}
+    {rowsQuery.data?.warnings.map((w) => <p key={w} role="status" className="mb-2 text-xs text-destructive">{w}</p>)}
+    {rowsQuery.isError && <p role="alert" className="mb-3 text-xs text-destructive">{rowsQuery.error.message}</p>}
+
+    <Card className="mb-3"><CardContent className="flex flex-wrap items-center gap-6 p-4">
+      <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Lucro Bruto</div><div className={`mt-0.5 text-xl font-semibold tabular-nums ${profit >= 0 ? "text-primary" : "text-destructive"}`}>{money(profit, currency)}</div></div>
+      <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Margem</div><div className={`mt-0.5 text-xl font-semibold tabular-nums ${margin > 0 ? "text-primary" : margin < 0 ? "text-destructive" : ""}`}>{(margin * 100).toFixed(1)}%</div></div>
+      <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Gastos</div><div className="mt-0.5 text-xl font-semibold tabular-nums">{money(totals.spend, currency)}</div></div>
+      <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Faturamento (Pixel)</div><div className="mt-0.5 text-xl font-semibold tabular-nums">{money(totals.revenue, currency)}</div></div>
+    </CardContent></Card>
+
+    <CampaignsTable rows={rows} totals={totals} visibleColumns={visibleColumns} selected={selected} onToggleSelected={toggleSelected} onToggleAll={toggleAll} workspaceId={workspaceId} level={level} currency={currency} />
+    <ColumnsModal open={columnsOpen} onOpenChange={setColumnsOpen} value={visibleColumns} onSave={(cols) => savePref.mutate(cols)} />
+  </div>;
+}

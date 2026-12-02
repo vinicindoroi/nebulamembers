@@ -49,7 +49,15 @@ export function createMetaReader(token: string) {
     const proof = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, "0")).join("");
     const url = new URL(`https://graph.facebook.com/${config.version}/${path}`);
     url.search = new URLSearchParams({ ...params, appsecret_proof: proof }).toString();
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000), redirect: "manual" });
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000), redirect: "manual" });
+    return jsonResponse(response, [token, config.appSecret, proof]);
+  };
+  const post = async (path: string, body: Record<string, string>) => {
+    const config = metaConfig();
+    if (!config) throw new Error("A conexão Facebook ainda não foi configurada.");
+    const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(config.appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const proof = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, "0")).join("");
+    const response = await fetch(`https://graph.facebook.com/${config.version}/${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...body, appsecret_proof: proof }), signal: AbortSignal.timeout(20_000), redirect: "manual" });
     return jsonResponse(response, [token, config.appSecret, proof]);
   };
   const list = async <T>(path: string, schema: z.ZodType<T>, params: Record<string, string> = {}) => {
@@ -72,6 +80,7 @@ export function createMetaReader(token: string) {
     return { rows, partial: true, warning: null, retryAt: null };
   };
   return {
+    get, post, list,
     async identity() {
       const permissions = await list("me/permissions", z.object({ permission: z.string(), status: z.string() }));
       if (!permissions.rows.some((p) => p.permission === "ads_read" && p.status === "granted")) throw new Error("Autorize a leitura das campanhas para conectar o Facebook.");
