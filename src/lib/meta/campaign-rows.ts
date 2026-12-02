@@ -78,3 +78,23 @@ export function sumRows(rows: CampaignRow[]): CampaignTotals {
   for (const r of rows) { for (const k of SUM_KEYS) t[k] += r[k]; t.budget += r.budget ?? 0; }
   return t;
 }
+
+/** Normalizes campaign names/ids so a Stripe utm_campaign matches the Meta campaign regardless of case or spacing. */
+export const normCampaign = (s: string) => s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * Attributes Stripe sales (major units) to campaign rows by utm_campaign = campaign id or name.
+ * Rows without a match keep zero sales; unmatched sales count as unattributed.
+ */
+export function attributeSales(rows: CampaignRow[], sales: Array<{ campaign: string | null; amount: number }>) {
+  const index = new Map<string, CampaignRow>();
+  for (const r of rows) { index.set(normCampaign(r.external_id), r); if (!index.has(normCampaign(r.name))) index.set(normCampaign(r.name), r); }
+  for (const r of rows) { r.sales = 0; r.revenue = 0; r.sales_total = 0; r.revenue_gross = 0; }
+  let attributed = 0;
+  for (const s of sales) {
+    const row = s.campaign ? index.get(normCampaign(s.campaign)) : undefined;
+    if (!row) continue;
+    attributed++; row.sales++; row.sales_total++; row.revenue += s.amount; row.revenue_gross += s.amount;
+  }
+  return { totalPaid: sales.length, attributed, unattributed: sales.length - attributed };
+}

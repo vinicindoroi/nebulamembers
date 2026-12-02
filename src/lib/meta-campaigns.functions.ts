@@ -33,7 +33,7 @@ export const listCampaignRows = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     workspaceId: ws, level: z.enum(["account", "campaign", "adset", "ad"]), from: day, to: day,
     adAccountIds: z.array(z.string().regex(/^act_\d+$/)).max(500).optional(), status: z.string().max(20).optional(),
-    search: z.string().max(200).optional(), campaignIds: z.array(nodeId).max(500).optional(), adSetIds: z.array(nodeId).max(500).optional(),
+    tzOffset: z.number().int().min(-840).max(840).optional(), search: z.string().max(200).optional(), campaignIds: z.array(nodeId).max(500).optional(), adSetIds: z.array(nodeId).max(500).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const storage = await approved(context.supabase);
@@ -80,10 +80,37 @@ export const listCampaignRows = createServerFn({ method: "POST" })
       if (data.adSetIds?.length && data.level === "ad" && !data.adSetIds.includes(r.parent_adset ?? "")) return false;
       return true;
     }).sort((a, b) => b.spend - a.spend);
+    // Real sales: Stripe charges in the same local day range, matched by utm_campaign (campaign level only).
+    let coverage = { totalPaid: 0, attributed: 0, unattributed: 0 };
+    let salesSource: "stripe" | "pixel" = "pixel";
+    let salesCurrency: string | null = null;
+    if (data.level === "campaign") {
+      const stripe = await stripeSalesFor(context.userId, data.from, data.to, data.tzOffset ?? 180).catch((e) => { console.error("campaign stripe sales", e); return null; });
+      if (stripe) {
+        const { attributeSales } = await import("./meta/campaign-rows");
+        coverage = attributeSales(filtered, stripe.sales);
+        salesSource = "stripe"; salesCurrency = stripe.currency;
+      }
+    }
     const currencies = [...new Set(filtered.map((r) => r.currency).filter(Boolean))];
     const totals: CampaignTotals = sumRows(filtered);
-    return { rows: filtered, totals, coverage: { totalPaid: 0, attributed: 0, unattributed: 0 }, displayCurrency: currencies[0] ?? "BRL", mixedCurrencies: currencies.length > 1, lastSyncAt: fetchedAt, warnings, accounts: targets.map((t) => ({ id: t.account.id, name: t.account.name, external_id: t.account.id.replace("act_", "") })) };
+    return { rows: filtered, totals, coverage, salesSource, salesCurrency, displayCurrency: currencies[0] ?? "BRL", mixedCurrencies: currencies.length > 1, lastSyncAt: fetchedAt, warnings, accounts: targets.map((t) => ({ id: t.account.id, name: t.account.name, external_id: t.account.id.replace("act_", "") })) };
   });
+
+/** Stripe sales (major units, main currency) for local dates from..to; null when Stripe isn't connected. */
+async function stripeSalesFor(userId: string, from: string, to: string, tzOffsetMin: number) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await supabaseAdmin.from("student_stripe_connections").select("key_ciphertext").eq("user_id", userId).maybeSingle();
+  if (!row) return null;
+  const { decryptStripeKey } = await import("./stripe-crypto.server");
+  const { fetchSales } = await import("./stripe-api.server");
+  const { toMajor, summarizeSales } = await import("./stripe-sales");
+  const start = Math.floor(Date.parse(`${from}T00:00:00Z`) / 1000) + tzOffsetMin * 60;
+  const end = Math.min(Math.floor(Date.parse(`${to}T23:59:59Z`) / 1000) + tzOffsetMin * 60, Math.floor(Date.now() / 1000));
+  const { sales } = await fetchSales(await decryptStripeKey(row.key_ciphertext), start, end);
+  const currency = summarizeSales(sales).currency;
+  return { currency, sales: sales.filter((s) => s.currency === currency).map((s) => ({ campaign: s.campaign, amount: toMajor(s.amount, s.currency) })) };
+}
 
 export const listCampaignAccounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -476,7 +476,7 @@ export function CampaignsTable({
           </div>
         </div>
       )}
-      <div className="relative scrollbar-x-always touch-auto">
+      <div className="relative max-w-full overflow-x-auto overscroll-x-contain scrollbar-x-always touch-auto">
 
 
         <table

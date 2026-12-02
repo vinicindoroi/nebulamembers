@@ -16,6 +16,7 @@ import { listCampaignRows, listCampaignAccounts, triggerMetaResync, getUserTable
 import { useAuth } from "@/hooks/use-auth";
 import { money } from "@/lib/utils-format";
 import { exportCsv } from "@/lib/csv";
+import { AttributionBadge } from "@/components/campaigns/attribution-badge";
 
 export const Route = createFileRoute("/_app/campaigns")({
   head: () => ({
@@ -73,7 +74,7 @@ function CampaignsPage() {
 
   const rowsQuery = useQuery({
     queryKey: ["campaign-rows", workspaceId, level, range.from, range.to, adAccountIds.join(","), status, search, campaignFilter.join(","), adSetFilter.join(",")],
-    queryFn: () => listFn({ data: { workspaceId, level, from: range.from, to: range.to, adAccountIds: adAccountIds.length ? adAccountIds : undefined, status, search: search || undefined, campaignIds: campaignFilter.length ? campaignFilter : undefined, adSetIds: adSetFilter.length ? adSetFilter : undefined } }),
+    queryFn: () => listFn({ data: { workspaceId, level, from: range.from, to: range.to, tzOffset: new Date().getTimezoneOffset(), adAccountIds: adAccountIds.length ? adAccountIds : undefined, status, search: search || undefined, campaignIds: campaignFilter.length ? campaignFilter : undefined, adSetIds: adSetFilter.length ? adSetFilter : undefined } }),
     placeholderData: (p) => p, enabled: !!user && (accounts?.length ?? 0) > 0, staleTime: 60_000,
   });
 
@@ -97,6 +98,10 @@ function CampaignsPage() {
     <Button asChild><Link to="/settings" search={{ tab: "integrations" } as never}>Conectar Facebook</Link></Button>
   </div>;
 
+  const salesFromStripe = rowsQuery.data?.salesSource === "stripe";
+  const revenueCurrency = (salesFromStripe ? rowsQuery.data?.salesCurrency : null)?.toUpperCase() ?? currency;
+  const sameCurrency = revenueCurrency === currency;
+  const coverage = rowsQuery.data?.coverage ?? { totalPaid: 0, attributed: 0, unattributed: 0 };
   const profit = totals.revenue - totals.spend;
   const margin = totals.revenue > 0 ? profit / totals.revenue : 0;
 
@@ -104,8 +109,9 @@ function CampaignsPage() {
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-3xl font-semibold tracking-tight">Campanhas</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Gastos e resultados das suas contas do Meta. Vendas e faturamento vêm das compras registradas pelo Pixel.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Gastos do Meta cruzados com as vendas reais da sua Stripe (pelo utm_campaign). Em Conjuntos e Anúncios, as vendas são as do Pixel.</p>
       </div>
+      <div className="flex items-center gap-2">{salesFromStripe && <AttributionBadge totalPaid={coverage.totalPaid} attributed={coverage.attributed} />}
       <Button variant="outline" disabled={!rows.length} onClick={() => exportCsv(`campanhas-${level}-${range.from}_${range.to}.csv`, rows, [
         { header: "Nome", value: (r) => r.name ?? "" }, { header: "Nível", value: () => level }, { header: "Status", value: (r) => r.status ?? "" },
         { header: "Conta", value: (r) => r.account_name ?? "" }, { header: "Moeda", value: (r) => r.currency ?? "" },
@@ -113,7 +119,7 @@ function CampaignsPage() {
         { header: "Impressões", value: (r) => r.impressions }, { header: "Cliques", value: (r) => r.clicks }, { header: "IC", value: (r) => r.ic },
         { header: "ROAS", value: (r) => (r.spend ? r.revenue / r.spend : 0).toFixed(2) }, { header: "CPA", value: (r) => (r.sales ? r.spend / r.sales : 0).toFixed(2) },
         { header: "CTR", value: (r) => (r.impressions ? r.clicks / r.impressions : 0).toFixed(4) }, { header: "CPC", value: (r) => (r.clicks ? r.spend / r.clicks : 0).toFixed(2) }, { header: "CPM", value: (r) => (r.impressions ? (r.spend / r.impressions) * 1000 : 0).toFixed(2) },
-      ])}><Download className="mr-1 h-4 w-4" />CSV</Button>
+      ])}><Download className="mr-1 h-4 w-4" />CSV</Button></div>
     </div>
 
     <Tabs value={level} onValueChange={(v) => {
@@ -145,11 +151,14 @@ function CampaignsPage() {
     {rowsQuery.data?.warnings.map((w) => <p key={w} role="status" className="mb-2 text-xs text-destructive">{w}</p>)}
     {rowsQuery.isError && <p role="alert" className="mb-3 text-xs text-destructive">{rowsQuery.error.message}</p>}
 
+    {level === "campaign" && !salesFromStripe && rowsQuery.data && <p className="mb-3 text-xs text-muted-foreground">Conecte sua Stripe em Configurações → Integrações para ver as vendas reais por campanha. Por enquanto, as vendas vêm do Pixel.</p>}
+    {salesFromStripe && coverage.unattributed > 0 && <p className="mb-3 rounded-md border border-border bg-card/60 p-3 text-xs text-muted-foreground"><span className="font-semibold text-foreground">{coverage.unattributed} {coverage.unattributed === 1 ? "venda paga sem campanha" : "vendas pagas sem campanha"}</span> no período: o utm_campaign delas não bate com o ID nem com o nome de nenhuma campanha, então não entram no ROAS. Use <code>utm_campaign={"{{campaign.id}}"}</code> nos anúncios.</p>}
+    {salesFromStripe && !sameCurrency && <p className="mb-3 text-xs text-muted-foreground">Gastos em {currency} e vendas em {revenueCurrency}: lucro, ROAS e CPA comparam moedas diferentes sem conversão.</p>}
     <Card className="mb-3"><CardContent className="flex flex-wrap items-center gap-6 p-4">
       <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Lucro Bruto</div><div className={`mt-0.5 text-xl font-semibold tabular-nums ${profit >= 0 ? "text-primary" : "text-destructive"}`}>{money(profit, currency)}</div></div>
       <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Margem</div><div className={`mt-0.5 text-xl font-semibold tabular-nums ${margin > 0 ? "text-primary" : margin < 0 ? "text-destructive" : ""}`}>{(margin * 100).toFixed(1)}%</div></div>
       <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Gastos</div><div className="mt-0.5 text-xl font-semibold tabular-nums">{money(totals.spend, currency)}</div></div>
-      <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Faturamento (Pixel)</div><div className="mt-0.5 text-xl font-semibold tabular-nums">{money(totals.revenue, currency)}</div></div>
+      <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Faturamento ({salesFromStripe ? "Stripe" : "Pixel"})</div><div className="mt-0.5 text-xl font-semibold tabular-nums">{money(totals.revenue, revenueCurrency)}</div></div>
     </CardContent></Card>
 
     <CampaignsTable rows={rows} totals={totals} visibleColumns={visibleColumns} selected={selected} onToggleSelected={toggleSelected} onToggleAll={toggleAll} workspaceId={workspaceId} level={level} currency={currency} />

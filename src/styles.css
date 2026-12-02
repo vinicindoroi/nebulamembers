@@ -1130,3 +1130,8 @@
   .health-ring, .health-bar > span { transition: none; }
 }
 
+
+@utility scrollbar-x-always {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}

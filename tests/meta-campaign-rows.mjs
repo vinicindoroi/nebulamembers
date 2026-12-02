@@ -8,3 +8,10 @@ const row = buildRow({ id: "1", name: "C", status: "ACTIVE", daily_budget: "2500
 assert.equal(row.budget, 25); assert.equal(row.sales, 2); assert.equal(row.revenue, 300); assert.equal(row.spend, 100.5);
 assert.equal(sumRows([row, row]).spend, 201);
 console.log("meta-campaign-rows ok");
+const { attributeSales } = await import("../src/lib/meta/campaign-rows.ts");
+const a = buildRow({ id: "120", name: "[CBO] Teste  A", status: "ACTIVE" }, undefined, { name: "CA", currency: "USD" });
+const b = buildRow({ id: "121", name: "Outra", status: "ACTIVE" }, undefined, { name: "CA", currency: "USD" });
+const cov = attributeSales([a, b], [{ campaign: "120", amount: 10 }, { campaign: "[cbo] teste a", amount: 5 }, { campaign: "x", amount: 7 }, { campaign: null, amount: 1 }]);
+assert.equal(a.sales, 2); assert.equal(a.revenue, 15); assert.equal(b.sales, 0);
+assert.deepEqual(cov, { totalPaid: 4, attributed: 2, unattributed: 2 });
+console.log("attribution ok");
