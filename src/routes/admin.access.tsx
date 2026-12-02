@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Lock, Minus, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { TabVisibilityToggles } from "@/components/admin/TabVisibilityToggles";
 import { MEMBER_TABS, isTabAllowed, withTabAccess, effectivePlanList, type PlanAccessFeatures } from "@/lib/plan-access";
 
 export const Route = createFileRoute("/admin/access")({
@@ -180,6 +181,8 @@ function AccessPage() {
           Marque o que cada plano libera. Salva na hora. Admins sempre veem tudo. Para criar ou duplicar planos, use <Link to="/admin/plans" className="text-primary hover:underline">Planos</Link>.
         </p>
       </div>
+
+      <TabVisibilityToggles />
 
       <section className="rounded-2xl border border-border bg-card overflow-hidden">
         <div className="px-4 py-3 border-b border-border">

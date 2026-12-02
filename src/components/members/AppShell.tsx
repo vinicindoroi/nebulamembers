@@ -18,7 +18,7 @@ import { RevenueGoalBar } from "@/components/stripe/RevenueGoalBar";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPlans, isPendingPlan, NO_ACCESS_FEATURES, FULL_ACCESS_FEATURES } from "@/hooks/use-plans";
-import { isTabAllowed } from "@/lib/plan-access";
+import { isTabAllowed, isTabPublic, type TabVisibility } from "@/lib/plan-access";
 import brandLogo from "@/assets/nebula-wordmark.png.asset.json";
 import brandMark from "@/assets/nebula-mark-n.png.asset.json";
 import { EdgesBackground } from "@/components/members/EdgesBackground";
@@ -85,6 +85,12 @@ export function AppShell() {
 
   const fallbackFeatures = NO_ACCESS_FEATURES;
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
+  const [tabVisibility, setTabVisibility] = useState<TabVisibility>(null);
+  useEffect(() => {
+    if (!user) return;
+    (supabase.from("app_settings" as any) as any).select("value").eq("key", "tab_visibility").maybeSingle()
+      .then(({ data }: { data: { value: TabVisibility } | null }) => setTabVisibility(data?.value ?? null));
+  }, [user?.id]);
   useEffect(() => {
     if (!user) return;
     Promise.all([
@@ -142,9 +148,10 @@ export function AppShell() {
       if (isAdmin) return false;
       if (ALWAYS_ALLOWED.includes(to)) return false;
       if (planPending) return true;
+      if (!isTabPublic(tabVisibility, to)) return true;
       return !isTabAllowed(features, to);
     };
-  }, [userPlanFeatures, planPending, isAdmin]);
+  }, [userPlanFeatures, planPending, isAdmin, tabVisibility]);
 
   const filteredNavGroups = useMemo(
     // Abas não liberadas pelo plano somem do menu (não aparecem bloqueadas).

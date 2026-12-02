@@ -11,6 +11,13 @@ const ws = z.string().optional();
 async function approved(supabase: Parameters<typeof import("./meta/storage.server")["approvedMetaUser"]>[0]) {
   const storage = await import("./meta/storage.server");
   await storage.approvedMetaUser(supabase);
+  // Aba em teste: só admins até ser tornada pública no admin.
+  const [{ data: admin }, { data: vis }] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: (await supabase.auth.getUser()).data.user?.id ?? "", _role: "admin" }),
+    (supabase.from("app_settings" as never) as any).select("value").eq("key", "tab_visibility").maybeSingle(),
+  ]);
+  const { isTabPublic } = await import("./plan-access");
+  if (!admin && !isTabPublic(vis?.value ?? null, "/campaigns")) throw new Error("A aba Campanhas ainda não está disponível.");
   return storage;
 }
 

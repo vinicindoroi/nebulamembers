@@ -32,3 +32,14 @@ const plans = [{ slug: "free", level: 0 }, { slug: "pro", level: 1 }, { slug: "i
 assert.deepEqual(effectivePlanList(null, "pro", plans), ["pro", "individual"]);
 assert.deepEqual(effectivePlanList(["Free"], "pro", plans), ["free"]);
 console.log("plan-access: ok");
+
+// Abas em teste: Campanhas privada por padrão, pública só quando o admin liga
+{
+  const { isTabPublic } = await import("../src/lib/plan-access.ts");
+  const assert = (await import("node:assert/strict")).default;
+  assert.equal(isTabPublic(null, "/campaigns"), false);
+  assert.equal(isTabPublic({ "/campaigns": true }, "/campaigns"), true);
+  assert.equal(isTabPublic({ "/campaigns": false }, "/campaigns"), false);
+  assert.equal(isTabPublic(null, "/dashboard"), true);
+  console.log("tab visibility ok");
+}

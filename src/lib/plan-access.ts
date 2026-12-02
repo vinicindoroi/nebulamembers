@@ -93,3 +93,12 @@ export function effectivePlanList(
   const min = plans.find((p) => p.slug.toLowerCase() === want)?.level ?? 0;
   return plans.filter((p) => (p.level ?? 0) >= min).map((p) => p.slug.toLowerCase());
 }
+
+/** Abas em teste: só admins veem até o admin torná-las públicas (app_settings "tab_visibility"). */
+export const PRIVATE_BY_DEFAULT_TABS = ["/campaigns"];
+export type TabVisibility = Record<string, boolean> | null | undefined;
+export function isTabPublic(visibility: TabVisibility, path: string): boolean {
+  const v = visibility?.[path];
+  if (typeof v === "boolean") return v;
+  return !PRIVATE_BY_DEFAULT_TABS.includes(path);
+}
