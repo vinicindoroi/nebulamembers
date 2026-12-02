@@ -115,7 +115,7 @@ function CampaignsPage() {
       <Button variant="outline" disabled={!rows.length} onClick={() => exportCsv(`campanhas-${level}-${range.from}_${range.to}.csv`, rows, [
         { header: "Nome", value: (r) => r.name ?? "" }, { header: "Nível", value: () => level }, { header: "Status", value: (r) => r.status ?? "" },
         { header: "Conta", value: (r) => r.account_name ?? "" }, { header: "Moeda", value: (r) => r.currency ?? "" },
-        { header: "Gasto", value: (r) => r.spend.toFixed(2) }, { header: "Faturamento (Pixel)", value: (r) => r.revenue.toFixed(2) }, { header: "Vendas (Pixel)", value: (r) => r.sales },
+        { header: "Gasto", value: (r) => r.spend.toFixed(2) }, { header: salesFromStripe ? "Faturamento (Stripe)" : "Faturamento (Pixel)", value: (r) => r.revenue.toFixed(2) }, { header: salesFromStripe ? "Vendas (Stripe)" : "Vendas (Pixel)", value: (r) => r.sales }, { header: "Compras (Meta Pixel)", value: (r) => r.purchases_meta },
         { header: "Impressões", value: (r) => r.impressions }, { header: "Cliques", value: (r) => r.clicks }, { header: "IC", value: (r) => r.ic },
         { header: "ROAS", value: (r) => (r.spend ? r.revenue / r.spend : 0).toFixed(2) }, { header: "CPA", value: (r) => (r.sales ? r.spend / r.sales : 0).toFixed(2) },
         { header: "CTR", value: (r) => (r.impressions ? r.clicks / r.impressions : 0).toFixed(4) }, { header: "CPC", value: (r) => (r.clicks ? r.spend / r.clicks : 0).toFixed(2) }, { header: "CPM", value: (r) => (r.impressions ? (r.spend / r.impressions) * 1000 : 0).toFixed(2) },
