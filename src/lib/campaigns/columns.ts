@@ -18,7 +18,7 @@ export type ColumnDef = {
 export const COLUMN_CATALOG: ColumnDef[] = [
   // Núcleo
   { key: "budget", label: "Orçamento", kind: "budget", align: "right" },
-  { key: "sales", label: "Vendas (Stripe)", kind: "int", align: "right", positive: true },
+  { key: "sales", label: "Vendas", kind: "int", align: "right", positive: true },
   { key: "spend", label: "Gastos", kind: "currency", align: "right" },
   { key: "revenue", label: "Faturamento", kind: "currency", align: "right", positive: true },
   { key: "cpa", label: "CPA", kind: "currency", align: "right" },
@@ -91,7 +91,6 @@ export const COLUMN_CATALOG: ColumnDef[] = [
   { key: "revenue_refunded", label: "Faturamento Reembolsado", shortLabel: "Fat. Reemb.", kind: "currency", align: "right" },
 
   // Meta pixel
-  { key: "purchases_meta", label: "Compras (Meta Pixel)", kind: "int", align: "right" },
   { key: "arpu", label: "Receita por usuário", shortLabel: "ARPU", kind: "currency", align: "right" },
 
   // Custos extras (Meta)
@@ -103,7 +102,6 @@ export const COLUMN_CATALOG: ColumnDef[] = [
   { key: "cpm_reach", label: "Custo por 1.000 alcançados", kind: "currency", align: "right" },
   { key: "cost_thruplay", label: "Custo por ThruPlay", kind: "currency", align: "right" },
   { key: "cost_video_play", label: "Custo por vídeo iniciado", kind: "currency", align: "right" },
-  { key: "cost_purchase_meta", label: "Custo por compra (Meta Pixel)", kind: "currency", align: "right" },
   { key: "cost_payment_info", label: "Custo por info. de pagamento", kind: "currency", align: "right" },
   { key: "atc_rate", label: "Taxa de carrinho (ATC / vis. pág.)", kind: "percent", align: "right" },
 
@@ -112,7 +110,7 @@ export const COLUMN_CATALOG: ColumnDef[] = [
 ];
 
 export const DEFAULT_COLUMNS: string[] = [
-  "budget", "sales", "purchases_meta", "spend", "revenue", "cpa", "profit", "roas", "roi", "ctr", "cpc", "impressions", "clicks",
+  "budget", "sales", "spend", "revenue", "cpa", "profit", "roas", "roi", "ctr", "cpc", "impressions", "clicks",
 ];
 
 export const NA = Symbol("na");
@@ -145,7 +143,6 @@ export const COLUMN_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Página e conversão", keys: ["lpv","cpv","icr","con","conversion","conv_checkout","conv_clicks"] },
   { label: "Vídeo", keys: ["video_plays","cost_video_play","video_p25","video_p50","video_p75","video_p95","video_p100","video_thruplay","cost_thruplay","video_avg_time","hook_rate","play_rate_hook","hold_rate","retention","retention_body","retention_75","cta_rate","conv_body"] },
   { label: "Pedidos", keys: ["sales_pending","cpp","sales_total","cpt","sales_refunded","sales_rejected","cpar","sales_incomplete","revenue_gross","revenue_pending","revenue_refunded"] },
-  { label: "Meta Pixel", keys: ["purchases_meta","cost_purchase_meta"] },
   { label: "Outros", keys: ["account_name"] },
 ];
 
