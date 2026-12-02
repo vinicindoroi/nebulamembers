@@ -83,16 +83,20 @@ export function sumRows(rows: CampaignRow[]): CampaignTotals {
 export const normCampaign = (s: string) => s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
 
 /**
- * Attributes Stripe sales (major units) to campaign rows by utm_campaign = campaign id or name.
- * Rows without a match keep zero sales; unmatched sales count as unattributed.
+ * Attributes Stripe sales (major units) to rows (campaigns, ad sets or ads), same mechanism as TRACKLY:
+ * first any Meta ID (12+ digits) found in the sale's UTMs ("Nome|120255…", utm_id, utm_content…) matching the
+ * row's ID, then the utm_campaign as full name/ID, then the name before "|". Unmatched sales count as unattributed.
  */
-export function attributeSales(rows: CampaignRow[], sales: Array<{ campaign: string | null; amount: number }>) {
-  const index = new Map<string, CampaignRow>();
-  for (const r of rows) { index.set(normCampaign(r.external_id), r); if (!index.has(normCampaign(r.name))) index.set(normCampaign(r.name), r); }
+export function attributeSales(rows: CampaignRow[], sales: Array<{ campaign: string | null; amount: number; utms?: string }>) {
+  const byId = new Map<string, CampaignRow>();
+  const byName = new Map<string, CampaignRow>();
+  for (const r of rows) { byId.set(String(r.external_id), r); const n = normCampaign(r.name); if (!byName.has(n)) byName.set(n, r); }
   for (const r of rows) { r.sales = 0; r.revenue = 0; r.sales_total = 0; r.revenue_gross = 0; }
   let attributed = 0;
   for (const s of sales) {
-    const row = s.campaign ? index.get(normCampaign(s.campaign)) : undefined;
+    const ids = `${s.utms ?? ""} ${s.campaign ?? ""}`.match(/\d{12,}/g) ?? [];
+    let row = ids.map((i) => byId.get(i)).find(Boolean);
+    if (!row && s.campaign) row = byId.get(s.campaign.trim()) ?? byName.get(normCampaign(s.campaign)) ?? byName.get(normCampaign(s.campaign.split("|")[0]));
     if (!row) continue;
     attributed++; row.sales++; row.sales_total++; row.revenue += s.amount; row.revenue_gross += s.amount;
   }

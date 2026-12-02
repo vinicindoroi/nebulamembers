@@ -109,7 +109,7 @@ function CampaignsPage() {
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-3xl font-semibold tracking-tight">Campanhas</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Gastos do Meta cruzados com as vendas reais da sua Stripe (pelo utm_campaign). Em Conjuntos e Anúncios, as vendas são as do Pixel.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Gastos do Meta cruzados com as vendas reais da sua Stripe, pelos IDs da Meta nas UTMs (campanha, conjunto e anúncio).</p>
       </div>
       <div className="flex items-center gap-2">{salesFromStripe && <AttributionBadge totalPaid={coverage.totalPaid} attributed={coverage.attributed} />}
       <Button variant="outline" disabled={!rows.length} onClick={() => exportCsv(`campanhas-${level}-${range.from}_${range.to}.csv`, rows, [
@@ -152,7 +152,7 @@ function CampaignsPage() {
     {rowsQuery.isError && <p role="alert" className="mb-3 text-xs text-destructive">{rowsQuery.error.message}</p>}
 
     {level === "campaign" && !salesFromStripe && rowsQuery.data && <p className="mb-3 text-xs text-muted-foreground">Conecte sua Stripe em Configurações → Integrações para ver as vendas reais por campanha. Por enquanto, as vendas vêm do Pixel.</p>}
-    {salesFromStripe && coverage.unattributed > 0 && <p className="mb-3 rounded-md border border-border bg-card/60 p-3 text-xs text-muted-foreground"><span className="font-semibold text-foreground">{coverage.unattributed} {coverage.unattributed === 1 ? "venda paga sem campanha" : "vendas pagas sem campanha"}</span> no período: o utm_campaign delas não bate com o ID nem com o nome de nenhuma campanha, então não entram no ROAS. Use <code>utm_campaign={"{{campaign.id}}"}</code> nos anúncios.</p>}
+    {salesFromStripe && coverage.unattributed > 0 && <p className="mb-3 rounded-md border border-border bg-card/60 p-3 text-xs text-muted-foreground"><span className="font-semibold text-foreground">{coverage.unattributed} {coverage.unattributed === 1 ? "venda paga sem campanha" : "vendas pagas sem campanha"}</span> no período: as UTMs delas não têm o ID de nenhuma linha desta lista (nem o nome da campanha), então não entram no ROAS das linhas.</p>}
     {salesFromStripe && !sameCurrency && <p className="mb-3 text-xs text-muted-foreground">Gastos em {currency} e vendas em {revenueCurrency}: lucro, ROAS e CPA comparam moedas diferentes sem conversão.</p>}
     <Card className="mb-3"><CardContent className="flex flex-wrap items-center gap-6 p-4">
       <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Lucro Bruto</div><div className={`mt-0.5 text-xl font-semibold tabular-nums ${profit >= 0 ? "text-primary" : "text-destructive"}`}>{money(profit, currency)}</div></div>

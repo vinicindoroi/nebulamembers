@@ -32,6 +32,18 @@ export function extractCampaign(...metas: Meta[]): string | null {
   return null;
 }
 
+const UTM_KEYS = new Set(["utm_campaign", "campaign", "utm_content", "utm_term", "utm_medium", "utm_id", "utm_source"]);
+
+/** All UTM values joined (charge, payment, checkout), used to find Meta IDs such as "Nome|120255…". */
+export function extractUtmText(...metas: Meta[]): string {
+  const out: string[] = [];
+  for (const m of metas) {
+    if (!m || typeof m !== "object") continue;
+    for (const [k, v] of Object.entries(m)) if (UTM_KEYS.has(k.toLowerCase()) && typeof v === "string" && v.trim()) out.push(v.trim());
+  }
+  return out.join(" ");
+}
+
 const iso2 = (v: unknown) => (typeof v === "string" && /^[A-Za-z]{2}$/.test(v) ? v.toUpperCase() : null);
 
 /** Buyer country: billing address, then card country, then shipping address. */
@@ -44,7 +56,7 @@ export function saleCountry(charge: any): string | null {
   );
 }
 
-export type Sale = { amount: number; currency: string; country: string | null; campaign: string | null; created: number };
+export type Sale = { amount: number; currency: string; country: string | null; campaign: string | null; created: number; utms?: string };
 
 /** Succeeded, not fully refunded charge → sale with the net amount (minor units). Null when it doesn't count. */
 export function chargeToSale(charge: any, checkoutMeta?: Meta): Sale | null {
@@ -57,6 +69,7 @@ export function chargeToSale(charge: any, checkoutMeta?: Meta): Sale | null {
     currency: String(charge.currency || "").toLowerCase(),
     country: saleCountry(charge),
     campaign: extractCampaign(charge.metadata, pi?.metadata, checkoutMeta),
+    utms: extractUtmText(charge.metadata, pi?.metadata, checkoutMeta),
     created: Number(charge.created) || 0,
   };
 }

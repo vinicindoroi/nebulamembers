@@ -80,7 +80,7 @@ export const listCampaignRows = createServerFn({ method: "POST" })
       if (data.adSetIds?.length && data.level === "ad" && !data.adSetIds.includes(r.parent_adset ?? "")) return false;
       return true;
     }).sort((a, b) => b.spend - a.spend);
-    // Real sales: Stripe charges in the same local day range, matched by utm_campaign (campaign level only).
+    // Real sales: Stripe charges in the same local day range, matched by Meta IDs in the UTMs (campaign/ad set/ad levels).
     let coverage = { totalPaid: 0, attributed: 0, unattributed: 0, totalRevenue: 0 };
     let salesSource: "stripe" | "pixel" = "pixel";
     let salesCurrency: string | null = null;
@@ -88,7 +88,7 @@ export const listCampaignRows = createServerFn({ method: "POST" })
       const stripe = await stripeSalesFor(context.userId, data.from, data.to, data.tzOffset ?? 180).catch((e) => { console.error("campaign stripe sales", e); return null; });
       if (stripe) {
         const { attributeSales } = await import("./meta/campaign-rows");
-        coverage = data.level === "campaign" ? attributeSales(filtered, stripe.sales) : { totalPaid: stripe.sales.length, attributed: 0, unattributed: 0, totalRevenue: stripe.sales.reduce((a, x) => a + x.amount, 0) };
+        coverage = data.level !== "account" ? attributeSales(filtered, stripe.sales) : { totalPaid: stripe.sales.length, attributed: 0, unattributed: 0, totalRevenue: stripe.sales.reduce((a, x) => a + x.amount, 0) };
         salesSource = "stripe"; salesCurrency = stripe.currency;
       }
     }
@@ -110,7 +110,7 @@ async function stripeSalesFor(userId: string, from: string, to: string, tzOffset
   const end = Math.min(Math.floor(Date.parse(`${to}T23:59:59Z`) / 1000) + tzOffsetMin * 60, Math.floor(Date.now() / 1000));
   const { sales } = await fetchSales(await decryptStripeKey(row.key_ciphertext), start, end);
   const currency = summarizeSales(sales).currency;
-  return { currency, sales: sales.filter((s) => s.currency === currency).map((s) => ({ campaign: s.campaign, amount: toMajor(s.amount, s.currency) })) };
+  return { currency, sales: sales.filter((s) => s.currency === currency).map((s) => ({ campaign: s.campaign, utms: s.utms, amount: toMajor(s.amount, s.currency) })) };
 }
 
 export const listCampaignAccounts = createServerFn({ method: "POST" })

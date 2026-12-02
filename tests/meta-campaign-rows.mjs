@@ -14,4 +14,11 @@ const b = buildRow({ id: "121", name: "Outra", status: "ACTIVE" }, undefined, { 
 const cov = attributeSales([a, b], [{ campaign: "120", amount: 10 }, { campaign: "[cbo] teste a", amount: 5 }, { campaign: "x", amount: 7 }, { campaign: null, amount: 1 }]);
 assert.equal(a.sales, 2); assert.equal(a.revenue, 15); assert.equal(b.sales, 0);
 assert.deepEqual(cov, { totalPaid: 4, attributed: 2, unattributed: 2, totalRevenue: 23 });
+// TRACKLY mechanism: Meta ID embedded in UTMs ("Nome|ID_spot"), ad/adset ids via utm_content/utm_medium
+const c = buildRow({ id: "120250724447880585", name: "[CBO] - [GROK] CTV 057", status: "ACTIVE" }, undefined, { name: "CA", currency: "USD" });
+attributeSales([c], [{ campaign: "[CBO] - [GROK] - [29/11] CTV 057 LEVA|120250724447880585_spot", amount: 20 }, { campaign: "Outro nome", utms: "120250724447880585", amount: 3 }, { campaign: "[CBO] - [GROK] CTV 057|999", amount: 1 }]);
+assert.equal(c.sales, 3); assert.equal(c.revenue, 24);
+const ad = buildRow({ id: "120250724447890585", name: "CTV 057", status: "ACTIVE" }, undefined, { name: "CA", currency: "USD" });
+attributeSales([ad], [{ campaign: "x|120250724447880585_spot", utms: "x|120250724447880585_spot CTV 057|120250724447890585", amount: 9 }]);
+assert.equal(ad.sales, 1);
 console.log("attribution ok");
