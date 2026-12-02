@@ -18,7 +18,7 @@ export type ColumnDef = {
 export const COLUMN_CATALOG: ColumnDef[] = [
   // Núcleo
   { key: "budget", label: "Orçamento", kind: "budget", align: "right" },
-  { key: "sales", label: "Vendas", kind: "int", align: "right", positive: true },
+  { key: "sales", label: "Vendas (Stripe)", kind: "int", align: "right", positive: true },
   { key: "spend", label: "Gastos", kind: "currency", align: "right" },
   { key: "revenue", label: "Faturamento", kind: "currency", align: "right", positive: true },
   { key: "cpa", label: "CPA", kind: "currency", align: "right" },
@@ -112,7 +112,7 @@ export const COLUMN_CATALOG: ColumnDef[] = [
 ];
 
 export const DEFAULT_COLUMNS: string[] = [
-  "budget", "sales", "spend", "revenue", "cpa", "profit", "roas", "roi", "ctr", "cpc", "impressions", "clicks",
+  "budget", "sales", "purchases_meta", "spend", "revenue", "cpa", "profit", "roas", "roi", "ctr", "cpc", "impressions", "clicks",
 ];
 
 export const NA = Symbol("na");
