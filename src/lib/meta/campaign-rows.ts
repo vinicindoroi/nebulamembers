@@ -96,5 +96,5 @@ export function attributeSales(rows: CampaignRow[], sales: Array<{ campaign: str
     if (!row) continue;
     attributed++; row.sales++; row.sales_total++; row.revenue += s.amount; row.revenue_gross += s.amount;
   }
-  return { totalPaid: sales.length, attributed, unattributed: sales.length - attributed };
+  return { totalPaid: sales.length, attributed, unattributed: sales.length - attributed, totalRevenue: sales.reduce((a, s) => a + s.amount, 0) };
 }

@@ -13,5 +13,5 @@ const a = buildRow({ id: "120", name: "[CBO] Teste  A", status: "ACTIVE" }, unde
 const b = buildRow({ id: "121", name: "Outra", status: "ACTIVE" }, undefined, { name: "CA", currency: "USD" });
 const cov = attributeSales([a, b], [{ campaign: "120", amount: 10 }, { campaign: "[cbo] teste a", amount: 5 }, { campaign: "x", amount: 7 }, { campaign: null, amount: 1 }]);
 assert.equal(a.sales, 2); assert.equal(a.revenue, 15); assert.equal(b.sales, 0);
-assert.deepEqual(cov, { totalPaid: 4, attributed: 2, unattributed: 2 });
+assert.deepEqual(cov, { totalPaid: 4, attributed: 2, unattributed: 2, totalRevenue: 23 });
 console.log("attribution ok");

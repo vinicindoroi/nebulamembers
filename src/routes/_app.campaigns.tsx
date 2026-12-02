@@ -101,7 +101,7 @@ function CampaignsPage() {
   const salesFromStripe = rowsQuery.data?.salesSource === "stripe";
   const revenueCurrency = (salesFromStripe ? rowsQuery.data?.salesCurrency : null)?.toUpperCase() ?? currency;
   const sameCurrency = revenueCurrency === currency;
-  const coverage = rowsQuery.data?.coverage ?? { totalPaid: 0, attributed: 0, unattributed: 0 };
+  const coverage = rowsQuery.data?.coverage ?? { totalPaid: 0, attributed: 0, unattributed: 0, totalRevenue: 0 };
   const profit = totals.revenue - totals.spend;
   const margin = totals.revenue > 0 ? profit / totals.revenue : 0;
 

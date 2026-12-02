@@ -81,19 +81,20 @@ export const listCampaignRows = createServerFn({ method: "POST" })
       return true;
     }).sort((a, b) => b.spend - a.spend);
     // Real sales: Stripe charges in the same local day range, matched by utm_campaign (campaign level only).
-    let coverage = { totalPaid: 0, attributed: 0, unattributed: 0 };
+    let coverage = { totalPaid: 0, attributed: 0, unattributed: 0, totalRevenue: 0 };
     let salesSource: "stripe" | "pixel" = "pixel";
     let salesCurrency: string | null = null;
-    if (data.level === "campaign") {
+    {
       const stripe = await stripeSalesFor(context.userId, data.from, data.to, data.tzOffset ?? 180).catch((e) => { console.error("campaign stripe sales", e); return null; });
       if (stripe) {
         const { attributeSales } = await import("./meta/campaign-rows");
-        coverage = attributeSales(filtered, stripe.sales);
+        coverage = data.level === "campaign" ? attributeSales(filtered, stripe.sales) : { totalPaid: stripe.sales.length, attributed: 0, unattributed: 0, totalRevenue: stripe.sales.reduce((a, x) => a + x.amount, 0) };
         salesSource = "stripe"; salesCurrency = stripe.currency;
       }
     }
     const currencies = [...new Set(filtered.map((r) => r.currency).filter(Boolean))];
     const totals: CampaignTotals = sumRows(filtered);
+    if (salesSource === "stripe") { totals.revenue = coverage.totalRevenue; totals.sales = coverage.totalPaid; }
     return { rows: filtered, totals, coverage, salesSource, salesCurrency, displayCurrency: currencies[0] ?? "BRL", mixedCurrencies: currencies.length > 1, lastSyncAt: fetchedAt, warnings, accounts: targets.map((t) => ({ id: t.account.id, name: t.account.name, external_id: t.account.id.replace("act_", "") })) };
   });
 
