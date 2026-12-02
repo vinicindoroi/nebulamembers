@@ -43,35 +43,62 @@ export const finishMetaConnection = createServerFn({ method: "POST" })
     const { exchangeMetaCode, createMetaReader } = await import("./meta/api.server");
     const credentials = await exchangeMetaCode(data.code, stateRow.redirect_uri);
     const identity = await createMetaReader(credentials.token).identity();
-    const { error: cacheError } = await db.from("student_meta_reports").delete().eq("user_id", context.userId);
+    const { error: cacheError } = await db.from("student_meta_reports").delete().eq("user_id", context.userId).like("cache_key", "accounts:%");
     if (cacheError) throw new Error("Não foi possível atualizar a conexão.");
-    const { error } = await db.from("student_meta_connections").upsert({ user_id: context.userId, token_ciphertext: await encryptMetaToken(credentials.token, context.userId), facebook_name: identity.name, expires_at: credentials.expiresAt, connected_at: new Date().toISOString() });
+    await db.from("student_meta_connections").delete().eq("user_id", context.userId).eq("facebook_user_id", "legacy");
+    const { error } = await db.from("student_meta_connections").upsert({ user_id: context.userId, facebook_user_id: identity.id, token_ciphertext: await encryptMetaToken(credentials.token, context.userId), facebook_name: identity.name, expires_at: credentials.expiresAt, connected_at: new Date().toISOString() }, { onConflict: "user_id,facebook_user_id" });
     if (error) throw new Error("Não foi possível salvar sua conexão Facebook.");
     return { name: identity.name };
   });
+
+type MetaAccountRow = z.infer<typeof accountSchema> & { enabled: boolean };
+const cachedAccountsSchema = z.object({ rows: z.array(accountSchema), partial: z.boolean() });
+
+async function loadProfiles(userId: string) {
+  const storage = await import("./meta/storage.server");
+  const { metaConfig, createMetaReader, MetaError } = await import("./meta/api.server");
+  const config = metaConfig();
+  const rows = await storage.metaConnections(userId);
+  const settings = await storage.metaAccountSettings(userId);
+  const profiles = await Promise.all(rows.map(async (row) => {
+    const base = { id: row.id, name: row.facebook_name, expiresAt: row.expires_at };
+    const token = config ? await storage.metaTokenFor(row, userId) : null;
+    if (!token || !config) return { ...base, reconnect: true, partial: false, accounts: [] as Array<MetaAccountRow>, token: null as string | null };
+    try {
+      const key = `accounts:${config.version}:${row.id}`;
+      const cached = await storage.cachedMeta(userId, key);
+      const list = cached ? cachedAccountsSchema.parse(cached) : await createMetaReader(token).accounts();
+      if (!cached) await storage.saveMetaCache(userId, key, { rows: list.rows.map((a) => ({ ...a })), partial: list.partial }, "retryAt" in list && typeof list.retryAt === "string" ? list.retryAt : null);
+      return { ...base, reconnect: false, partial: list.partial, token, accounts: list.rows.map((a) => ({ ...a, enabled: settings.get(a.id) ?? true })) };
+    } catch (error) {
+      if (error instanceof MetaError && error.reconnect) return { ...base, reconnect: true, partial: false, accounts: [] as Array<MetaAccountRow>, token: null as string | null };
+      throw error;
+    }
+  }));
+  return { configured: !!config, config, profiles };
+}
 
 export const getMetaConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const storage = await import("./meta/storage.server");
     await storage.approvedMetaUser(context.supabase);
-    const { metaConfig, createMetaReader, MetaError } = await import("./meta/api.server");
-    const config = metaConfig();
-    const row = await storage.metaConnection(context.userId);
-    if (!row) return { configured: !!config, connected: false, reconnect: false, name: null, expiresAt: null, accounts: [], partial: false };
-    const token = await storage.metaToken(context.userId);
-    const base = { configured: !!config, connected: true, name: row.facebook_name, expiresAt: row.expires_at };
-    if (!token || !config) return { ...base, reconnect: true, accounts: [], partial: false };
-    try {
-      const cacheKey = `accounts:${config.version}`;
-      const cached = await storage.cachedMeta(context.userId, cacheKey);
-      const accounts = cached ? z.object({ rows: z.array(accountSchema), partial: z.boolean() }).parse(cached) : await createMetaReader(token).accounts();
-      if (!cached) await storage.saveMetaCache(context.userId, cacheKey, { rows: accounts.rows.map((account) => ({ ...account })), partial: accounts.partial }, "retryAt" in accounts && typeof accounts.retryAt === "string" ? accounts.retryAt : null);
-      return { ...base, reconnect: false, accounts: accounts.rows, partial: accounts.partial };
-    } catch (error) {
-      if (error instanceof MetaError && error.reconnect) return { ...base, reconnect: true, accounts: [], partial: false };
-      throw error;
-    }
+    const { configured, profiles } = await loadProfiles(context.userId);
+    const seen = new Set<string>();
+    const accounts = profiles.flatMap((p) => p.accounts).filter((a) => a.enabled && !seen.has(a.id) && seen.add(a.id));
+    return { configured, connected: profiles.length > 0, profiles: profiles.map(({ token: _t, ...p }) => p), accounts };
+  });
+
+export const setMetaAccountsEnabled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ accountIds: z.array(z.string().regex(/^act_\d+$/)).min(1).max(500), enabled: z.boolean() }).strict().parse(data))
+  .handler(async ({ context, data }) => {
+    const { approvedMetaUser, metaStore } = await import("./meta/storage.server");
+    await approvedMetaUser(context.supabase);
+    const db = await metaStore();
+    const { error } = await db.from("student_meta_account_settings").upsert(data.accountIds.map((account_id) => ({ user_id: context.userId, account_id, enabled: data.enabled })));
+    if (error) throw new Error("Não foi possível atualizar as contas.");
+    return { ok: true };
   });
 
 export const getMetaCampaigns = createServerFn({ method: "POST" })
@@ -80,35 +107,38 @@ export const getMetaCampaigns = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const storage = await import("./meta/storage.server");
     await storage.approvedMetaUser(context.supabase);
-    const { metaConfig, createMetaReader } = await import("./meta/api.server");
-    const config = metaConfig();
-    const token = await storage.metaToken(context.userId);
-    if (!token || !config) throw new Error("Reconecte seu Facebook para consultar as campanhas.");
-    const reader = createMetaReader(token);
-    const accountsKey = `accounts:${config.version}`;
-    const cachedAccounts = await storage.cachedMeta(context.userId, accountsKey);
-    const accounts = cachedAccounts ? z.object({ rows: z.array(accountSchema), partial: z.boolean() }).parse(cachedAccounts) : await reader.accounts();
-    if (!cachedAccounts) await storage.saveMetaCache(context.userId, accountsKey, { rows: accounts.rows.map((account) => ({ ...account })), partial: accounts.partial }, "retryAt" in accounts && typeof accounts.retryAt === "string" ? accounts.retryAt : null);
-    const account = accounts.rows.find((account) => account.id === data.accountId);
-    if (!account) throw new Error("Essa conta não está autorizada no seu Facebook.");
+    const { createMetaReader } = await import("./meta/api.server");
+    const { config, profiles } = await loadProfiles(context.userId);
+    if (!config) throw new Error("Reconecte seu Facebook para consultar as campanhas.");
+    const owner = profiles.find((p) => p.token && p.accounts.some((a) => a.id === data.accountId && a.enabled));
+    const account = owner?.accounts.find((a) => a.id === data.accountId);
+    if (!owner?.token || !account) throw new Error("Essa conta não está autorizada ou foi desativada.");
     const range = metaDateRange(data.period, account.timezone_name);
     const cacheKey = `${config.version}:${account.id}:${range.since}:${range.until}`;
     const cached = await storage.cachedMeta(context.userId, cacheKey);
     if (cached) return metaReportSchema.parse(cached);
-    const report = await reader.report(account, data.period);
+    const { enabled: _e, ...plain } = account;
+    const report = await createMetaReader(owner.token).report(plain, data.period);
     await storage.saveMetaCache(context.userId, cacheKey, { ...report, account: { ...report.account }, range: { ...report.range }, campaigns: report.campaigns.map((campaign) => ({ ...campaign })) }, report.retryAt);
     return report;
   });
 
 export const disconnectMeta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((data) => z.object({ connectionId: z.string().uuid().optional() }).strict().parse(data ?? {}))
+  .handler(async ({ context, data }) => {
     const { approvedMetaUser, metaStore } = await import("./meta/storage.server");
     await approvedMetaUser(context.supabase);
     const db = await metaStore();
-    for (const table of ["student_meta_oauth_states", "student_meta_reports", "student_meta_connections"] as const) {
-      const { error } = await db.from(table).delete().eq("user_id", context.userId);
-      if (error) throw new Error("Não foi possível desconectar seu Facebook.");
+    let del = db.from("student_meta_connections").delete().eq("user_id", context.userId);
+    if (data.connectionId) del = del.eq("id", data.connectionId);
+    const { error } = await del;
+    if (error) throw new Error("Não foi possível desconectar seu Facebook.");
+    const { count } = await db.from("student_meta_connections").select("id", { count: "exact", head: true }).eq("user_id", context.userId);
+    const tables = count ? ["student_meta_reports"] as const : ["student_meta_oauth_states", "student_meta_reports", "student_meta_account_settings"] as const;
+    for (const table of tables) {
+      const { error: e } = await db.from(table).delete().eq("user_id", context.userId);
+      if (e) throw new Error("Não foi possível desconectar seu Facebook.");
     }
     return { ok: true };
   });

@@ -17,7 +17,7 @@ export function MetaCampaignPanel() {
   const getCampaigns = useServerFn(getMetaCampaigns);
   const accounts = connection.data?.accounts ?? [];
   const accountId = accounts.find((account) => account.id === selectedAccount)?.id ?? accounts[0]?.id ?? "";
-  const query = useQuery({ queryKey: ["meta", userId, "campaigns", accountId, period], queryFn: () => getCampaigns({ data: { accountId, period } }), enabled: !!userId && !!accountId && !connection.data?.reconnect, staleTime: 15 * 60_000, gcTime: 60 * 60_000, retry: false });
+  const query = useQuery({ queryKey: ["meta", userId, "campaigns", accountId, period], queryFn: () => getCampaigns({ data: { accountId, period } }), enabled: !!userId && !!accountId, staleTime: 15 * 60_000, gcTime: 60 * 60_000, retry: false });
   const report = query.data;
   const money = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: report?.account.currency ?? "BRL" }).format(value);
   const totals = report?.campaigns.reduce((sum, campaign) => ({ spend: sum.spend + campaign.spend, impressions: sum.impressions + campaign.impressions, clicks: sum.clicks + campaign.linkClicks }), { spend: 0, impressions: 0, clicks: 0 });
@@ -30,7 +30,7 @@ export function MetaCampaignPanel() {
         <Button size="icon" variant="ghost" title="Atualizar campanhas" aria-label="Atualizar campanhas" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button>
       </div>}
     </header>
-    {!accountId || connection.data?.reconnect ? <MetaConnectCard /> : <>
+    {!accountId ? <MetaConnectCard /> : <>
       {query.isError && <><MetaConnectCard /><div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive"><span>{query.error.message}</span><Button size="sm" variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button></div></>}
       {query.isPending && <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Buscando campanhas na Meta…</div>}
       {report && totals && <>
@@ -40,7 +40,7 @@ export function MetaCampaignPanel() {
         <div className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground"><span>{report.range.since.split("-").reverse().join("/")} – {report.range.until.split("-").reverse().join("/")} · {report.account.timezone_name}</span><span>Atualizado às {new Date(report.fetchedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span></div>
         {report.partial && <p role="status" className="text-xs text-muted-foreground">Relatório parcial; os totais não incluem todas as campanhas.</p>}
         {report.warning && <p role="status" className="text-xs text-muted-foreground">{report.warning}{report.retryAt ? ` · Nova consulta após ${new Date(report.retryAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}.` : ""}</p>}
-        {connection.data?.partial && <p role="status" className="text-xs text-muted-foreground">Lista de contas parcial.</p>}
+        {connection.data?.profiles.some((p) => p.partial) && <p role="status" className="text-xs text-muted-foreground">Lista de contas parcial.</p>}
         {report.campaigns.length === 0 ? <p className="py-6 text-sm text-muted-foreground">Nenhuma campanha encontrada nesta conta.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="text-xs text-muted-foreground"><tr className="border-b border-border">{["Campanha", "Status", "Investimento", "Cliques no link", "CTR do link", "Compras Meta", "ROAS Meta"].map((label, index) => <th key={label} className={`py-3 font-medium ${index < 2 ? "text-left" : "text-right"} pr-3`}>{label}</th>)}</tr></thead><tbody>{report.campaigns.map((campaign) => <tr key={campaign.id} className="border-b border-border/50"><td className="py-3 pr-4 max-w-64"><p className="truncate" title={campaign.name}>{campaign.name}</p><p className="text-[10px] text-muted-foreground">{campaign.objective}</p></td><td className="pr-3 text-xs"><span className={campaign.status === "ACTIVE" ? "text-primary" : "text-muted-foreground"}>{STATUS[campaign.status] ?? campaign.status}</span></td><td className="text-right pr-3 tabular-nums">{campaign.metricsAvailable ? money(campaign.spend) : "—"}</td><td className="text-right pr-3 tabular-nums">{campaign.metricsAvailable ? campaign.linkClicks.toLocaleString("pt-BR") : "—"}</td><td className="text-right pr-3 tabular-nums">{campaign.metricsAvailable ? `${campaign.ctr.toFixed(2)}%` : "—"}</td><td className="text-right pr-3 tabular-nums">{campaign.purchases ?? "—"}</td><td className="text-right pr-3 tabular-nums">{campaign.roas === null ? "—" : `${campaign.roas.toFixed(2)}×`}</td></tr>)}</tbody></table></div>}
       </>}
     </>}

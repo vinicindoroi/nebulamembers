@@ -75,7 +75,7 @@ export function createMetaReader(token: string) {
     async identity() {
       const permissions = await list("me/permissions", z.object({ permission: z.string(), status: z.string() }));
       if (!permissions.rows.some((p) => p.permission === "ads_read" && p.status === "granted")) throw new Error("Autorize a leitura das campanhas para conectar o Facebook.");
-      return z.object({ name: z.string() }).parse(await get("me", { fields: "name" }));
+      return z.object({ id: z.string(), name: z.string() }).parse(await get("me", { fields: "id,name" }));
     },
     accounts: () => list("me/adaccounts", accountSchema, { fields: "id,name,currency,timezone_name,account_status" }),
     async report(account: MetaAccount, period: MetaPeriod): Promise<MetaReport> {

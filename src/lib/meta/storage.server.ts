@@ -10,16 +10,21 @@ export async function metaStore() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
-export async function metaConnection(userId: string) {
+export async function metaConnections(userId: string) {
   const db = await metaStore();
-  const { data, error } = await db.from("student_meta_connections").select("token_ciphertext,facebook_name,expires_at,connected_at").eq("user_id", userId).maybeSingle();
-  if (error) throw new Error("Não foi possível consultar sua conexão Facebook.");
-  return data;
+  const { data, error } = await db.from("student_meta_connections").select("id,token_ciphertext,facebook_name,facebook_user_id,expires_at,connected_at").eq("user_id", userId).order("connected_at");
+  if (error) throw new Error("Não foi possível consultar suas conexões Facebook.");
+  return data ?? [];
 }
-export async function metaToken(userId: string) {
-  const row = await metaConnection(userId);
-  if (!row || Date.parse(row.expires_at) <= Date.now()) return null;
+export async function metaTokenFor(row: { token_ciphertext: string; expires_at: string }, userId: string) {
+  if (Date.parse(row.expires_at) <= Date.now()) return null;
   return decryptMetaToken(row.token_ciphertext, userId);
+}
+export async function metaAccountSettings(userId: string) {
+  const db = await metaStore();
+  const { data, error } = await db.from("student_meta_account_settings").select("account_id,enabled").eq("user_id", userId);
+  if (error) throw new Error("Não foi possível carregar suas contas.");
+  return new Map((data ?? []).map((r) => [r.account_id, r.enabled]));
 }
 export async function cachedMeta(userId: string, cacheKey: string) {
   const db = await metaStore();
@@ -29,6 +34,6 @@ export async function cachedMeta(userId: string, cacheKey: string) {
 }
 export async function saveMetaCache(userId: string, cacheKey: string, report: Json, retryAt: string | null = null) {
   const db = await metaStore();
-  const { error } = await db.from("student_meta_reports").upsert({ user_id: userId, cache_key: cacheKey, report, expires_at: new Date(Math.max(Date.now() + 15 * 60_000, retryAt ? Date.parse(retryAt) : 0)).toISOString() });
+  const { error } = await db.from("student_meta_reports").upsert({ user_id: userId, cache_key: cacheKey, report: report as NonNullable<Json>, expires_at: new Date(Math.max(Date.now() + 15 * 60_000, retryAt ? Date.parse(retryAt) : 0)).toISOString() });
   if (error) throw new Error("Não foi possível guardar o relatório da Meta.");
 }
