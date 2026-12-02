@@ -44,12 +44,25 @@ export const listCampaignRows = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     const storage = await approved(context.supabase);
+    const { validateRange } = await import("./stripe-sales");
+    const offset = data.tzOffset ?? 180;
+    const now = Math.floor(Date.now() / 1000);
+    const rangeStart = Math.floor(Date.parse(`${data.from}T00:00:00Z`) / 1000) + offset * 60;
+    const rangeEnd = Math.min(Math.floor(Date.parse(`${data.to}T23:59:59Z`) / 1000) + offset * 60, now);
+    const invalidRange = validateRange(rangeStart, rangeEnd, now);
+    if (invalidRange) throw new Error(invalidRange);
+    // Start Stripe alongside Meta, not after every ad account has finished.
+    const stripePromise = stripeSalesFor(context.userId, data.from, data.to, offset).catch((e) => { console.error("campaign stripe sales", e); return null; });
     const { loadProfiles } = await import("./meta/profiles.server");
     const { createMetaReader } = await import("./meta/api.server");
     const { buildRow, sumRows, INSIGHT_FIELDS } = await import("./meta/campaign-rows");
     const { profiles } = await loadProfiles(context.userId);
     const seen = new Set<string>();
-    const targets = profiles.flatMap((p) => p.token ? p.accounts.filter((a) => a.enabled && (!data.adAccountIds?.length || data.adAccountIds.includes(a.id)) && !seen.has(a.id) && seen.add(a.id)).map((a) => ({ account: a, token: p.token! })) : []);
+    const targets = profiles.flatMap((p) => {
+      const token = p.token;
+      if (!token) return [];
+      return p.accounts.filter((a) => a.enabled && (!data.adAccountIds?.length || data.adAccountIds.includes(a.id)) && !seen.has(a.id) && seen.add(a.id)).map((a) => ({ account: a, token }));
+    });
     const rows: CampaignRow[] = [];
     const warnings: string[] = [];
     let fetchedAt = new Date().toISOString();
@@ -91,7 +104,7 @@ export const listCampaignRows = createServerFn({ method: "POST" })
     let coverage = { totalPaid: 0, attributed: 0, unattributed: 0, totalRevenue: 0 };
     let salesSource: "stripe" | "pixel" = "pixel";
     let salesCurrency: string | null = null;
-    const stripe = await stripeSalesFor(context.userId, data.from, data.to, data.tzOffset ?? 180).catch((e) => { console.error("campaign stripe sales", e); return null; });
+    const stripe = await stripePromise;
     if (stripe) { salesSource = "stripe"; salesCurrency = stripe.currency?.toUpperCase() ?? null; }
     // Accounts may bill in different currencies (e.g. BRL and USD): convert every row to one currency before summing.
     const { convertRows, pickDisplayCurrency, attributeSales } = await import("./meta/campaign-rows");
@@ -114,14 +127,15 @@ export const listCampaignRows = createServerFn({ method: "POST" })
 /** Stripe sales (major units, main currency) for local dates from..to; null when Stripe isn't connected. */
 async function stripeSalesFor(userId: string, from: string, to: string, tzOffsetMin: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: row } = await supabaseAdmin.from("student_stripe_connections").select("key_ciphertext").eq("user_id", userId).maybeSingle();
+  const { data: row, error } = await supabaseAdmin.from("student_stripe_connections").select("key_ciphertext, updated_at").eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Não foi possível consultar sua conexão Stripe.");
   if (!row) return null;
   const { decryptStripeKey } = await import("./stripe-crypto.server");
-  const { fetchSales } = await import("./stripe-api.server");
+  const { cachedStripeSales } = await import("./stripe-sales-cache.server");
   const { toMajor, summarizeSales } = await import("./stripe-sales");
   const start = Math.floor(Date.parse(`${from}T00:00:00Z`) / 1000) + tzOffsetMin * 60;
   const end = Math.min(Math.floor(Date.parse(`${to}T23:59:59Z`) / 1000) + tzOffsetMin * 60, Math.floor(Date.now() / 1000));
-  const { sales } = await fetchSales(await decryptStripeKey(row.key_ciphertext), start, end);
+  const { sales } = await cachedStripeSales(userId, row.updated_at, await decryptStripeKey(row.key_ciphertext), start, end);
   const currency = summarizeSales(sales).currency;
   return { currency, sales: sales.filter((s) => s.currency === currency).map((s) => ({ campaign: s.campaign, utms: s.utms, amount: toMajor(s.amount, s.currency) })) };
 }
@@ -144,6 +158,9 @@ export const triggerMetaResync = createServerFn({ method: "POST" })
     const db = await storage.metaStore();
     const { error } = await db.from("student_meta_reports").delete().eq("user_id", context.userId).like("cache_key", "rows:%");
     if (error) throw new Error("Não foi possível atualizar.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: cacheError } = await supabaseAdmin.from("student_stripe_sales_cache").delete().eq("user_id", context.userId);
+    if (cacheError) throw new Error("Não foi possível atualizar as vendas Stripe.");
     return { ok: true };
   });
 

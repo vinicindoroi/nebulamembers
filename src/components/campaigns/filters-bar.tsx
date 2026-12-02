@@ -5,8 +5,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { RefreshCw, Settings, Search, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
+import { CampaignPeriodPicker } from "./period-picker";
+import type { CampaignPeriod } from "@/lib/campaign-period";
 
-export type Period = "today" | "yesterday" | "7d" | "30d";
+export type Period = CampaignPeriod;
 
 export function FiltersBar(props: {
   search: string;
@@ -15,6 +17,9 @@ export function FiltersBar(props: {
   onStatus: (v: string) => void;
   period: Period;
   onPeriod: (v: Period) => void;
+  from: string;
+  to: string;
+  onCustom: (from: string, to: string) => void;
   adAccountIds: string[];
   onAdAccountIds: (v: string[]) => void;
   accounts: Array<{ id: string; name: string | null; external_id: string }>;
@@ -76,15 +81,7 @@ export function FiltersBar(props: {
           <SelectItem value="DELETED">Excluída</SelectItem>
         </SelectContent>
       </Select>
-      <Select value={period} onValueChange={(v: Period) => onPeriod(v)}>
-        <SelectTrigger className="w-[calc(50%-4px)] sm:w-32"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="today">Hoje</SelectItem>
-          <SelectItem value="yesterday">Ontem</SelectItem>
-          <SelectItem value="7d">7 dias</SelectItem>
-          <SelectItem value="30d">30 dias</SelectItem>
-        </SelectContent>
-      </Select>
+      <CampaignPeriodPicker period={period} onPeriod={onPeriod} from={props.from} to={props.to} onCustom={props.onCustom} />
 
       <Popover>
         <PopoverTrigger asChild>

@@ -9,7 +9,7 @@ export function useStripeSalesQuery(period: SalesWindow, enabled = true) {
   const { user } = useAuth();
   const fetchSales = useServerFn(getStripeSales);
   return useQuery({
-    queryKey: ["stripe-sales", user?.id, String(period)],
+    queryKey: ["stripe-sales", user?.id, String(period), new Date().toLocaleDateString("en-CA"), new Date().getTimezoneOffset()],
     queryFn: () => fetchSales({ data: { period, offset: -new Date().getTimezoneOffset() } }),
     staleTime: 10 * 60_000,
     gcTime: 60 * 60_000,

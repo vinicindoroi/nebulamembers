@@ -119,6 +119,7 @@ export const connectStripe = createServerFn({ method: "POST" })
     if (error) throw new Error((error as any).message);
     const { error: cacheError } = await supabaseAdmin.from(LIFETIME_TABLE).delete().eq("user_id", context.userId);
     if (cacheError) throw new Error("A Stripe foi conectada, mas não foi possível reiniciar o total acumulado.");
+    await supabaseAdmin.from("student_stripe_sales_cache").delete().eq("user_id", context.userId);
     return { ok: true, accountName };
   });
 
@@ -133,6 +134,7 @@ export const disconnectStripe = createServerFn({ method: "POST" })
     if (alertError) throw new Error("A Stripe foi desconectada, mas não foi possível encerrar os alertas.");
     const { error: cacheError } = await supabaseAdmin.from(LIFETIME_TABLE).delete().eq("user_id", context.userId);
     if (cacheError) throw new Error("A Stripe foi desconectada, mas não foi possível limpar o total acumulado.");
+    await supabaseAdmin.from("student_stripe_sales_cache").delete().eq("user_id", context.userId);
     return { ok: true };
   });
 
@@ -151,19 +153,20 @@ export const getStripeSales = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin
       .from(TABLE)
-      .select("key_ciphertext, account_name, livemode")
+      .select("key_ciphertext, account_name, livemode, updated_at")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };
-    const r = row as { key_ciphertext: string; account_name: string | null; livemode: boolean };
+    const r = row as { key_ciphertext: string; account_name: string | null; livemode: boolean; updated_at: string };
 
     const { decryptStripeKey } = await import("./stripe-crypto.server");
-    const { fetchSales, StripeError } = await import("./stripe-api.server");
+    const { StripeError } = await import("./stripe-api.server");
+    const { cachedStripeSales } = await import("./stripe-sales-cache.server");
     const key = await decryptStripeKey(r.key_ciphertext);
     const since = windowStartUnix(data.period as SalesWindow, Math.floor(Date.now() / 1000), data.offset);
     try {
-      const { sales, truncated, checkoutRead } = await fetchSales(key, since);
+      const { sales, truncated, checkoutRead } = await cachedStripeSales(context.userId, r.updated_at, key, since, Math.floor(Date.now() / 1000));
       return {
         connected: true as const,
         accountName: r.account_name,
@@ -266,21 +269,22 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin
       .from(TABLE)
-      .select("key_ciphertext, livemode")
+      .select("key_ciphertext, livemode, updated_at")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };
-    const r = row as { key_ciphertext: string; livemode: boolean };
+    const r = row as { key_ciphertext: string; livemode: boolean; updated_at: string };
 
     const { decryptStripeKey } = await import("./stripe-crypto.server");
     const { createStripeReader, StripeError } = await import("./stripe-api.server");
-    const { fetchSales, fetchDeclines } = createStripeReader();
+    const reader = createStripeReader();
+    const { cachedStripeSales } = await import("./stripe-sales-cache.server");
     const key = await decryptStripeKey(r.key_ciphertext);
     try {
       const [{ sales, truncated }, failed] = await Promise.all([
-        fetchSales(key, data.from, to),
-        fetchDeclines(key, data.from, to).catch((e) => { console.error("declines", e); return null; }),
+        cachedStripeSales(context.userId, r.updated_at, key, data.from, to, reader),
+        reader.fetchDeclines(key, data.from, to).catch((e) => { console.error("declines", e); return null; }),
       ]);
       const summary = summarizeSales(sales);
       const series = dailySeries(sales, summary.currency, data.from, to, data.offset);

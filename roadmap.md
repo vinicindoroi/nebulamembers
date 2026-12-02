@@ -29,3 +29,5 @@
 - [ ] Enviar alertas Stripe por e-mail — aguardando domínio de envio configurado.
 - [x] Mostrar etapas da meta ao passar o mouse e calcular o progresso em reais com cotação real.
 - [x] Adicionar gráfico de vendas por hora no histórico, respeitando período e fuso local.
+- [x] Adicionar intervalo personalizado em Campanhas.
+- [x] Reaproveitar vendas Stripe entre Dashboard, Histórico e Campanhas e verificar o fluxo.

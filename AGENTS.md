@@ -44,3 +44,4 @@
 - Campaigns tab: live Meta reads (15-min cache); Stripe sales match by Meta IDs in any UTM, then name (pure src/lib/meta/campaign-rows.ts, tests); other-currency rows converted to the Stripe currency (convertRows) before totals, budget edits use native values; writes verify ownership.
 - Multi-profile Meta: student_meta_connections unique (user_id, facebook_user_id), per-account toggles in student_meta_account_settings, shared loader src/lib/meta/profiles.server.ts.
 - Beta tabs (PRIVATE_BY_DEFAULT_TABS, e.g. /campaigns) stay admin-only until app_settings "tab_visibility" marks them public; enforced in AppShell and in meta-campaigns server functions.
+- Dashboard/history/campaigns reuse the server-only Stripe range snapshot for five minutes, scoped by approved owner and connection version; reject incomplete coverage and slice ranges to avoid extra provider reads.

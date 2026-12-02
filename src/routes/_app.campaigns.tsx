@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo } from "react";
@@ -8,7 +8,8 @@ import { Download, Facebook } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { FiltersBar, type Period } from "@/components/campaigns/filters-bar";
+import { FiltersBar } from "@/components/campaigns/filters-bar";
+import { campaignPeriodRange, type CampaignPeriod } from "@/lib/campaign-period";
 import { CampaignsTable } from "@/components/campaigns/campaigns-table";
 import { ColumnsModal } from "@/components/campaigns/columns-modal";
 import { DEFAULT_COLUMNS } from "@/lib/campaigns/columns";
@@ -19,6 +20,12 @@ import { exportCsv } from "@/lib/csv";
 import { AttributionBadge } from "@/components/campaigns/attribution-badge";
 
 export const Route = createFileRoute("/_app/campaigns")({
+  validateSearch: (search: Record<string, unknown>) => {
+    const period: CampaignPeriod = ["today", "yesterday", "7d", "30d", "custom"].includes(String(search["period"])) ? search["period"] as CampaignPeriod : "7d";
+    const date = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined;
+    const from = date(search["from"]), to = date(search["to"]);
+    return { period: period === "custom" && (!from || !to || from > to) ? "7d" as CampaignPeriod : period, from, to };
+  },
   head: () => ({
     meta: [
       { title: "Campanhas — Nebula Members" },
@@ -32,15 +39,6 @@ export const Route = createFileRoute("/_app/campaigns")({
   component: CampaignsPage,
 });
 
-function periodRange(p: Period) {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  if (p === "today") return { from: iso(today), to: iso(today) };
-  if (p === "yesterday") { const y = new Date(today.getTime() - 86400000); return { from: iso(y), to: iso(y) }; }
-  const days = p === "7d" ? 6 : 29;
-  return { from: iso(new Date(today.getTime() - days * 86400000)), to: iso(today) };
-}
-
 function CampaignsPage() {
   const { user } = useAuth();
   const workspaceId = user?.id ?? "me";
@@ -48,13 +46,14 @@ function CampaignsPage() {
   const [level, setLevel] = useState<CampaignLevel>("campaign");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("any");
-  const [period, setPeriod] = useState<Period>(() => ((typeof window !== "undefined" ? localStorage.getItem("campaigns:period") : null) as Period) || "7d");
+  const { period, from, to } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const [adAccountIds, setAdAccountIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [campaignFilter, setCampaignFilter] = useState<string[]>([]);
   const [adSetFilter, setAdSetFilter] = useState<string[]>([]);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const range = useMemo(() => periodRange(period), [period]);
+  const range = useMemo(() => campaignPeriodRange(period, from, to), [period, from, to]);
 
   const accountsFn = useServerFn(listCampaignAccounts);
   const listFn = useServerFn(listCampaignRows);
@@ -142,7 +141,8 @@ function CampaignsPage() {
     </div>}
 
     <FiltersBar search={search} onSearch={setSearch} status={status} onStatus={setStatus}
-      period={period} onPeriod={(p) => { setPeriod(p); localStorage.setItem("campaigns:period", p); }}
+      period={period} onPeriod={(p) => { void navigate({ search: (previous) => ({ ...previous, period: p }) }); }}
+      from={range.from} to={range.to} onCustom={(from, to) => { void navigate({ search: { period: "custom", from, to } }); setSelected(new Set()); }}
       adAccountIds={adAccountIds} onAdAccountIds={setAdAccountIds} accounts={accounts ?? []}
       onRefresh={() => resync.mutate()} refreshing={resync.isPending || rowsQuery.isFetching}
       lastSyncAt={rowsQuery.data?.lastSyncAt ?? null} onOpenColumns={() => setColumnsOpen(true)} />

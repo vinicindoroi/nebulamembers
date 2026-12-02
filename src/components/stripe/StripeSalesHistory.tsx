@@ -7,6 +7,7 @@ import type { DateRange } from "react-day-picker";
 import { Area, Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, CalendarDays, CalendarRange, Globe2, History, Megaphone, Receipt, ShoppingBag, Trophy, Wallet, XCircle } from "lucide-react";
 import { getStripeSalesHistory } from "@/lib/stripe-connect.functions";
+import { useAuth } from "@/hooks/use-auth";
 import { mockHistory, mockSalesForRange } from "@/lib/mock-sales";
 import { hourlySeries, toMajor, declineCountLabel, declineRateLabel, diagnoseDeclines, type HourPoint, type DeclineSource, type DayPoint, type DeclineSummary, type Ranked, type Sale } from "@/lib/stripe-sales";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ function previewHistory(): History {
 }
 
 export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; period?: "today" | 7 | 30 | 90 }) {
+  const { user } = useAuth();
   const [preset, setPreset] = useState<Preset>("30");
   useEffect(() => {
     if (period !== undefined) setPreset(period === "today" ? "today" : (String(period) as Preset));
@@ -99,13 +101,13 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
   const toUnix = Math.floor(range.to.getTime() / 1000);
 
   const q = useQuery({
-    queryKey: ["stripe-sales-history", "hourly-v1", fromUnix, toUnix, -new Date().getTimezoneOffset()],
+    queryKey: ["stripe-sales-history", user?.id, "hourly-v1", fromUnix, toUnix, -new Date().getTimezoneOffset()],
     queryFn: () => fetchHistory({ data: { from: fromUnix, to: toUnix, offset: -new Date().getTimezoneOffset() } }),
     staleTime: 10 * 60_000,
     gcTime: 60 * 60_000,
     placeholderData: keepPreviousData,
     retry: false,
-    enabled: !mock,
+    enabled: !mock && !!user,
   });
 
   const d = q.data;

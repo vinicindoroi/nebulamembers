@@ -2600,6 +2600,49 @@ export type Database = {
         }
         Relationships: []
       }
+      student_stripe_sales_cache: {
+        Row: {
+          connection_version: string
+          from_ts: number
+          payload: NonNullable<Json>
+          to_ts: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_version: string
+          from_ts: number
+          payload: NonNullable<Json>
+          to_ts: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_version?: string
+          from_ts?: number
+          payload?: NonNullable<Json>
+          to_ts?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_stripe_sales_cache_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_stripe_sales_cache_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tracker_funnel_events: {
         Row: {
           amount: number | null
