@@ -100,9 +100,15 @@ export function CampaignsTable({
       updateMut.mutate({ rowId: row.id, name: v });
     } else {
       const n = Number(editValue.replace(",", "."));
-      if (!isFinite(n) || n <= 0 || n === row.budget) { setEditing(null); return; }
+      const nb = nativeBudget(row);
+      if (!isFinite(n) || n <= 0 || n === nb.value) { setEditing(null); return; }
       updateMut.mutate({ rowId: row.id, dailyBudget: n });
     }
+  };
+  /** Converted rows show budgets in the display currency, but Meta takes them in the account's own currency. */
+  const nativeBudget = (row: CampaignRow) => {
+    const x = row as CampaignRow & { native_currency?: string; native_budget?: number | null };
+    return x.native_currency ? { value: x.native_budget ?? null, currency: x.native_currency } : { value: row.budget ?? null, currency: null as string | null };
   };
   const canEditName = level === "campaign" || level === "adset" || level === "ad";
   const canEditBudget = level === "campaign" || level === "adset";
@@ -649,6 +655,7 @@ export function CampaignsTable({
                               }}
                               className="h-7 w-24 text-right text-sm"
                             />
+                            {nativeBudget(r).currency && <span className="text-[10px] text-muted-foreground">{nativeBudget(r).currency}</span>}
                             <button className="text-muted-foreground hover:text-foreground" onClick={() => commitEdit(r)} disabled={updateMut.isPending} aria-label="Salvar">
                               {updateMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                             </button>
@@ -662,7 +669,7 @@ export function CampaignsTable({
                             {isBudgetCell && typeof val === "number" && (
                               <button
                                 className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground transition-opacity"
-                                onClick={() => startEdit(r.id, "budget", String(val))}
+                                onClick={() => startEdit(r.id, "budget", String(nativeBudget(r).value ?? val))}
                                 aria-label="Editar orçamento"
                               >
                                 <Pencil className="h-3 w-3" />

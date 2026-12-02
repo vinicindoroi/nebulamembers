@@ -22,3 +22,16 @@ const ad = buildRow({ id: "120250724447890585", name: "CTV 057", status: "ACTIVE
 attributeSales([ad], [{ campaign: "x|120250724447880585_spot", utms: "x|120250724447880585_spot CTV 057|120250724447890585", amount: 9 }]);
 assert.equal(ad.sales, 1);
 console.log("attribution ok");
+// Mixed-currency accounts: BRL spend is converted to the Stripe currency (USD) before totals, never summed raw
+const { convertRows, pickDisplayCurrency } = await import("../src/lib/meta/campaign-rows.ts");
+const brl = buildRow({ id: "1", name: "BRL", status: "ACTIVE", daily_budget: "50000" }, { spend: "709.12" }, { name: "E-Parking", currency: "BRL" });
+const usd = buildRow({ id: "2", name: "USD", status: "ACTIVE" }, { spend: "171" }, { name: "CA", currency: "USD" });
+assert.equal(pickDisplayCurrency([brl, usd], "usd"), "USD");
+assert.equal(pickDisplayCurrency([brl, usd], null), "BRL");
+const conv = convertRows([brl, usd], "USD", { BRL: 0.2 });
+assert.deepEqual(conv.missing, []);
+assert.ok(Math.abs(sumRows([brl, usd]).spend - (709.12 * 0.2 + 171)) < 1e-9);
+assert.equal(brl.currency, "USD"); assert.equal(brl.native_budget, 500); assert.ok(Math.abs(brl.budget - 100) < 1e-9);
+const eur = buildRow({ id: "3", name: "EUR", status: "ACTIVE" }, { spend: "10" }, { name: "CA", currency: "EUR" });
+assert.deepEqual(convertRows([eur], "USD", {}).missing, ["EUR"]); assert.equal(eur.spend, 10);
+console.log("currency conversion ok");

@@ -29,3 +29,24 @@ export async function exchangeToBRL(currency: string): Promise<Quote | null> {
     return null;
   }
 }
+const pairQuotes = new Map<string, { rate: number; expires: number }>();
+/** Settled public rate to convert 1 `from` into `to`; null when unavailable (never invented). */
+export async function exchangeRate(from: string, to: string): Promise<number | null> {
+  const f = from.toUpperCase(), t = to.toUpperCase();
+  if (f === t) return 1;
+  const key = `${f}:${t}`;
+  const cached = pairQuotes.get(key);
+  if (cached && cached.expires > Date.now()) return cached.rate;
+  try {
+    const response = await fetch(`https://api.frankfurter.dev/v1/latest?base=${f}&symbols=${t}`, { signal: AbortSignal.timeout(7_000) });
+    if (!response.ok) return null;
+    const json = await response.json() as { base?: string; rates?: Record<string, unknown> };
+    const rate = Number(json.rates?.[t]);
+    if (json.base !== f || !Number.isFinite(rate) || rate <= 0) return null;
+    if (pairQuotes.size >= 64) pairQuotes.clear();
+    pairQuotes.set(key, { rate, expires: Date.now() + 6 * 60 * 60_000 });
+    return rate;
+  } catch {
+    return null;
+  }
+}

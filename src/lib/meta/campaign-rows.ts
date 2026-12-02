@@ -102,3 +102,34 @@ export function attributeSales(rows: CampaignRow[], sales: Array<{ campaign: str
   }
   return { totalPaid: sales.length, attributed, unattributed: sales.length - attributed, totalRevenue: sales.reduce((a, s) => a + s.amount, 0) };
 }
+
+const MONEY_KEYS = ["spend", "revenue", "revenue_gross", "revenue_pending", "revenue_refunded", "budget", "daily_budget", "lifetime_budget"] as const;
+/**
+ * Converts each row's money fields from its account currency into `target` using `rates` (1 unit of the row
+ * currency = rate × target). Rows whose currency has no rate stay untouched and are reported, so totals never
+ * silently mix currencies.
+ */
+export function convertRows<T extends CampaignRow>(rows: T[], target: string, rates: Record<string, number>) {
+  const tgt = target.toUpperCase();
+  const missing = new Set<string>();
+  for (const r of rows) {
+    const cur = (r.currency ?? tgt).toUpperCase();
+    if (cur === tgt) { r.currency = tgt; continue; }
+    const rate = rates[cur];
+    if (!rate) { missing.add(cur); continue; }
+    // Budget edits go back to Meta in the account's own currency, so keep the native value.
+    (r as CampaignRow & { native_budget?: number | null }).native_budget = r.budget;
+    for (const k of MONEY_KEYS) { const v = r[k]; if (typeof v === "number") (r as Record<string, unknown>)[k] = v * rate; }
+    (r as CampaignRow & { native_currency?: string }).native_currency = cur;
+    r.currency = tgt;
+  }
+  return { missing: [...missing] };
+}
+
+/** Currency to show totals in: the Stripe sales currency when known, else the one with the most spend. */
+export function pickDisplayCurrency(rows: CampaignRow[], salesCurrency: string | null) {
+  if (salesCurrency) return salesCurrency.toUpperCase();
+  const bySpend = new Map<string, number>();
+  for (const r of rows) if (r.currency) bySpend.set(r.currency.toUpperCase(), (bySpend.get(r.currency.toUpperCase()) ?? 0) + r.spend);
+  return [...bySpend.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "BRL";
+}

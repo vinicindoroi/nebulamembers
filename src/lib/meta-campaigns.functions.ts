@@ -84,18 +84,24 @@ export const listCampaignRows = createServerFn({ method: "POST" })
     let coverage = { totalPaid: 0, attributed: 0, unattributed: 0, totalRevenue: 0 };
     let salesSource: "stripe" | "pixel" = "pixel";
     let salesCurrency: string | null = null;
-    {
-      const stripe = await stripeSalesFor(context.userId, data.from, data.to, data.tzOffset ?? 180).catch((e) => { console.error("campaign stripe sales", e); return null; });
-      if (stripe) {
-        const { attributeSales } = await import("./meta/campaign-rows");
-        coverage = data.level !== "account" ? attributeSales(filtered, stripe.sales) : { totalPaid: stripe.sales.length, attributed: 0, unattributed: 0, totalRevenue: stripe.sales.reduce((a, x) => a + x.amount, 0) };
-        salesSource = "stripe"; salesCurrency = stripe.currency;
-      }
+    const stripe = await stripeSalesFor(context.userId, data.from, data.to, data.tzOffset ?? 180).catch((e) => { console.error("campaign stripe sales", e); return null; });
+    if (stripe) { salesSource = "stripe"; salesCurrency = stripe.currency?.toUpperCase() ?? null; }
+    // Accounts may bill in different currencies (e.g. BRL and USD): convert every row to one currency before summing.
+    const { convertRows, pickDisplayCurrency, attributeSales } = await import("./meta/campaign-rows");
+    const displayCurrency = pickDisplayCurrency(filtered, salesCurrency);
+    const foreign = [...new Set(filtered.map((r) => (r.currency ?? displayCurrency).toUpperCase()).filter((c) => c !== displayCurrency))];
+    const { exchangeRate } = await import("./revenue-exchange.server");
+    const rates: Record<string, number> = {};
+    await Promise.all(foreign.map(async (c) => { const r = await exchangeRate(c, displayCurrency); if (r) rates[c] = r; }));
+    const { missing } = convertRows(filtered, displayCurrency, rates);
+    if (missing.length) warnings.push(`Sem cotação para ${missing.join(", ")} → ${displayCurrency}; essas contas ficaram sem conversão.`);
+    const converted = foreign.filter((c) => rates[c]).map((c) => ({ from: c, to: displayCurrency, rate: rates[c] }));
+    if (stripe) {
+      coverage = data.level !== "account" ? attributeSales(filtered, stripe.sales) : { totalPaid: stripe.sales.length, attributed: 0, unattributed: 0, totalRevenue: stripe.sales.reduce((a, x) => a + x.amount, 0) };
     }
-    const currencies = [...new Set(filtered.map((r) => r.currency).filter(Boolean))];
     const totals: CampaignTotals = sumRows(filtered);
     if (salesSource === "stripe") { totals.revenue = coverage.totalRevenue; totals.sales = coverage.totalPaid; }
-    return { rows: filtered, totals, coverage, salesSource, salesCurrency, displayCurrency: currencies[0] ?? "BRL", mixedCurrencies: currencies.length > 1, lastSyncAt: fetchedAt, warnings, accounts: targets.map((t) => ({ id: t.account.id, name: t.account.name, external_id: t.account.id.replace("act_", "") })) };
+    return { rows: filtered, totals, coverage, salesSource, salesCurrency, displayCurrency, converted, mixedCurrencies: missing.length > 0, lastSyncAt: fetchedAt, warnings, accounts: targets.map((t) => ({ id: t.account.id, name: t.account.name, external_id: t.account.id.replace("act_", "") })) };
   });
 
 /** Stripe sales (major units, main currency) for local dates from..to; null when Stripe isn't connected. */

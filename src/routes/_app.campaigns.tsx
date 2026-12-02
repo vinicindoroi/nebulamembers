@@ -147,7 +147,8 @@ function CampaignsPage() {
       onRefresh={() => resync.mutate()} refreshing={resync.isPending || rowsQuery.isFetching}
       lastSyncAt={rowsQuery.data?.lastSyncAt ?? null} onOpenColumns={() => setColumnsOpen(true)} />
 
-    {rowsQuery.data?.mixedCurrencies && <p className="mb-3 text-xs text-muted-foreground">As contas selecionadas usam moedas diferentes; os totais somam valores sem conversão. Filtre uma conta para comparar com precisão.</p>}
+    {rowsQuery.data?.mixedCurrencies && <p className="mb-3 text-xs text-destructive">Algumas contas ficaram sem cotação e não foram convertidas; os totais misturam moedas. Filtre uma conta para comparar com precisão.</p>}
+    {!!rowsQuery.data?.converted?.length && <p className="mb-3 text-xs text-muted-foreground">Gastos convertidos para {currency}: {rowsQuery.data.converted.map((c) => `1 ${c.from} = ${c.rate.toFixed(4)} ${c.to}`).join(" · ")} (cotação do dia, BCE).</p>}
     {rowsQuery.data?.warnings.map((w) => <p key={w} role="status" className="mb-2 text-xs text-destructive">{w}</p>)}
     {rowsQuery.isError && <p role="alert" className="mb-3 text-xs text-destructive">{rowsQuery.error.message}</p>}
 
