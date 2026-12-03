@@ -21,10 +21,13 @@ import { AttributionBadge } from "@/components/campaigns/attribution-badge";
 
 export const Route = createFileRoute("/_app/campaigns")({
   validateSearch: (search: Record<string, unknown>) => {
-    const period: CampaignPeriod = ["today", "yesterday", "7d", "30d", "custom"].includes(String(search["period"])) ? search["period"] as CampaignPeriod : "7d";
+    const valid: CampaignPeriod[] = ["today", "yesterday", "7d", "30d", "custom"];
+    let fallback: CampaignPeriod = "7d";
+    if (!search["period"]) { try { const s = typeof window !== "undefined" ? localStorage.getItem("nebula_campaign_period") : null; if (s && valid.includes(s as CampaignPeriod)) fallback = s as CampaignPeriod; } catch {} }
+    const period: CampaignPeriod = valid.includes(String(search["period"]) as CampaignPeriod) ? search["period"] as CampaignPeriod : fallback;
     const date = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) ? value : undefined;
     const from = date(search["from"]), to = date(search["to"]);
-    return { period: period === "custom" && (!from || !to || from > to) ? "7d" as CampaignPeriod : period, from, to };
+    return { period: period === "custom" && (!from || !to || from > to) ? fallback : period, from, to };
   },
   head: () => ({
     meta: [
@@ -141,7 +144,7 @@ function CampaignsPage() {
     </div>}
 
     <FiltersBar search={search} onSearch={setSearch} status={status} onStatus={setStatus}
-      period={period} onPeriod={(p) => { void navigate({ search: (previous) => ({ ...previous, period: p }) }); }}
+      period={period} onPeriod={(p) => { try { localStorage.setItem("nebula_campaign_period", p); } catch {} void navigate({ search: (previous) => ({ ...previous, period: p }) }); }}
       from={range.from} to={range.to} onCustom={(from, to) => { void navigate({ search: { period: "custom", from, to } }); setSelected(new Set()); }}
       adAccountIds={adAccountIds} onAdAccountIds={setAdAccountIds} accounts={accounts ?? []}
       onRefresh={() => resync.mutate()} refreshing={resync.isPending || rowsQuery.isFetching}

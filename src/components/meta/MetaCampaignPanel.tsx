@@ -13,7 +13,11 @@ const STATUS: Record<string, string> = { ACTIVE: "Ativa", PAUSED: "Pausada", CAM
 export function MetaCampaignPanel() {
   const { connection, userId } = useMetaConnection();
   const [selectedAccount, setAccount] = useState("");
-  const [period, setPeriod] = useState<MetaPeriod>(30);
+  const [period, _setPeriod] = useState<MetaPeriod>(() => {
+    try { const v = localStorage.getItem("nebula_meta_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
+    return 30;
+  });
+  const setPeriod = (p: MetaPeriod) => { _setPeriod(p); try { localStorage.setItem("nebula_meta_period", String(p)); } catch {} };
   const getCampaigns = useServerFn(getMetaCampaigns);
   const accounts = connection.data?.accounts ?? [];
   const accountId = accounts.find((account) => account.id === selectedAccount)?.id ?? accounts[0]?.id ?? "";

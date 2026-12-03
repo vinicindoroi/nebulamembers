@@ -165,7 +165,11 @@ function Dashboard() {
   const visibleLocked = showAllAchievements ? locked : locked.slice(0, 3);
   const revealRef = useScrollReveal<HTMLDivElement>();
   const [mockSales, setMockSales] = useState(false);
-  const [salesPeriod, setSalesPeriod] = useState<"today" | 7 | 30 | 90>(30);
+  const [salesPeriod, setSalesPeriod] = useState<"today" | 7 | 30 | 90>(() => {
+    try { const v = localStorage.getItem("nebula_sales_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
+    return 30;
+  });
+  useEffect(() => { try { localStorage.setItem("nebula_sales_period", String(salesPeriod)); } catch {} }, [salesPeriod]);
   const [showMockToggle, setShowMockToggle] = useState(false);
   const { isAdmin } = useAdmin();
 
