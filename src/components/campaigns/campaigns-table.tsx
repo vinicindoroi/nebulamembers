@@ -326,14 +326,14 @@ export function CampaignsTable({
   })();
 
   const cellClass = (col: ColumnDef, val: Cell) => {
-    if (val === NA) return "text-[hsl(var(--metric-na))]";
+    if (val === NA) return "text-metric-na";
     if (typeof val !== "number") return "";
     if (col.key === "roas") {
-      if (val >= 1) return "text-[hsl(var(--metric-positive))]";
-      return "text-[hsl(var(--metric-negative))]";
+      if (val >= 1) return "text-metric-positive";
+      return "text-metric-negative";
     }
-    if (col.positive && val > 0) return "text-[hsl(var(--metric-positive))]";
-    if (col.negative && val < 0) return "text-[hsl(var(--metric-negative))]";
+    if (col.positive && val > 0) return "text-metric-positive";
+    if (col.negative && val < 0) return "text-metric-negative";
     return "";
   };
   const formatMetric = (col: ColumnDef, val: Cell) =>
