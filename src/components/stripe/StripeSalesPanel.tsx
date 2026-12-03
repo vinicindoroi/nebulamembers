@@ -8,7 +8,7 @@ import { countryName, flag, money } from "./format";
 import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
-import { Radio, Workflow } from "lucide-react";
+import { Radio, TrendingUp, Workflow } from "lucide-react";
 
 const SalesGlobe = lazy(() => import("./SalesGlobe"));
 
@@ -61,7 +61,7 @@ function GlobeStage({ points, focus, currency = null, period = 30, children }: {
   );
 }
 
-export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChange }: { mock?: boolean; period?: SalesWindow; onPeriodChange?: (p: SalesWindow) => void }) {
+export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChange, metaSpend }: { mock?: boolean; period?: SalesWindow; onPeriodChange?: (p: SalesWindow) => void; metaSpend?: { spend: number; currency: string } | null }) {
   const [innerPeriod, setInnerPeriod] = useState<SalesWindow>(() => {
     try { const v = localStorage.getItem("nebula_sales_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
     return 30;
@@ -287,6 +287,33 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
               );
             })}
           </div>
+
+          {metaSpend && metaSpend.spend > 0 && s.revenue > 0 && (() => {
+            const roas = s.revenue / metaSpend.spend;
+            const roasColor = roas >= 2 ? "text-emerald-400" : roas >= 1 ? "text-yellow-400" : "text-red-400";
+            return (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-border bg-muted/20 p-3.5 min-w-0">
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                    <span className="text-[11px] truncate">ROAS</span>
+                  </div>
+                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight">
+                    <span className={roasColor}>{roas.toFixed(2)}x</span>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-muted/20 p-3.5 min-w-0">
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <Receipt className="h-3.5 w-3.5 shrink-0" />
+                    <span className="text-[11px] truncate">Investimento Meta</span>
+                  </div>
+                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight truncate" title={money(metaSpend.spend, metaSpend.currency)}>
+                    {money(metaSpend.spend, metaSpend.currency)}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {fl.hasFunnels && (
             <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3 min-w-0">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Facebook, Loader2, RefreshCw } from "lucide-react";
@@ -10,7 +10,7 @@ import { getMetaCampaigns } from "@/lib/meta.functions";
 import { META_PERIODS, type MetaPeriod } from "@/lib/meta/core";
 
 const STATUS: Record<string, string> = { ACTIVE: "Ativa", PAUSED: "Pausada", CAMPAIGN_PAUSED: "Pausada", IN_PROCESS: "Em análise", WITH_ISSUES: "Com pendências", DISAPPROVED: "Reprovada" };
-export function MetaCampaignPanel({ period: extPeriod, onPeriodChange }: { period?: MetaPeriod; onPeriodChange?: (p: MetaPeriod) => void } = {}) {
+export function MetaCampaignPanel({ period: extPeriod, onPeriodChange, onSpendChange }: { period?: MetaPeriod; onPeriodChange?: (p: MetaPeriod) => void; onSpendChange?: (spend: number, currency: string) => void } = {}) {
   const { connection, userId } = useMetaConnection();
   const [selectedAccount, setAccount] = useState("");
   const [innerPeriod, _setInnerPeriod] = useState<MetaPeriod>(() => {
@@ -26,6 +26,7 @@ export function MetaCampaignPanel({ period: extPeriod, onPeriodChange }: { perio
   const report = query.data;
   const money = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: report?.account.currency ?? "BRL" }).format(value);
   const totals = report?.campaigns.reduce((sum, campaign) => ({ spend: sum.spend + campaign.spend, impressions: sum.impressions + campaign.impressions, clicks: sum.clicks + campaign.linkClicks }), { spend: 0, impressions: 0, clicks: 0 });
+  useEffect(() => { if (totals && report) onSpendChange?.(totals.spend, report.account.currency); }, [totals?.spend, report?.account.currency]);
   return <section aria-label="Campanhas Meta" className="border-t border-border pt-6 space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3"><Facebook className="h-5 w-5 text-primary" /><div><h2 className="text-lg font-semibold">Campanhas Meta</h2><p className="text-xs text-muted-foreground">Facebook · Instagram</p></div></div>
