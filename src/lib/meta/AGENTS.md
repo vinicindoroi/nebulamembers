@@ -1,0 +1,1 @@
+- Dashboard ROAS reads shared account-level Meta insights across enabled accounts and converts spend into Stripe currency; withhold the ratio for partial reads or missing rates to avoid misleading returns.

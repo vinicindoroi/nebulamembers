@@ -99,6 +99,26 @@ export const getMetaCampaigns = createServerFn({ method: "POST" })
     return report;
   });
 
+export const getDashboardMetaSpend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), currency: z.string().regex(/^[A-Z]{3}$/) }).strict().refine((data) => data.from <= data.to && Date.parse(data.to) - Date.parse(data.from) <= 90 * 86_400_000, "Período inválido.").parse(data))
+  .handler(async ({ context, data }) => {
+    const { approvedMetaUser } = await import("./meta/storage.server");
+    await approvedMetaUser(context.supabase);
+    const { fetchMetaCampaignRows } = await import("./meta/campaign-data.server");
+    const { exchangeRate } = await import("./revenue-exchange.server");
+    const { dashboardInvestment } = await import("./meta/dashboard-roas");
+    const result = await fetchMetaCampaignRows(context.userId, { level: "account", from: data.from, to: data.to });
+    const currencies = [...new Set(result.rows.flatMap((row) => row.currency ? [row.currency.toUpperCase()] : []))];
+    const rates = Object.fromEntries(await Promise.all(currencies.map(async (currency) => [currency, await exchangeRate(currency, data.currency)] as const)));
+    const complete = result.warnings.length === 0 && result.rows.length === result.targets.length;
+    return {
+      spend: complete ? dashboardInvestment(result.rows, data.currency, rates) : null,
+      currency: data.currency,
+      warning: !complete ? "Investimento Meta incompleto; ROAS indisponível." : null,
+    };
+  });
+
 export const disconnectMeta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ connectionId: z.string().uuid().optional() }).strict().parse(data ?? {}))

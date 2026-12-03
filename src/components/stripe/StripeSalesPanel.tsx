@@ -9,6 +9,7 @@ import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
 import { useMetaSpend } from "@/hooks/use-meta-spend";
+import { dashboardRoas } from "@/lib/meta/dashboard-roas";
 import { Radio, TrendingUp, Workflow } from "lucide-react";
 
 const SalesGlobe = lazy(() => import("./SalesGlobe"));
@@ -70,12 +71,12 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   const period = extPeriod ?? innerPeriod;
   const setPeriod = (p: SalesWindow) => { setInnerPeriod(p); onPeriodChange?.(p); };
   const q = useStripeSalesQuery(period, !mock);
-  const metaSpend = useMetaSpend(period);
 
   const d = mock
     ? { connected: true as const, livemode: false, accountName: "Conta de exemplo", summary: mockSummary(period), truncated: false }
     : q.data;
   const summary = d && d.connected && "summary" in d ? d.summary : null;
+  const metaSpend = useMetaSpend(period, summary?.currency ?? null, !mock);
 
   const fl = useFunnelLive(period, mock);
   const liveKey = [...fl.liveByCountry].map(([c, n]) => c + n).join(",");
@@ -290,18 +291,20 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
             })}
           </div>
 
-          {metaSpend && metaSpend.spend > 0 && s.revenue > 0 && (() => {
-            const roas = s.revenue / metaSpend.spend;
-            const roasColor = roas >= 2 ? "text-emerald-400" : roas >= 1 ? "text-yellow-400" : "text-red-400";
+          {metaSpend.connected && (() => {
+            const spend = metaSpend.data?.spend ?? null;
+            const roas = dashboardRoas(s.revenue, spend);
+            const roasColor = roas === null ? "text-muted-foreground" : roas >= 1 ? "text-primary" : "text-destructive";
+            const unavailable = metaSpend.isFetching ? "Carregando…" : "—";
             return (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3" aria-label="Retorno dos anúncios">
                 <div className="rounded-xl border border-border bg-muted/20 p-3.5 min-w-0">
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <TrendingUp className="h-3.5 w-3.5 shrink-0" />
                     <span className="text-[11px] truncate">ROAS</span>
                   </div>
                   <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight">
-                    <span className={roasColor}>{roas.toFixed(2)}x</span>
+                    <span className={roasColor}>{roas === null ? unavailable : `${roas.toFixed(2)}x`}</span>
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-muted/20 p-3.5 min-w-0">
@@ -309,10 +312,11 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
                     <Receipt className="h-3.5 w-3.5 shrink-0" />
                     <span className="text-[11px] truncate">Investimento Meta</span>
                   </div>
-                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight truncate" title={money(metaSpend.spend, metaSpend.currency)}>
-                    {money(metaSpend.spend, metaSpend.currency)}
+                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight truncate" title={spend === null ? undefined : money(spend, cur)}>
+                    {spend === null ? unavailable : money(spend, cur)}
                   </div>
                 </div>
+                {(metaSpend.isError || metaSpend.data?.warning || (!metaSpend.isFetching && spend === null)) && <p className="col-span-2 text-xs text-muted-foreground">{metaSpend.data?.warning ?? "Não foi possível carregar o investimento ou converter a moeda da Meta."}</p>}
               </div>
             );
           })()}
