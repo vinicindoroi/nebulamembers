@@ -9,7 +9,7 @@ import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
 import { useMetaSpend } from "@/hooks/use-meta-spend";
-import { dashboardStripeRoas } from "@/lib/meta/dashboard-roas";
+import { dashboardRoas, dashboardRevenueMajor } from "@/lib/meta/dashboard-roas";
 import { Radio, RefreshCw, TrendingUp, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -77,7 +77,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
     ? { connected: true as const, livemode: false, accountName: "Conta de exemplo", summary: mockSummary(period), truncated: false }
     : q.data;
   const summary = d && d.connected && "summary" in d ? d.summary : null;
-  const metaSpend = useMetaSpend(period, summary?.currency ?? null, !mock);
+  const metaSpend = useMetaSpend(period, summary?.currency ?? null, !mock, (summary?.otherCurrencies ?? []).map((c) => c.key.toUpperCase()));
 
   const fl = useFunnelLive(period, mock);
   const liveKey = [...fl.liveByCountry].map(([c, n]) => c + n).join(",");
@@ -294,7 +294,8 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
 
           {metaSpend.connected && (() => {
             const spend = metaSpend.data?.spend ?? null;
-            const roas = dashboardStripeRoas(s.revenue, spend, cur);
+            const revenueMajor = cur ? dashboardRevenueMajor(s.revenue, cur, s.otherCurrencies, metaSpend.data?.revenueRates) : null;
+            const roas = revenueMajor === null ? null : dashboardRoas(revenueMajor, spend);
             const roasColor = roas === null ? "text-muted-foreground" : roas >= 1 ? "text-primary" : "text-destructive";
             const unavailable = metaSpend.isFetching ? "Carregando…" : "—";
             return (

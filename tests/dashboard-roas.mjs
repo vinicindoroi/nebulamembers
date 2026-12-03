@@ -18,4 +18,10 @@ assert.equal(dashboardStripeRoas(5400, null, "USD"), null);
 assert.equal(dashboardStripeRoas(5400, 1800, "JPY"), 3);
 assert.equal(moneyMajor(21.33, "USD"), money(2133, "USD"));
 assert.notEqual(moneyMajor(21.33, "USD"), money(21.33, "USD"));
-console.log("Stripe minor units versus Meta major units ok");
+console.log("Stripe minor units versus Meta major units ok");{
+  const { dashboardRevenueMajor } = await import("../src/lib/meta/dashboard-roas.ts");
+  const assert = (await import("node:assert/strict")).default;
+  assert.equal(dashboardRevenueMajor(10000, "USD", [{ key: "brl", revenue: 50000 }], { BRL: 0.2 }), 200);
+  assert.equal(dashboardRevenueMajor(10000, "USD", [{ key: "brl", revenue: 50000 }], {}), null);
+  console.log("revenue-other-currencies ok");
+}

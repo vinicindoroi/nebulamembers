@@ -101,7 +101,7 @@ export const getMetaCampaigns = createServerFn({ method: "POST" })
 
 export const getDashboardMetaSpend = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), currency: z.string().regex(/^[A-Z]{3}$/), refresh: z.boolean().default(false) }).strict().refine((data) => data.from <= data.to && Date.parse(data.to) - Date.parse(data.from) <= 90 * 86_400_000, "Período inválido.").parse(data))
+  .inputValidator((data) => z.object({ from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), currency: z.string().regex(/^[A-Z]{3}$/), refresh: z.boolean().default(false), revenueCurrencies: z.array(z.string().regex(/^[A-Z]{3}$/)).max(20).default([]) }).strict().refine((data) => data.from <= data.to && Date.parse(data.to) - Date.parse(data.from) <= 90 * 86_400_000, "Período inválido.").parse(data))
   .handler(async ({ context, data }) => {
     const { approvedMetaUser } = await import("./meta/storage.server");
     await approvedMetaUser(context.supabase);
@@ -115,7 +115,9 @@ export const getDashboardMetaSpend = createServerFn({ method: "POST" })
     const currencies = [...new Set(result.rows.flatMap((row) => row.currency ? [row.currency.toUpperCase()] : []))];
     const rates = Object.fromEntries(await Promise.all(currencies.map(async (currency) => [currency, await exchangeRate(currency, data.currency)] as const)));
     const complete = result.warnings.length === 0 && result.rows.length === result.targets.length;
+    const revenueRates = Object.fromEntries(await Promise.all(data.revenueCurrencies.map(async (c) => [c, await exchangeRate(c, data.currency)] as const)));
     return {
+      revenueRates,
       spend: complete ? dashboardInvestment(result.rows, data.currency, rates) : null,
       currency: data.currency,
       fetchedAt: result.fetchedAt,

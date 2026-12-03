@@ -27,3 +27,13 @@ export function dashboardInvestment(rows: { spend: number; currency?: string | n
   }
   return spend;
 }
+/** Revenue in the main currency plus other Stripe currencies converted; null when any rate is missing. */
+export function dashboardRevenueMajor(mainMinor: number, currency: string, others: { key: string; revenue: number }[], rates: Record<string, number | null> | undefined) {
+  let total = toMajor(mainMinor, currency);
+  for (const o of others) {
+    const rate = rates?.[o.key.toUpperCase()];
+    if (rate == null || !Number.isFinite(rate) || rate <= 0) return null;
+    total += toMajor(o.revenue, o.key) * rate;
+  }
+  return total;
+}
