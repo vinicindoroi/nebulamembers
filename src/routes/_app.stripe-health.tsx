@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, Banknote, Clock3, RefreshCw, ShieldCheck, ShieldAlert, Undo2, Gavel, Radar, Wallet, Lock } from "lucide-react";
 import { getStripeHealth } from "@/lib/stripe-connect.functions";
-import { DISPUTE_SAFE, DISPUTE_WARN, NETWORK_LIMIT, simulatedRate, type HealthStatus, type Occurrence } from "@/lib/stripe-health";
+import { DISPUTE_SAFE, DISPUTE_WARN, NETWORK_LIMIT, finalBalances, simulatedRate, type HealthStatus, type Occurrence } from "@/lib/stripe-health";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
@@ -113,6 +113,7 @@ function HealthView({ data }: { data: Loaded }) {
     pendingPayouts.filter((p) => p.currency === currency).reduce((total, p) => total + p.amount, 0), currency,
   )).join(" · ");
   const balanceValue = (field: "available" | "pending") => data.balance.map((b) => money(b[field], b.currency)).join(" · ") || "—";
+  const finalBalance = finalBalances(data.balance, data.payouts);
 
   return (
     <>
@@ -155,6 +156,9 @@ function HealthView({ data }: { data: Loaded }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0 sm:col-span-2">
+            <Stat icon={Wallet} label="Saldo final" value={finalBalance?.map((b) => money(b.amount, b.currency)).join(" · ") || "—"} sub={finalBalance ? "pendente + a caminho do banco + disponível" : "sem leitura completa de saldo e saques"} tone={finalBalance?.some((b) => b.amount < 0) ? "text-destructive" : "text-primary"} />
+          </div>
           <Stat icon={Wallet} label="Disponível na Stripe" value={balanceValue("available")} sub={data.balance.length ? "saldo liberado para saque" : "sem leitura de saldo"} />
           <Stat icon={Clock3} label="Saldo pendente" value={balanceValue("pending")} sub={data.balance.length ? "aguardando liberação na Stripe" : "sem leitura de saldo"} tone="text-primary" />
           <Stat icon={Banknote} label="A caminho do banco" value={data.payouts == null ? "—" : pendingPayoutValue || "Nenhum"} sub={data.payouts == null ? "sem leitura de saques" : pendingPayouts.length ? `${pendingPayouts.length} saque(s) aguardando depósito` : "nenhum saque pendente"} />

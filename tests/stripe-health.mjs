@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { computeHealth, healthStatus, refundStatus, salesToReach, simulatedRate, summarizeBalance } from "../src/lib/stripe-health.ts";
+import { computeHealth, finalBalances, healthStatus, refundStatus, salesToReach, simulatedRate, summarizeBalance } from "../src/lib/stripe-health.ts";
 
 // Status das contestações
 assert.equal(healthStatus(0, 0, false), "EXCELLENT");
@@ -53,4 +53,13 @@ assert.equal(empty.shieldRate, null);
 assert.equal(empty.status, "EXCELLENT");
 
 assert.deepEqual(summarizeBalance({ available: [{ currency: "usd", amount: 1500 }], pending: [{ currency: "usd", amount: 500 }] }), [{ currency: "usd", available: 15, pending: 5 }]);
+const payout = (amount, status = "in_transit", currency = "brl") => ({ id: status, amount, currency, status, arrival: 0, created: 0 });
+// Valores da captura: 14.556,92 + 2.780,75 - 852,93 = 16.484,74.
+assert.equal(finalBalances([{ currency: "brl", available: -852.93, pending: 14556.92 }], [payout(2780.75)])?.[0]?.amount.toFixed(2), "16484.74");
+assert.deepEqual(finalBalances([{ currency: "brl", available: 100, pending: 200 }], [payout(300)]), [{ currency: "brl", amount: 600 }]);
+assert.deepEqual(finalBalances([{ currency: "brl", available: -500, pending: 100 }], [payout(50)]), [{ currency: "brl", amount: -350 }]);
+assert.deepEqual(finalBalances([{ currency: "brl", available: 100, pending: 200 }], [payout(30, "pending"), payout(400, "paid"), payout(500, "failed"), payout(600, "canceled")]), [{ currency: "brl", amount: 330 }]);
+assert.deepEqual(finalBalances([{ currency: "brl", available: 100, pending: 200 }, { currency: "usd", available: 10, pending: 20 }], [payout(50), payout(5, "in_transit", "usd")]), [{ currency: "brl", amount: 350 }, { currency: "usd", amount: 35 }]);
+assert.equal(finalBalances([], []), null);
+assert.equal(finalBalances([{ currency: "brl", available: 100, pending: 200 }], null), null);
 console.log("stripe-health ok");

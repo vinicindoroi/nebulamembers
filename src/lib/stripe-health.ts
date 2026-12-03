@@ -117,6 +117,20 @@ export function computeHealth(i: HealthInput) {
 
 export type BalanceRow = { currency: string; available: number; pending: number };
 
+/** Saldos em unidades maiores, separados por moeda; disponível negativo reduz o total. */
+export function finalBalances(balance: BalanceRow[], payouts: Payout[] | null) {
+  if (!balance.length || payouts === null) return null;
+  const totals = new Map<string, number>();
+  for (const row of balance) {
+    totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.available + row.pending);
+  }
+  for (const payout of payouts) {
+    if (payout.status !== "pending" && payout.status !== "in_transit") continue;
+    totals.set(payout.currency, (totals.get(payout.currency) ?? 0) + payout.amount);
+  }
+  return [...totals].map(([currency, amount]) => ({ currency, amount }));
+}
+
 export function summarizeBalance(balance: any | null): BalanceRow[] {
   if (!balance) return [];
   const map = new Map<string, BalanceRow>();
