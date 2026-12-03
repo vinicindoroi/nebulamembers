@@ -80,9 +80,10 @@ export const getMetaCampaigns = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ accountId: z.string().regex(/^act_\d+$/), period: metaPeriodSchema }).strict().parse(data))
   .handler(async ({ context, data }) => {
-    const storage = await import("./meta/storage.server");
+    const [storage, { createMetaReader }] = await Promise.all([
+      import("./meta/storage.server"), import("./meta/api.server"),
+    ]);
     await storage.approvedMetaUser(context.supabase);
-    const { createMetaReader } = await import("./meta/api.server");
     const { config, profiles } = await loadProfiles(context.userId);
     if (!config) throw new Error("Reconecte seu Facebook para consultar as campanhas.");
     const owner = profiles.find((p) => p.token && p.accounts.some((a) => a.id === data.accountId && a.enabled));

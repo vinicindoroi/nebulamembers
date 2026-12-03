@@ -160,9 +160,9 @@ export const getStripeSales = createServerFn({ method: "POST" })
     if (!row) return { connected: false as const };
     const r = row as { key_ciphertext: string; account_name: string | null; livemode: boolean; updated_at: string };
 
-    const { decryptStripeKey } = await import("./stripe-crypto.server");
-    const { StripeError } = await import("./stripe-api.server");
-    const { cachedStripeSales } = await import("./stripe-sales-cache.server");
+    const [{ decryptStripeKey }, { StripeError }, { cachedStripeSales }] = await Promise.all([
+      import("./stripe-crypto.server"), import("./stripe-api.server"), import("./stripe-sales-cache.server"),
+    ]);
     const key = await decryptStripeKey(r.key_ciphertext);
     const since = windowStartUnix(data.period as SalesWindow, Math.floor(Date.now() / 1000), data.offset);
     try {
@@ -276,10 +276,10 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
     if (!row) return { connected: false as const };
     const r = row as { key_ciphertext: string; livemode: boolean; updated_at: string };
 
-    const { decryptStripeKey } = await import("./stripe-crypto.server");
-    const { createStripeReader, StripeError } = await import("./stripe-api.server");
+    const [{ decryptStripeKey }, { createStripeReader, StripeError }, { cachedStripeSales }] = await Promise.all([
+      import("./stripe-crypto.server"), import("./stripe-api.server"), import("./stripe-sales-cache.server"),
+    ]);
     const reader = createStripeReader();
-    const { cachedStripeSales } = await import("./stripe-sales-cache.server");
     const key = await decryptStripeKey(r.key_ciphertext);
     try {
       const [{ sales, truncated }, failed] = await Promise.all([
@@ -320,9 +320,9 @@ export const getStripeHealth = createServerFn({ method: "POST" })
     if (!row) return { connected: false as const };
     const r = row as { key_ciphertext: string; account_name: string | null; livemode: boolean };
 
-    const { decryptStripeKey } = await import("./stripe-crypto.server");
-    const { createStripeReader, StripeError } = await import("./stripe-api.server");
-    const { computeHealth, summarizeBalance, mapPayouts } = await import("./stripe-health");
+    const [{ decryptStripeKey }, { createStripeReader, StripeError }, { computeHealth, summarizeBalance, mapPayouts }] = await Promise.all([
+      import("./stripe-crypto.server"), import("./stripe-api.server"), import("./stripe-health"),
+    ]);
     const { stripeGet } = createStripeReader();
     const key = await decryptStripeKey(r.key_ciphertext);
     const missing: string[] = [];

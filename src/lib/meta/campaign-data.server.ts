@@ -88,31 +88,31 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
     if ((input.level === "adset" || input.level === "ad") && input.campaignIds?.length) scopeFilters.push({ field: "campaign.id", operator: "IN", value: input.campaignIds });
     if (input.level === "ad" && input.adSetIds?.length) scopeFilters.push({ field: "adset.id", operator: "IN", value: input.adSetIds });
     try {
-      const insights = await reader.list(`${account.id}/insights`, z.record(z.string(), z.unknown()), {
+      const insightsPromise = reader.list(`${account.id}/insights`, z.record(z.string(), z.unknown()), {
         level: input.level,
         fields: INSIGHT_FIELDS,
         time_range,
         use_unified_attribution_setting: "true",
         ...(scopeFilters.length ? { filtering: JSON.stringify(scopeFilters) } : {}),
       });
-      if (insights.warning) warnings.push(`${account.name}: ${insights.warning}`);
-      const idKey = input.level === "account" ? "account_id" : `${input.level}_id`;
-      const byId = new Map(insights.rows.map((insight) => [String(insight[idKey] ?? ""), insight as unknown as MetaInsight]));
-      let nodes: Array<{ id: string; name: string; status: string | null; daily_budget?: string; lifetime_budget?: string; campaign_id?: string; adset_id?: string; bid_amount?: string }> = [];
+      let nodesPromise: Promise<Array<{ id: string; name: string; status: string | null; daily_budget?: string; lifetime_budget?: string; campaign_id?: string; adset_id?: string; bid_amount?: string }>>;
       if (input.level === "account") {
-        nodes = [{ id: account.id.replace("act_", ""), name: account.name, status: account.account_status === 1 ? "ACTIVE" : "DISABLED" }];
+        nodesPromise = Promise.resolve([{ id: account.id.replace("act_", ""), name: account.name, status: account.account_status === 1 ? "ACTIVE" : "DISABLED" }]);
       } else {
         const edge = input.level === "campaign" ? "campaigns" : input.level === "adset" ? "adsets" : "ads";
         const fields = `id,name,effective_status${input.level !== "ad" ? ",daily_budget,lifetime_budget" : ""}${input.level !== "campaign" ? ",campaign_id" : ""}${input.level === "ad" ? ",adset_id" : ""}${input.level === "adset" ? ",bid_amount" : ""}`;
-        const objects = await reader.list(`${account.id}/${edge}`, z.object({
+        nodesPromise = reader.list(`${account.id}/${edge}`, z.object({
           id: z.string(), name: z.string(), effective_status: z.string().optional(), daily_budget: z.string().optional(), lifetime_budget: z.string().optional(),
           campaign_id: z.string().optional(), adset_id: z.string().optional(), bid_amount: z.string().optional(),
         }), {
           fields,
           filtering: JSON.stringify([{ field: "effective_status", operator: "NOT_IN", value: ["DELETED"] }, ...scopeFilters]),
-        });
-        nodes = objects.rows.map((object) => ({ ...object, status: object.effective_status ?? null }));
+        }).then((objects) => objects.rows.map((object) => ({ ...object, status: object.effective_status ?? null })));
       }
+      const [insights, nodes] = await Promise.all([insightsPromise, nodesPromise]);
+      if (insights.warning) warnings.push(`${account.name}: ${insights.warning}`);
+      const idKey = input.level === "account" ? "account_id" : `${input.level}_id`;
+      const byId = new Map(insights.rows.map((insight) => [String(insight[idKey] ?? ""), insight as unknown as MetaInsight]));
       const plain = nodes.map((node) => ({
         ...buildRow(node, byId.get(node.id), account),
         account_id: account.id,

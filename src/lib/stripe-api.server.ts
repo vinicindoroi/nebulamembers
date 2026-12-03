@@ -16,7 +16,7 @@ export class StripeError extends Error {
  * Stripe throttles bursty traffic (429), and a dashboard load fans out into many
  * search pages at once. Keep a few requests in flight and retry the throttled ones.
  */
-const MAX_IN_FLIGHT = 3;
+const MAX_IN_FLIGHT = 5;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 class Semaphore {

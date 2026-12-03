@@ -10,10 +10,10 @@ const ws = z.string().optional();
 
 async function approved(supabase: Parameters<typeof import("./meta/storage.server")["approvedMetaUser"]>[0]) {
   const storage = await import("./meta/storage.server");
-  await storage.approvedMetaUser(supabase);
-  // Aba em teste: só admins até ser tornada pública no admin.
-  const [{ data: admin }, { data: vis }] = await Promise.all([
-    supabase.rpc("has_role", { _user_id: (await supabase.auth.getUser()).data.user?.id ?? "", _role: "admin" }),
+  const userId = (await supabase.auth.getUser()).data.user?.id ?? "";
+  const [, { data: admin }, { data: vis }] = await Promise.all([
+    storage.approvedMetaUser(supabase),
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     (supabase.from("app_settings" as never) as any).select("value").eq("key", "tab_visibility").maybeSingle(),
   ]);
   const { isTabPublic } = await import("./plan-access");
@@ -53,8 +53,9 @@ export const listCampaignRows = createServerFn({ method: "POST" })
     if (invalidRange) throw new Error(invalidRange);
     // Start Stripe alongside Meta, not after every ad account has finished.
     const stripePromise = stripeSalesFor(context.userId, data.from, data.to, offset).catch((e) => { console.error("campaign stripe sales", e); return null; });
-    const { sumRows } = await import("./meta/campaign-rows");
-    const { fetchMetaCampaignRows } = await import("./meta/campaign-data.server");
+    const [{ sumRows }, { fetchMetaCampaignRows }] = await Promise.all([
+      import("./meta/campaign-rows"), import("./meta/campaign-data.server"),
+    ]);
     const { rows, warnings, fetchedAt, targets } = await fetchMetaCampaignRows(context.userId, {
       level: data.level, from: data.from, to: data.to, adAccountIds: data.adAccountIds,
       campaignIds: data.campaignIds, adSetIds: data.adSetIds,

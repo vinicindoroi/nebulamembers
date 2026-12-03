@@ -1,6 +1,6 @@
 import type { Sale } from "./stripe-sales";
 
-export const SALES_CACHE_SECONDS = 300;
+export const SALES_CACHE_SECONDS = 900;
 export type SalesSnapshot = {
   connection_version: string;
   from_ts: number;

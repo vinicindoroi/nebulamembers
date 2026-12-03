@@ -93,9 +93,9 @@ export function createMetaReader(token: string) {
       const byId = new Map(direct.rows.map((a) => [a.id, a]));
       try {
         const businesses = await list("me/businesses", z.object({ id: z.string() }), { fields: "id" });
-        for (const b of businesses.rows) for (const edge of ["owned_ad_accounts", "client_ad_accounts"]) {
-          try { for (const a of (await list(`${b.id}/${edge}`, accountSchema, { fields })).rows) if (!byId.has(a.id)) byId.set(a.id, a); } catch { /* no access to this BM edge */ }
-        }
+        const bmEdges = businesses.rows.flatMap((b) => ["owned_ad_accounts", "client_ad_accounts"].map((edge) => ({ bId: b.id, edge })));
+        const bmResults = await Promise.all(bmEdges.map(({ bId, edge }) => list(`${bId}/${edge}`, accountSchema, { fields }).catch(() => ({ rows: [] as z.infer<typeof accountSchema>[], partial: false, warning: null, retryAt: null }))));
+        for (const result of bmResults) for (const a of result.rows) if (!byId.has(a.id)) byId.set(a.id, a);
       } catch { /* business_management not granted: direct accounts only */ }
       return { ...direct, rows: [...byId.values()] };
     },
