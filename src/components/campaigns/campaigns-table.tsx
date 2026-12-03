@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Pencil, Check, X, Loader2, Plus, ArrowUp, ArrowDown, ChevronsUpDown, Eye, EyeOff, MoreHorizontal, Copy, Trash2 } from "lucide-react";
+import { Pencil, Check, X, Loader2, Plus, ArrowUp, ArrowDown, ChevronsUpDown, Eye, EyeOff, MoreHorizontal, Copy, ClipboardCopy, Trash2 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ type Totals = {
 
 export function CampaignsTable({
   rows, totals, visibleColumns, selected, onToggleSelected, onToggleAll,
-  workspaceId, level, currency = "BRL",
+  workspaceId, level, currency = "BRL", loading = false,
 }: {
   rows: CampaignRow[];
   totals: Totals;
@@ -39,6 +39,7 @@ export function CampaignsTable({
   workspaceId: string;
   level: CampaignLevel;
   currency?: string;
+  loading?: boolean;
 }) {
   const qc = useQueryClient();
   const toggleFn = useServerFn(toggleNodeStatus);
@@ -85,6 +86,10 @@ export function CampaignsTable({
   });
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string } | null>(null);
   const canActions = level === "campaign" || level === "adset" || level === "ad";
+  const copyId = async (id: string) => {
+    try { await navigator.clipboard.writeText(id); toast.success("ID copiado"); }
+    catch { toast.error("Não foi possível copiar o ID"); }
+  };
 
   const [editing, setEditing] = useState<{ rowId: string; field: "name" | "budget" } | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -544,7 +549,14 @@ export function CampaignsTable({
           </thead>
 
           <tbody>
-            {rows.length === 0 && (
+            {loading && (
+              <tr>
+                <td colSpan={cols.length + 2 + (canActions ? 1 : 0)} className="px-3 py-10 text-center text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Carregando os itens selecionados…</span>
+                </td>
+              </tr>
+            )}
+            {!loading && rows.length === 0 && (
               <tr>
                 <td colSpan={cols.length + 2 + (canActions ? 1 : 0)} className="px-3 py-10 text-center text-sm text-muted-foreground">
                   Nenhum dado no período.
@@ -693,6 +705,9 @@ export function CampaignsTable({
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => void copyId(r.id)}>
+                            <ClipboardCopy className="mr-2 h-4 w-4" /> Copiar ID
+                          </DropdownMenuItem>
                           {level === "campaign" && (
                             <DropdownMenuItem onClick={() => dupMut.mutate(r.id)}>
                               <Copy className="mr-2 h-4 w-4" /> Duplicar

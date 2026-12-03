@@ -41,5 +41,7 @@ console.log("plan-access: ok");
   assert.equal(isTabPublic({ "/campaigns": true }, "/campaigns"), true);
   assert.equal(isTabPublic({ "/campaigns": false }, "/campaigns"), false);
   assert.equal(isTabPublic(null, "/dashboard"), true);
+  assert.equal(isTabPublic(null, "/automation"), false);
+  assert.equal(isTabPublic({ "/automation": true }, "/automation"), true);
   console.log("tab visibility ok");
 }

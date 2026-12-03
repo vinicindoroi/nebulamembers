@@ -24,6 +24,7 @@ export const MEMBER_TABS: MemberTab[] = [
   { path: "/funnel-tracker", label: "Funnel Tracker" },
   { path: "/uptime", label: "Uptime" },
   { path: "/campaigns", label: "Campanhas" },
+  { path: "/automation", label: "Regras Automáticas" },
   { path: "/stripe-health", label: "Stripe Health" },
   { path: "/pixel-feeder", label: "Pixel Feeder" },
   { path: "/gurufucker", label: "Gurufucker" },
@@ -95,7 +96,7 @@ export function effectivePlanList(
 }
 
 /** Abas em teste: só admins veem até o admin torná-las públicas (app_settings "tab_visibility"). */
-export const PRIVATE_BY_DEFAULT_TABS = ["/campaigns"];
+export const PRIVATE_BY_DEFAULT_TABS = ["/campaigns", "/automation"];
 export type TabVisibility = Record<string, boolean> | null | undefined;
 export function isTabPublic(visibility: TabVisibility, path: string): boolean {
   const v = visibility?.[path];

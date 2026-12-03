@@ -31,3 +31,6 @@
 - [x] Adicionar gráfico de vendas por hora no histórico, respeitando período e fuso local.
 - [x] Adicionar intervalo personalizado em Campanhas.
 - [x] Reaproveitar vendas Stripe entre Dashboard, Histórico e Campanhas e verificar o fluxo.
+- [x] Criar aba Regras Automáticas do Meta com simulação, execução, limites e histórico
+- [x] Adicionar cópia de ID em campanhas, conjuntos e anúncios
+- [x] Acelerar drill-down de conjuntos/anúncios usando somente as contas do item selecionado

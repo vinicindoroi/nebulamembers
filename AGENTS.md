@@ -41,7 +41,7 @@
 - Milestones convert via the pure BRL helper with settled public quotes (date/source shown), never invented.
 - Member-reported historical BRL totals live in `member_reported_revenue` (approved owner-read, service writes), labelled, never mixed into Stripe sales or cache.
 - Hourly sales: pure hourlySeries over the daily-history sales, 24 local-hour buckets, no extra calls.
-- Campaigns tab: live Meta reads (15-min cache); Stripe sales match by Meta IDs in any UTM, then name (pure src/lib/meta/campaign-rows.ts, tests); other-currency rows converted to the Stripe currency (convertRows) before totals, budget edits use native values; writes verify ownership.
+- Campaigns/automation share scoped live Meta reads (15-min cache); Stripe sales match Meta IDs in UTMs before names; rows convert to Stripe currency, edits use native values; per-user student_meta_automation_* rules are simulation-first with 15-min cron, limits and history; writes verify ownership.
 - Multi-profile Meta: student_meta_connections unique (user_id, facebook_user_id), per-account toggles in student_meta_account_settings, shared loader src/lib/meta/profiles.server.ts.
-- Beta tabs (PRIVATE_BY_DEFAULT_TABS, e.g. /campaigns) stay admin-only until app_settings "tab_visibility" marks them public; enforced in AppShell and in meta-campaigns server functions.
+- Beta tabs (PRIVATE_BY_DEFAULT_TABS: /campaigns,/automation) stay admin-only until app_settings "tab_visibility" marks them public; enforced in AppShell and server functions.
 - Dashboard/history/campaigns reuse the server-only Stripe range snapshot for five minutes, scoped by approved owner and connection version; reject incomplete coverage and slice ranges to avoid extra provider reads.

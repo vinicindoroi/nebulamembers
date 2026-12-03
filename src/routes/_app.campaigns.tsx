@@ -74,7 +74,7 @@ function CampaignsPage() {
   const rowsQuery = useQuery({
     queryKey: ["campaign-rows", workspaceId, level, range.from, range.to, adAccountIds.join(","), status, search, campaignFilter.join(","), adSetFilter.join(",")],
     queryFn: () => listFn({ data: { workspaceId, level, from: range.from, to: range.to, tzOffset: new Date().getTimezoneOffset(), adAccountIds: adAccountIds.length ? adAccountIds : undefined, status, search: search || undefined, campaignIds: campaignFilter.length ? campaignFilter : undefined, adSetIds: adSetFilter.length ? adSetFilter : undefined } }),
-    placeholderData: (p) => p, enabled: !!user && (accounts?.length ?? 0) > 0, staleTime: 60_000,
+    enabled: !!user && (accounts?.length ?? 0) > 0, staleTime: 60_000,
   });
 
   const resync = useMutation({
@@ -112,7 +112,7 @@ function CampaignsPage() {
       </div>
       <div className="flex items-center gap-2">{salesFromStripe && <AttributionBadge totalPaid={coverage.totalPaid} attributed={coverage.attributed} />}
       <Button variant="outline" disabled={!rows.length} onClick={() => exportCsv(`campanhas-${level}-${range.from}_${range.to}.csv`, rows, [
-        { header: "Nome", value: (r) => r.name ?? "" }, { header: "Nível", value: () => level }, { header: "Status", value: (r) => r.status ?? "" },
+        { header: "ID", value: (r) => r.id }, { header: "Nome", value: (r) => r.name ?? "" }, { header: "Nível", value: () => level }, { header: "Status", value: (r) => r.status ?? "" },
         { header: "Conta", value: (r) => r.account_name ?? "" }, { header: "Moeda", value: (r) => r.currency ?? "" },
         { header: "Gasto", value: (r) => r.spend.toFixed(2) }, { header: salesFromStripe ? "Faturamento (Stripe)" : "Faturamento (Pixel)", value: (r) => r.revenue.toFixed(2) }, { header: salesFromStripe ? "Vendas (Stripe)" : "Vendas (Pixel)", value: (r) => r.sales },
         { header: "Impressões", value: (r) => r.impressions }, { header: "Cliques", value: (r) => r.clicks }, { header: "IC", value: (r) => r.ic },
@@ -162,7 +162,7 @@ function CampaignsPage() {
       <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">Faturamento ({salesFromStripe ? "Stripe" : "Pixel"})</div><div className={`mt-0.5 text-xl font-semibold tabular-nums ${totals.revenue > 0 ? "text-metric-positive" : ""}`}>{money(totals.revenue, revenueCurrency)}</div></div>
     </CardContent></Card>
 
-    <CampaignsTable rows={rows} totals={totals} visibleColumns={visibleColumns} selected={selected} onToggleSelected={toggleSelected} onToggleAll={toggleAll} workspaceId={workspaceId} level={level} currency={currency} />
+    <CampaignsTable rows={rows} totals={totals} visibleColumns={visibleColumns} selected={selected} onToggleSelected={toggleSelected} onToggleAll={toggleAll} workspaceId={workspaceId} level={level} currency={currency} loading={rowsQuery.isPending || (rowsQuery.isFetching && !rowsQuery.data)} />
     <ColumnsModal open={columnsOpen} onOpenChange={setColumnsOpen} value={visibleColumns} onSave={(cols) => savePref.mutate(cols)} />
   </div>;
 }

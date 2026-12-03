@@ -2351,6 +2351,250 @@ export type Database = {
           },
         ]
       }
+      student_meta_automation_conditions: {
+        Row: {
+          created_at: string
+          id: string
+          metric: string
+          operator: string
+          rule_id: string
+          value: number
+          value_max: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          metric: string
+          operator: string
+          rule_id: string
+          value: number
+          value_max?: number | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          metric?: string
+          operator?: string
+          rule_id?: string
+          value?: number
+          value_max?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_meta_automation_conditions_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "student_meta_automation_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_meta_automation_rules: {
+        Row: {
+          action: string
+          action_max_bid: number | null
+          action_max_budget: number | null
+          action_min_bid: number | null
+          action_min_budget: number | null
+          action_value: number | null
+          action_value_type: string | null
+          active: boolean
+          active_from: string | null
+          active_to: string | null
+          ad_account_ids: string[]
+          apply_to: string
+          condition_level: string
+          cooldown_minutes: number
+          created_at: string
+          daily_execution_limit: number | null
+          frequency: string
+          id: string
+          last_run_at: string | null
+          name: string
+          name_filter: string | null
+          next_run_at: string | null
+          period: string
+          simulation_mode: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          action_max_bid?: number | null
+          action_max_budget?: number | null
+          action_min_bid?: number | null
+          action_min_budget?: number | null
+          action_value?: number | null
+          action_value_type?: string | null
+          active?: boolean
+          active_from?: string | null
+          active_to?: string | null
+          ad_account_ids?: string[]
+          apply_to: string
+          condition_level?: string
+          cooldown_minutes?: number
+          created_at?: string
+          daily_execution_limit?: number | null
+          frequency?: string
+          id?: string
+          last_run_at?: string | null
+          name: string
+          name_filter?: string | null
+          next_run_at?: string | null
+          period?: string
+          simulation_mode?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          action_max_bid?: number | null
+          action_max_budget?: number | null
+          action_min_bid?: number | null
+          action_min_budget?: number | null
+          action_value?: number | null
+          action_value_type?: string | null
+          active?: boolean
+          active_from?: string | null
+          active_to?: string | null
+          ad_account_ids?: string[]
+          apply_to?: string
+          condition_level?: string
+          cooldown_minutes?: number
+          created_at?: string
+          daily_execution_limit?: number | null
+          frequency?: string
+          id?: string
+          last_run_at?: string | null
+          name?: string
+          name_filter?: string | null
+          next_run_at?: string | null
+          period?: string
+          simulation_mode?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_meta_automation_rules_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_meta_automation_rules_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_meta_automation_runs: {
+        Row: {
+          error_detail: string | null
+          executed_at: string
+          id: string
+          objects_affected: NonNullable<Json>
+          objects_evaluated: number
+          result: string
+          rule_id: string
+          simulated: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          error_detail?: string | null
+          executed_at?: string
+          id?: string
+          objects_affected?: NonNullable<Json>
+          objects_evaluated?: number
+          result: string
+          rule_id: string
+          simulated?: boolean
+          user_id: string
+        }
+        Update: {
+          error_detail?: string | null
+          executed_at?: string
+          id?: string
+          objects_affected?: NonNullable<Json>
+          objects_evaluated?: number
+          result?: string
+          rule_id?: string
+          simulated?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_meta_automation_runs_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "student_meta_automation_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_meta_automation_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_meta_automation_runs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_meta_automation_settings: {
+        Row: {
+          created_at: string
+          emergency_pause: boolean
+          global_daily_bid_change_limit: number | null
+          global_daily_budget_change_limit: number | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emergency_pause?: boolean
+          global_daily_bid_change_limit?: number | null
+          global_daily_budget_change_limit?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emergency_pause?: boolean
+          global_daily_bid_change_limit?: number | null
+          global_daily_budget_change_limit?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_meta_automation_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_meta_automation_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_meta_connections: {
         Row: {
           connected_at: string

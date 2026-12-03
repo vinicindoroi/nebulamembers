@@ -4,8 +4,10 @@ export type CampaignLevel = "account" | "campaign" | "adset" | "ad";
 export type CampaignRow = {
   in_scope?: boolean;
   id: string; external_id: string; name: string; status: string | null;
+  account_id?: string; parent_campaign?: string | null; parent_adset?: string | null; bid_amount?: string | null;
   account_name?: string | null; currency?: string | null;
   budget: number | null; daily_budget?: number | null; lifetime_budget?: number | null;
+  native_budget?: number | null; native_currency?: string | null;
   sales: number; spend: number; revenue: number; ic: number; impressions: number; clicks: number;
   reach: number; frequency: number; inline_link_clicks: number; outbound_clicks: number; unique_clicks: number;
   landing_page_views: number; add_to_cart: number; purchases_meta: number; leads: number;

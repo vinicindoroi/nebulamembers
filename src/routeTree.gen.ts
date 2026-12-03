@@ -23,6 +23,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RespostasRouteImport } from './routes/respostas'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as AppAutomationRouteImport } from './routes/_app.automation'
 import { Route as AppCampaignsRouteImport } from './routes/_app.campaigns'
 import { Route as AppCommunityRouteImport } from './routes/_app.community'
 import { Route as AppCoursesRouteImport } from './routes/_app.courses'
@@ -65,6 +66,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AppCoursesCourseIdRouteImport } from './routes/_app.courses.$courseId'
 import { Route as ApiPublicJobsClosePastCallsRouteImport } from './routes/api/public/jobs/close-past-calls'
 import { Route as ApiPublicJobsGurufuckerRouteImport } from './routes/api/public/jobs/gurufucker'
+import { Route as ApiPublicJobsMetaAutomationRouteImport } from './routes/api/public/jobs/meta-automation'
 import { Route as ApiPublicJobsStripeMonitorRouteImport } from './routes/api/public/jobs/stripe-monitor'
 import { Route as ApiPublicJobsUptimeCheckRouteImport } from './routes/api/public/jobs/uptime-check'
 import { Route as ApiPublicMetaCallbackRouteImport } from './routes/api/public/meta/callback'
@@ -138,6 +140,11 @@ const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAutomationRoute = AppAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppCampaignsRoute = AppCampaignsRouteImport.update({
   id: '/campaigns',
@@ -350,6 +357,12 @@ const ApiPublicJobsGurufuckerRoute = ApiPublicJobsGurufuckerRouteImport.update({
   path: '/api/public/jobs/gurufucker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsMetaAutomationRoute =
+  ApiPublicJobsMetaAutomationRouteImport.update({
+    id: '/api/public/jobs/meta-automation',
+    path: '/api/public/jobs/meta-automation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsStripeMonitorRoute =
   ApiPublicJobsStripeMonitorRouteImport.update({
     id: '/api/public/jobs/stripe-monitor',
@@ -388,6 +401,7 @@ export interface FileRoutesByFullPath {
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/automation': typeof AppAutomationRoute
   '/campaigns': typeof AppCampaignsRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
@@ -430,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
+  '/api/public/jobs/meta-automation': typeof ApiPublicJobsMetaAutomationRoute
   '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
@@ -449,6 +464,7 @@ export interface FileRoutesByTo {
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/automation': typeof AppAutomationRoute
   '/campaigns': typeof AppCampaignsRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
@@ -491,6 +507,7 @@ export interface FileRoutesByTo {
   '/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
+  '/api/public/jobs/meta-automation': typeof ApiPublicJobsMetaAutomationRoute
   '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
@@ -512,6 +529,7 @@ export interface FileRoutesById {
   '/respostas': typeof RespostasRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/termos': typeof TermosRoute
+  '/_app/automation': typeof AppAutomationRoute
   '/_app/campaigns': typeof AppCampaignsRoute
   '/_app/community': typeof AppCommunityRoute
   '/_app/courses': typeof AppCoursesRouteWithChildren
@@ -554,6 +572,7 @@ export interface FileRoutesById {
   '/_app/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
+  '/api/public/jobs/meta-automation': typeof ApiPublicJobsMetaAutomationRoute
   '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
@@ -575,6 +594,7 @@ export interface FileRouteTypes {
     | '/respostas'
     | '/sitemap.xml'
     | '/termos'
+    | '/automation'
     | '/campaigns'
     | '/community'
     | '/courses'
@@ -617,6 +637,7 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
+    | '/api/public/jobs/meta-automation'
     | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
     | '/api/public/meta/callback'
@@ -636,6 +657,7 @@ export interface FileRouteTypes {
     | '/respostas'
     | '/sitemap.xml'
     | '/termos'
+    | '/automation'
     | '/campaigns'
     | '/community'
     | '/courses'
@@ -678,6 +700,7 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
+    | '/api/public/jobs/meta-automation'
     | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
     | '/api/public/meta/callback'
@@ -698,6 +721,7 @@ export interface FileRouteTypes {
     | '/respostas'
     | '/sitemap.xml'
     | '/termos'
+    | '/_app/automation'
     | '/_app/campaigns'
     | '/_app/community'
     | '/_app/courses'
@@ -740,6 +764,7 @@ export interface FileRouteTypes {
     | '/_app/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
+    | '/api/public/jobs/meta-automation'
     | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
     | '/api/public/meta/callback'
@@ -763,6 +788,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ApiPublicJobsClosePastCallsRoute: typeof ApiPublicJobsClosePastCallsRoute
   ApiPublicJobsGurufuckerRoute: typeof ApiPublicJobsGurufuckerRoute
+  ApiPublicJobsMetaAutomationRoute: typeof ApiPublicJobsMetaAutomationRoute
   ApiPublicJobsStripeMonitorRoute: typeof ApiPublicJobsStripeMonitorRoute
   ApiPublicJobsUptimeCheckRoute: typeof ApiPublicJobsUptimeCheckRoute
   ApiPublicMetaCallbackRoute: typeof ApiPublicMetaCallbackRoute
@@ -868,6 +894,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/automation': {
+      id: '/_app/automation'
+      path: '/automation'
+      fullPath: '/automation'
+      preLoaderRoute: typeof AppAutomationRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/campaigns': {
       id: '/_app/campaigns'
@@ -1163,6 +1196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsGurufuckerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/meta-automation': {
+      id: '/api/public/jobs/meta-automation'
+      path: '/api/public/jobs/meta-automation'
+      fullPath: '/api/public/jobs/meta-automation'
+      preLoaderRoute: typeof ApiPublicJobsMetaAutomationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/stripe-monitor': {
       id: '/api/public/jobs/stripe-monitor'
       path: '/api/public/jobs/stripe-monitor'
@@ -1207,6 +1247,7 @@ const AppCoursesRouteWithChildren = AppCoursesRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppAutomationRoute: typeof AppAutomationRoute
   AppCampaignsRoute: typeof AppCampaignsRoute
   AppCommunityRoute: typeof AppCommunityRoute
   AppCoursesRoute: typeof AppCoursesRouteWithChildren
@@ -1229,6 +1270,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAutomationRoute: AppAutomationRoute,
   AppCampaignsRoute: AppCampaignsRoute,
   AppCommunityRoute: AppCommunityRoute,
   AppCoursesRoute: AppCoursesRouteWithChildren,
@@ -1317,6 +1359,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ApiPublicJobsClosePastCallsRoute: ApiPublicJobsClosePastCallsRoute,
   ApiPublicJobsGurufuckerRoute: ApiPublicJobsGurufuckerRoute,
+  ApiPublicJobsMetaAutomationRoute: ApiPublicJobsMetaAutomationRoute,
   ApiPublicJobsStripeMonitorRoute: ApiPublicJobsStripeMonitorRoute,
   ApiPublicJobsUptimeCheckRoute: ApiPublicJobsUptimeCheckRoute,
   ApiPublicMetaCallbackRoute: ApiPublicMetaCallbackRoute,

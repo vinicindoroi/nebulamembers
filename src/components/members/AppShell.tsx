@@ -3,7 +3,7 @@ import {
   LayoutDashboard, GraduationCap, Users, User, Settings, Search, Bell,
   Menu, X, Orbit, LogOut, Shield, MessageSquare, Bookmark, GitBranch,
   PanelLeftClose, PanelLeftOpen, StickyNote, HelpCircle, Trello, Mic, Lock, Package, Flame, CalendarClock, Activity, HeartPulse, Zap, ShieldCheck,
-  Megaphone,
+  Megaphone, Workflow,
 } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useMobileDrawer } from "@/hooks/use-mobile-drawer";
@@ -49,6 +49,7 @@ const navGroups: NavGroup[] = [
       { to: "/funnel-tracker", label: "Funnel Tracker", icon: Activity, badge: "BETA" },
       { to: "/uptime", label: "Uptime", icon: HeartPulse, badge: "BETA" },
       { to: "/campaigns", label: "Campanhas", icon: Megaphone, badge: "BETA" },
+      { to: "/automation", label: "Regras Automáticas", icon: Workflow, badge: "BETA" },
       { to: "/stripe-health", label: "Stripe Health", icon: ShieldCheck, badge: "BETA" },
       { to: "/pixel-feeder", label: "Pixel Feeder", icon: Flame, badge: "BETA" },
       { to: "/gurufucker", label: "Gurufucker", icon: Zap, badge: "BETA" },

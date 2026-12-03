@@ -53,44 +53,12 @@ export const listCampaignRows = createServerFn({ method: "POST" })
     if (invalidRange) throw new Error(invalidRange);
     // Start Stripe alongside Meta, not after every ad account has finished.
     const stripePromise = stripeSalesFor(context.userId, data.from, data.to, offset).catch((e) => { console.error("campaign stripe sales", e); return null; });
-    const { loadProfiles } = await import("./meta/profiles.server");
-    const { createMetaReader } = await import("./meta/api.server");
-    const { buildRow, sumRows, INSIGHT_FIELDS } = await import("./meta/campaign-rows");
-    const { profiles } = await loadProfiles(context.userId);
-    const seen = new Set<string>();
-    const targets = profiles.flatMap((p) => {
-      const token = p.token;
-      if (!token) return [];
-      return p.accounts.filter((a) => a.enabled && (!data.adAccountIds?.length || data.adAccountIds.includes(a.id)) && !seen.has(a.id) && seen.add(a.id)).map((a) => ({ account: a, token }));
+    const { sumRows } = await import("./meta/campaign-rows");
+    const { fetchMetaCampaignRows } = await import("./meta/campaign-data.server");
+    const { rows, warnings, fetchedAt, targets } = await fetchMetaCampaignRows(context.userId, {
+      level: data.level, from: data.from, to: data.to, adAccountIds: data.adAccountIds,
+      campaignIds: data.campaignIds, adSetIds: data.adSetIds,
     });
-    const rows: CampaignRow[] = [];
-    const warnings: string[] = [];
-    let fetchedAt = new Date().toISOString();
-    await Promise.all(targets.map(async ({ account, token }) => {
-      const key = `rows:${data.level}:${account.id}:${data.from}:${data.to}`;
-      const cached = await storage.cachedMeta(context.userId, key) as { rows: CampaignRow[]; fetchedAt: string } | null;
-      if (cached) { rows.push(...cached.rows); if (cached.fetchedAt < fetchedAt) fetchedAt = cached.fetchedAt; return; }
-      const r = createMetaReader(token);
-      const time_range = JSON.stringify({ since: data.from, until: data.to });
-      try {
-        const insights = await r.list(`${account.id}/insights`, z.record(z.string(), z.unknown()), { level: data.level, fields: INSIGHT_FIELDS, time_range, use_unified_attribution_setting: "true" });
-        if (insights.warning) warnings.push(`${account.name}: ${insights.warning}`);
-        const idKey = data.level === "account" ? "account_id" : `${data.level}_id`;
-        const byId = new Map(insights.rows.map((i) => [String(i[idKey] ?? ""), i as never]));
-        let nodes: Array<{ id: string; name: string; status: string | null; daily_budget?: string; lifetime_budget?: string; campaign_id?: string; adset_id?: string }> = [];
-        if (data.level === "account") nodes = [{ id: account.id.replace("act_", ""), name: account.name, status: account.account_status === 1 ? "ACTIVE" : "DISABLED" }];
-        else {
-          const edge = data.level === "campaign" ? "campaigns" : data.level === "adset" ? "adsets" : "ads";
-          const fields = `id,name,effective_status${data.level !== "ad" ? ",daily_budget,lifetime_budget" : ""}${data.level !== "campaign" ? ",campaign_id" : ""}${data.level === "ad" ? ",adset_id" : ""}`;
-          const objs = await r.list(`${account.id}/${edge}`, z.object({ id: z.string(), name: z.string(), effective_status: z.string().optional(), daily_budget: z.string().optional(), lifetime_budget: z.string().optional(), campaign_id: z.string().optional(), adset_id: z.string().optional() }), { fields, filtering: JSON.stringify([{ field: "effective_status", operator: "NOT_IN", value: ["DELETED"] }]) });
-          nodes = objs.rows.map((o) => ({ ...o, status: o.effective_status ?? null }));
-        }
-        const built = nodes.map((o) => ({ ...buildRow(o, byId.get(o.id), account), _c: o.campaign_id, _s: o.adset_id }));
-        const plain = built.map(({ _c, _s, ...row }) => ({ ...row, parent_campaign: _c ?? null, parent_adset: _s ?? null }));
-        await storage.saveMetaCache(context.userId, key, { rows: plain, fetchedAt } as never);
-        rows.push(...plain);
-      } catch (e) { warnings.push(`${account.name}: ${e instanceof Error ? e.message : "falha"}`); }
-    }));
     const q = data.search?.toLowerCase();
     const filtered = rows.filter((row) => {
       const r = row as CampaignRow & { parent_campaign?: string | null; parent_adset?: string | null };
@@ -125,7 +93,7 @@ export const listCampaignRows = createServerFn({ method: "POST" })
   });
 
 /** Stripe sales (major units, main currency) for local dates from..to; null when Stripe isn't connected. */
-async function stripeSalesFor(userId: string, from: string, to: string, tzOffsetMin: number) {
+export async function stripeSalesFor(userId: string, from: string, to: string, tzOffsetMin: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row, error } = await supabaseAdmin.from("student_stripe_connections").select("key_ciphertext, updated_at").eq("user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível consultar sua conexão Stripe.");

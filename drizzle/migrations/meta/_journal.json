@@ -330,6 +330,13 @@
       "when": 1796254649672,
       "tag": "0046_shared_stripe_sales_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796258394463,
+      "tag": "0047_create_meta_automation_rules",
+      "breakpoints": true
     }
   ]
 }
