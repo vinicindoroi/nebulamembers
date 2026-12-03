@@ -106,7 +106,12 @@ export async function stripeSalesFor(userId: string, from: string, to: string, t
   const end = Math.min(Math.floor(Date.parse(`${to}T23:59:59Z`) / 1000) + tzOffsetMin * 60, Math.floor(Date.now() / 1000));
   const { sales } = await cachedStripeSales(userId, row.updated_at, await decryptStripeKey(row.key_ciphertext), start, end);
   const currency = summarizeSales(sales).currency;
-  return { currency, sales: sales.filter((s) => s.currency === currency).map((s) => ({ campaign: s.campaign, utms: s.utms, amount: toMajor(s.amount, s.currency) })) };
+  // Sales in other currencies are converted into the main one (excluded only when no public rate exists).
+  const { exchangeRate } = await import("./revenue-exchange.server");
+  const others = currency ? [...new Set(sales.map((s) => s.currency).filter((c) => c !== currency))] : [];
+  const rates = new Map<string, number | null>(await Promise.all(others.map(async (c) => [c, await exchangeRate(c.toUpperCase(), currency!.toUpperCase())] as const)));
+  rates.set(currency ?? "", 1);
+  return { currency, sales: sales.flatMap((s) => { const r = rates.get(s.currency); return r ? [{ campaign: s.campaign, utms: s.utms, amount: toMajor(s.amount, s.currency) * r }] : []; }) };
 }
 
 export const listCampaignAccounts = createServerFn({ method: "POST" })
