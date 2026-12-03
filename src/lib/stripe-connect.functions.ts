@@ -166,14 +166,19 @@ export const getStripeSales = createServerFn({ method: "POST" })
     const key = await decryptStripeKey(r.key_ciphertext);
     const since = windowStartUnix(data.period as SalesWindow, Math.floor(Date.now() / 1000), data.offset);
     try {
-      const { sales, truncated, checkoutRead } = await cachedStripeSales(context.userId, r.updated_at, key, since, Math.floor(Date.now() / 1000));
+      const now = Math.floor(Date.now() / 1000);
+      const { sales, truncated, checkoutRead } = await cachedStripeSales(context.userId, r.updated_at, key, since, now);
+      const summary = summarizeSales(sales);
+      const full = dailySeries(sales, summary.currency, since, now, data.offset);
+      const spark = full.length <= 7 ? full : full.slice(-7);
       return {
         connected: true as const,
         accountName: r.account_name,
         livemode: r.livemode,
         truncated,
         checkoutRead,
-        summary: summarizeSales(sales),
+        summary,
+        sparkline: spark.map((p) => ({ r: p.revenue, o: p.orders })),
       };
     } catch (e) {
       if (e instanceof StripeError && (e.status === 401 || e.status === 403)) {

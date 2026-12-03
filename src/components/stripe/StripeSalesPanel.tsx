@@ -14,6 +14,20 @@ const SalesGlobe = lazy(() => import("./SalesGlobe"));
 
 const GlobeFallback = () => <div className="w-full aspect-square max-w-[480px] mx-auto rounded-full dash-skel" />;
 
+function Sparkline({ data, color = "currentColor", className = "" }: { data: number[]; color?: string; className?: string }) {
+  if (data.length < 2) return null;
+  const max = Math.max(...data, 1);
+  const w = 72;
+  const h = 24;
+  const pad = 2;
+  const pts = data.map((v, i) => `${pad + (i / (data.length - 1)) * (w - pad * 2)},${pad + (1 - v / max) * (h - pad * 2)}`).join(" ");
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className={className} aria-hidden>
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.7" />
+    </svg>
+  );
+}
+
 // Decorative preview routes shown before the Stripe is connected (labelled "Prévia").
 const PREVIEW_HUB: [number, number] = [-14.24, -51.93];
 const PREVIEW_POINTS: GlobePoint[] = [
@@ -89,14 +103,50 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
       <section className="relative rounded-2xl border border-border member-surface overflow-hidden grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-stretch">
         <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
         <GlobeStage points={[]} focus={PREVIEW_HUB} />
-        <div className="p-6 sm:p-8 flex flex-col justify-center gap-4" aria-busy="true">
-          <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><LiveDot /> Buscando suas vendas na Stripe…</p>
-          <div className="h-12 w-56 rounded-lg dash-skel" />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="h-20 rounded-xl dash-skel" />
-            <div className="h-20 rounded-xl dash-skel" />
+        <div className="p-6 sm:p-8 flex flex-col justify-center gap-5" aria-busy="true">
+          <div className="flex items-center justify-between">
+            <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><LiveDot /> Buscando suas vendas na Stripe…</p>
+            <div className="flex gap-1 p-1 rounded-full bg-muted/40 border border-border">
+              {[1, 2, 3, 4].map((i) => <div key={i} className="h-6 w-10 rounded-full dash-skel" />)}
+            </div>
           </div>
-          <div className="h-16 rounded-xl dash-skel" />
+          <div>
+            <div className="h-3 w-32 rounded dash-skel" />
+            <div className="h-10 w-56 rounded-lg dash-skel mt-2" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-border bg-muted/20 p-3.5">
+              <div className="h-3 w-14 rounded dash-skel" />
+              <div className="mt-2 flex items-end justify-between">
+                <div className="h-5 w-12 rounded dash-skel" />
+                <div className="h-5 w-16 rounded dash-skel" />
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-muted/20 p-3.5">
+              <div className="h-3 w-20 rounded dash-skel" />
+              <div className="mt-2 flex items-end justify-between">
+                <div className="h-5 w-16 rounded dash-skel" />
+                <div className="h-5 w-16 rounded dash-skel" />
+              </div>
+            </div>
+          </div>
+          <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg dash-skel shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3 w-28 rounded dash-skel" />
+              <div className="h-4 w-44 rounded dash-skel" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-5">
+            <div className="space-y-2">
+              <div className="h-3 w-12 rounded dash-skel" />
+              {[1, 2, 3].map((i) => <div key={i}><div className="h-3 w-full rounded dash-skel" /><div className="mt-1 h-1.5 rounded-full dash-skel" /></div>)}
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 w-16 rounded dash-skel" />
+              {[1, 2, 3].map((i) => <div key={i}><div className="h-3 w-full rounded dash-skel" /><div className="mt-1 h-1.5 rounded-full dash-skel" /></div>)}
+            </div>
+          </div>
         </div>
       </section>
     );
@@ -164,9 +214,10 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   if (!summary) return null;
   const s = summary;
   const cur = s.currency;
+  const sparkline: { r: number; o: number }[] = (d as any).sparkline ?? [];
   const stats = [
-    { label: "Vendas", value: s.orders.toLocaleString("pt-BR"), icon: ShoppingBag },
-    { label: "Ticket médio", value: money(s.avgTicket, cur), icon: Receipt },
+    { label: "Vendas", value: s.orders.toLocaleString("pt-BR"), icon: ShoppingBag, spark: sparkline.map((p) => p.o) },
+    { label: "Ticket médio", value: money(s.avgTicket, cur), icon: Receipt, spark: sparkline.map((p) => p.o > 0 ? p.r / p.o : 0) },
   ];
 
   return (
@@ -228,7 +279,10 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="text-[11px] truncate">{st.label}</span>
                   </div>
-                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight truncate" title={st.value}>{st.value}</div>
+                  <div className="mt-1.5 flex items-end justify-between gap-2">
+                    <span className="text-lg font-semibold tabular-nums tracking-tight truncate" title={st.value}>{st.value}</span>
+                    <Sparkline data={st.spark} color="var(--primary)" />
+                  </div>
                 </div>
               );
             })}

@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { summarizeDeclines, summarizeSales, windowStartUnix, type DayPoint, type Decline, type DeclineSummary, type Sale, type SalesSummary, type SalesWindow } from "./stripe-sales";
+import { dailySeries, summarizeDeclines, summarizeSales, windowStartUnix, type DayPoint, type Decline, type DeclineSummary, type Sale, type SalesSummary, type SalesWindow } from "./stripe-sales";
 
 // Deterministic fake sales for the dev-only "</>" toggle on the dashboard.
 // Same date always yields the same sales, so the globe and the history agree.
@@ -43,10 +43,15 @@ export function mockSalesForRange(fromUnix: number, toUnix: number): Sale[] {
   return sales;
 }
 
-export function mockSummary(period: SalesWindow): SalesSummary {
+export function mockSummary(period: SalesWindow): SalesSummary & { sparkline: { r: number; o: number }[] } {
   const to = Math.floor(Date.now() / 1000);
-  const from = windowStartUnix(period, to, -new Date().getTimezoneOffset());
-  return summarizeSales(mockSalesForRange(from, to));
+  const offset = -new Date().getTimezoneOffset();
+  const from = windowStartUnix(period, to, offset);
+  const sales = mockSalesForRange(from, to);
+  const summary = summarizeSales(sales);
+  const full = dailySeries(sales, summary.currency, from, to, offset);
+  const spark = full.length <= 7 ? full : full.slice(-7);
+  return { ...summary, sparkline: spark.map((p) => ({ r: p.revenue, o: p.orders })) };
 }
 
 export function mockHistory(fromUnix: number, toUnix: number) {

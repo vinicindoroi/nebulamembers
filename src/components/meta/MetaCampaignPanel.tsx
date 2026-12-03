@@ -10,14 +10,15 @@ import { getMetaCampaigns } from "@/lib/meta.functions";
 import { META_PERIODS, type MetaPeriod } from "@/lib/meta/core";
 
 const STATUS: Record<string, string> = { ACTIVE: "Ativa", PAUSED: "Pausada", CAMPAIGN_PAUSED: "Pausada", IN_PROCESS: "Em análise", WITH_ISSUES: "Com pendências", DISAPPROVED: "Reprovada" };
-export function MetaCampaignPanel() {
+export function MetaCampaignPanel({ period: extPeriod, onPeriodChange }: { period?: MetaPeriod; onPeriodChange?: (p: MetaPeriod) => void } = {}) {
   const { connection, userId } = useMetaConnection();
   const [selectedAccount, setAccount] = useState("");
-  const [period, _setPeriod] = useState<MetaPeriod>(() => {
+  const [innerPeriod, _setInnerPeriod] = useState<MetaPeriod>(() => {
     try { const v = localStorage.getItem("nebula_meta_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
     return 30;
   });
-  const setPeriod = (p: MetaPeriod) => { _setPeriod(p); try { localStorage.setItem("nebula_meta_period", String(p)); } catch {} };
+  const period = extPeriod ?? innerPeriod;
+  const setPeriod = (p: MetaPeriod) => { _setInnerPeriod(p); onPeriodChange?.(p); try { localStorage.setItem("nebula_meta_period", String(p)); } catch {} };
   const getCampaigns = useServerFn(getMetaCampaigns);
   const accounts = connection.data?.accounts ?? [];
   const accountId = accounts.find((account) => account.id === selectedAccount)?.id ?? accounts[0]?.id ?? "";
@@ -36,7 +37,13 @@ export function MetaCampaignPanel() {
     </header>
     {!accountId ? <MetaConnectCard /> : <>
       {query.isError && <><MetaConnectCard /><div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive"><span>{query.error.message}</span><Button size="sm" variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button></div></>}
-      {query.isPending && <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Buscando campanhas na Meta…</div>}
+      {query.isPending && <div className="space-y-5" aria-busy="true">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Buscando campanhas na Meta…</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="border-l border-border pl-4"><div className="h-3 w-16 rounded animate-pulse bg-muted" /><div className="h-5 w-20 rounded animate-pulse bg-muted mt-2" /></div>)}
+        </div>
+        <div className="space-y-1">{[1, 2, 3].map((i) => <div key={i} className="h-10 w-full rounded animate-pulse bg-muted/60" />)}</div>
+      </div>}
       {report && totals && <>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
           {[{ label: "Investimento", value: money(totals.spend) }, { label: "Impressões", value: totals.impressions.toLocaleString("pt-BR") }, { label: "Cliques no link", value: totals.clicks.toLocaleString("pt-BR") }, { label: "Campanhas", value: report.campaigns.length.toLocaleString("pt-BR") }].map((metric) => <div key={metric.label} className="min-w-0 border-l border-border pl-4"><p className="text-xs text-muted-foreground">{metric.label}</p><p className="text-xl font-semibold tabular-nums mt-1 break-words">{report.partial ? "≈ " : ""}{metric.value}</p></div>)}

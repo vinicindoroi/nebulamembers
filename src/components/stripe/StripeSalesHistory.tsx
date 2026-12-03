@@ -198,9 +198,18 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
         <div className="space-y-4" aria-busy="true">
           <p className="text-xs text-muted-foreground">Buscando vendas na Stripe…</p>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((i) => <div key={i} className="h-20 rounded-xl dash-skel" />)}
+            {[{ w: "w-20" }, { w: "w-16" }, { w: "w-24" }, { w: "w-14" }].map((s, i) => (
+              <div key={i} className="rounded-xl border border-border bg-muted/20 p-3.5">
+                <div className="h-3 w-14 rounded dash-skel" />
+                <div className={`h-5 ${s.w} rounded dash-skel mt-2`} />
+              </div>
+            ))}
           </div>
-          <div className="h-56 rounded-xl dash-skel" />
+          <div className="h-56 rounded-xl border border-border bg-muted/10 p-4">
+            <div className="flex items-end gap-1 h-full">
+              {Array.from({ length: 15 }, (_, i) => <div key={i} className="flex-1 rounded-t dash-skel" style={{ height: `${20 + Math.sin(i * 0.8) * 30 + 30}%` }} />)}
+            </div>
+          </div>
         </div>
       ) : !mock && q.isError ? (
         <div className="flex items-center gap-3 text-sm text-muted-foreground">
