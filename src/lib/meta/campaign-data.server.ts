@@ -16,6 +16,8 @@ type CachedRows = { rows: MetaCampaignRow[]; fetchedAt: string };
 
 export type FetchMetaRowsInput = {
   level: CampaignLevel;
+  /** Ignore cached rows older than this (e.g. today's Dashboard spend). */
+  maxAgeMs?: number;
   from: string;
   to: string;
   adAccountIds?: string[];
@@ -76,7 +78,7 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
     const keys = key === baseKey ? [key] : [baseKey, key];
     for (const candidateKey of keys) {
       const cached = input.refresh ? null : await cachedMeta(userId, candidateKey) as CachedRows | null;
-      if (cached) {
+      if (cached && (!input.maxAgeMs || Date.now() - Date.parse(cached.fetchedAt) <= input.maxAgeMs)) {
         rows.push(...cached.rows);
         if (cached.fetchedAt < fetchedAt) fetchedAt = cached.fetchedAt;
         return;

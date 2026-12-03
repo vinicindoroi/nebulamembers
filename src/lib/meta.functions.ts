@@ -108,7 +108,10 @@ export const getDashboardMetaSpend = createServerFn({ method: "POST" })
     const { fetchMetaCampaignRows } = await import("./meta/campaign-data.server");
     const { exchangeRate } = await import("./revenue-exchange.server");
     const { dashboardInvestment } = await import("./meta/dashboard-roas");
-    const result = await fetchMetaCampaignRows(context.userId, { level: "account", from: data.from, to: data.to, refresh: data.refresh });
+    const input = { level: "account" as const, from: data.from, to: data.to, refresh: data.refresh, maxAgeMs: 3 * 60_000 };
+    let result = await fetchMetaCampaignRows(context.userId, input);
+    // One retry for accounts that failed transiently (rate limits across many accounts).
+    if (result.warnings.length || result.rows.length !== result.targets.length) result = await fetchMetaCampaignRows(context.userId, input);
     const currencies = [...new Set(result.rows.flatMap((row) => row.currency ? [row.currency.toUpperCase()] : []))];
     const rates = Object.fromEntries(await Promise.all(currencies.map(async (currency) => [currency, await exchangeRate(currency, data.currency)] as const)));
     const complete = result.warnings.length === 0 && result.rows.length === result.targets.length;

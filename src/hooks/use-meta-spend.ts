@@ -19,7 +19,8 @@ export function useMetaSpend(period: MetaPeriod, currency: string | null, enable
       return fetchSpend({ data: { ...range, currency: currency.toUpperCase(), refresh: false } });
     },
     enabled: enabled && !!userId && !!currency && accounts.length > 0,
-    staleTime: 15 * 60_000,
+    staleTime: 3 * 60_000,
+    refetchInterval: 3 * 60_000,
     retry: false,
   });
   const refresh = useMutation({
