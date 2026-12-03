@@ -8,6 +8,7 @@ import { countryName, flag, money } from "./format";
 import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
+import { useMetaSpend } from "@/hooks/use-meta-spend";
 import { Radio, TrendingUp, Workflow } from "lucide-react";
 
 const SalesGlobe = lazy(() => import("./SalesGlobe"));
@@ -61,7 +62,7 @@ function GlobeStage({ points, focus, currency = null, period = 30, children }: {
   );
 }
 
-export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChange, metaSpend }: { mock?: boolean; period?: SalesWindow; onPeriodChange?: (p: SalesWindow) => void; metaSpend?: { spend: number; currency: string } | null }) {
+export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChange }: { mock?: boolean; period?: SalesWindow; onPeriodChange?: (p: SalesWindow) => void }) {
   const [innerPeriod, setInnerPeriod] = useState<SalesWindow>(() => {
     try { const v = localStorage.getItem("nebula_sales_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
     return 30;
@@ -69,6 +70,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   const period = extPeriod ?? innerPeriod;
   const setPeriod = (p: SalesWindow) => { setInnerPeriod(p); onPeriodChange?.(p); };
   const q = useStripeSalesQuery(period, !mock);
+  const metaSpend = useMetaSpend(period);
 
   const d = mock
     ? { connected: true as const, livemode: false, accountName: "Conta de exemplo", summary: mockSummary(period), truncated: false }

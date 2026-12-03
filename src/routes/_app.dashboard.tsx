@@ -165,7 +165,6 @@ function Dashboard() {
   const visibleLocked = showAllAchievements ? locked : locked.slice(0, 3);
   const revealRef = useScrollReveal<HTMLDivElement>();
   const [mockSales, setMockSales] = useState(false);
-  const [metaSpend, setMetaSpend] = useState<{ spend: number; currency: string } | null>(null);
   const [salesPeriod, setSalesPeriodRaw] = useState<"today" | 7 | 30 | 90>(() => {
     try { const v = localStorage.getItem("nebula_sales_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
     return 30;
@@ -267,7 +266,7 @@ function Dashboard() {
       <StripeAlertsBanner />
 
       <div data-reveal>
-        <StripeSalesPanel mock={mockSales && isAdmin === true} period={salesPeriod} onPeriodChange={setSalesPeriod} metaSpend={metaSpend} />
+        <StripeSalesPanel mock={mockSales && isAdmin === true} period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
 
       <div data-reveal>
@@ -275,7 +274,7 @@ function Dashboard() {
       </div>
 
       <div data-reveal>
-        <MetaCampaignPanel period={salesPeriod} onPeriodChange={setSalesPeriod} onSpendChange={(spend, currency) => setMetaSpend({ spend, currency })} />
+        <MetaCampaignPanel period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
 
       {/* Progress strip */}
