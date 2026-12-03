@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMetaConnection } from "./use-meta-connection";
 import type { MetaPeriod } from "@/lib/meta/core";
@@ -10,15 +10,24 @@ export function useMetaSpend(period: MetaPeriod, currency: string | null, enable
   const accounts = connection.data?.accounts ?? [];
   const fetchSpend = useServerFn(getDashboardMetaSpend);
   const range = dashboardSpendRange(period);
+  const queryClient = useQueryClient();
+  const queryKey = ["meta", userId, "dashboard-spend-v2", accounts.map((account) => account.id).sort(), range.from, range.to, currency];
   const q = useQuery({
-    queryKey: ["meta", userId, "dashboard-spend", accounts.map((account) => account.id).sort(), range.from, range.to, currency],
+    queryKey,
     queryFn: () => {
       if (!currency) throw new Error("Moeda Stripe indisponível.");
-      return fetchSpend({ data: { ...range, currency: currency.toUpperCase() } });
+      return fetchSpend({ data: { ...range, currency: currency.toUpperCase(), refresh: false } });
     },
     enabled: enabled && !!userId && !!currency && accounts.length > 0,
     staleTime: 15 * 60_000,
     retry: false,
   });
-  return { ...q, connected: enabled && !!connection.data?.connected };
+  const refresh = useMutation({
+    mutationFn: async () => {
+      if (!currency) throw new Error("Moeda Stripe indisponível.");
+      return fetchSpend({ data: { ...range, currency: currency.toUpperCase(), refresh: true } });
+    },
+    onSuccess: (data) => queryClient.setQueryData(queryKey, data),
+  });
+  return { ...q, isError: q.isError || refresh.isError, isFetching: q.isFetching || refresh.isPending, refresh: () => refresh.mutate(), connected: enabled && !!connection.data?.connected };
 }

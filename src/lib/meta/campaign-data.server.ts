@@ -21,6 +21,7 @@ export type FetchMetaRowsInput = {
   adAccountIds?: string[];
   campaignIds?: string[];
   adSetIds?: string[];
+  refresh?: boolean;
 };
 
 const sortedScope = (ids: string[] | undefined) => ids?.length ? [...ids].sort().join(".") : "all";
@@ -74,7 +75,7 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
     const baseKey = rowsCacheKey({ level: input.level, from: input.from, to: input.to }, account.id);
     const keys = key === baseKey ? [key] : [baseKey, key];
     for (const candidateKey of keys) {
-      const cached = await cachedMeta(userId, candidateKey) as CachedRows | null;
+      const cached = input.refresh ? null : await cachedMeta(userId, candidateKey) as CachedRows | null;
       if (cached) {
         rows.push(...cached.rows);
         if (cached.fetchedAt < fetchedAt) fetchedAt = cached.fetchedAt;

@@ -4,13 +4,14 @@ import { AlertTriangle, ArrowRight, Globe2, Megaphone, ShoppingBag, Receipt, Spa
 import { useStripeSalesQuery } from "@/hooks/use-stripe-sales-query";
 import { mockSummary } from "@/lib/mock-sales";
 import { SALES_WINDOWS, windowLabel, type SalesWindow } from "@/lib/stripe-sales";
-import { countryName, flag, money } from "./format";
+import { countryName, flag, money, moneyMajor } from "./format";
 import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
 import { useMetaSpend } from "@/hooks/use-meta-spend";
-import { dashboardRoas } from "@/lib/meta/dashboard-roas";
-import { Radio, TrendingUp, Workflow } from "lucide-react";
+import { dashboardStripeRoas } from "@/lib/meta/dashboard-roas";
+import { Radio, RefreshCw, TrendingUp, Workflow } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const SalesGlobe = lazy(() => import("./SalesGlobe"));
 
@@ -293,7 +294,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
 
           {metaSpend.connected && (() => {
             const spend = metaSpend.data?.spend ?? null;
-            const roas = dashboardRoas(s.revenue, spend);
+            const roas = dashboardStripeRoas(s.revenue, spend, cur);
             const roasColor = roas === null ? "text-muted-foreground" : roas >= 1 ? "text-primary" : "text-destructive";
             const unavailable = metaSpend.isFetching ? "Carregando…" : "—";
             return (
@@ -312,9 +313,13 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
                     <Receipt className="h-3.5 w-3.5 shrink-0" />
                     <span className="text-[11px] truncate">Investimento Meta</span>
                   </div>
-                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight truncate" title={spend === null ? undefined : money(spend, cur)}>
-                    {spend === null ? unavailable : money(spend, cur)}
+                  <div className="mt-1.5 text-lg font-semibold tabular-nums tracking-tight truncate" title={spend === null ? undefined : moneyMajor(spend, cur)}>
+                    {spend === null ? unavailable : moneyMajor(spend, cur)}
                   </div>
+                </div>
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span>{metaSpend.data ? `${metaSpend.data.accountCount} contas · Atualizado ${new Date(metaSpend.data.fetchedAt).toLocaleString("pt-BR")}` : "Consultando contas Meta…"}</span>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Atualizar investimento Meta" title="Atualizar investimento Meta" disabled={metaSpend.isFetching} onClick={metaSpend.refresh}><RefreshCw className={metaSpend.isFetching ? "animate-spin" : ""} /></Button>
                 </div>
                 {(metaSpend.isError || metaSpend.data?.warning || (!metaSpend.isFetching && spend === null)) && <p className="col-span-2 text-xs text-muted-foreground">{metaSpend.data?.warning ?? "Não foi possível carregar o investimento ou converter a moeda da Meta."}</p>}
               </div>

@@ -1,4 +1,5 @@
 import type { MetaPeriod } from "./core";
+import { toMajor } from "../stripe-sales.ts";
 
 export function dashboardSpendRange(period: MetaPeriod, now = new Date()) {
   const date = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -10,6 +11,10 @@ export function dashboardSpendRange(period: MetaPeriod, now = new Date()) {
 /** Only complete, same-currency investment may be divided into Stripe revenue. */
 export function dashboardRoas(revenue: number, spend: number | null): number | null {
   return spend !== null && Number.isFinite(spend) && spend > 0 && Number.isFinite(revenue) && revenue >= 0 ? revenue / spend : null;
+}
+
+export function dashboardStripeRoas(revenueMinor: number, spendMajor: number | null, currency: string | null) {
+  return currency ? dashboardRoas(toMajor(revenueMinor, currency), spendMajor) : null;
 }
 
 export function dashboardInvestment(rows: { spend: number; currency?: string | null }[], currency: string, rates: Record<string, number | null>) {

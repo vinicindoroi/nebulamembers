@@ -1,1 +1,3 @@
 - Dashboard ROAS reads shared account-level Meta insights across enabled accounts and converts spend into Stripe currency; withhold the ratio for partial reads or missing rates to avoid misleading returns.
+- Dashboard Stripe revenue is in minor units while Meta spend is in major units; normalize revenue before ROAS and use moneyMajor for investment so neither display nor ratio is off by 100.
+- Explicit Dashboard Meta refresh bypasses row caches and shows the fetch timestamp so freshness remains visible.

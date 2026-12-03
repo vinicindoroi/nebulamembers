@@ -1,8 +1,14 @@
-import { toMajor } from "@/lib/stripe-sales";
+import { toMajor } from "../../lib/stripe-sales.ts";
 
 export function money(minor: number, currency: string | null) {
   if (!currency) return "—";
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: 2 }).format(toMajor(minor, currency));
+  return moneyMajor(toMajor(minor, currency), currency);
+}
+
+/** Meta spend already arrives in major units; never divide it into cents again. */
+export function moneyMajor(amount: number, currency: string | null) {
+  if (!currency) return "—";
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: currency.toUpperCase(), maximumFractionDigits: 2 }).format(amount);
 }
 
 let regionNames: Intl.DisplayNames | null = null;
