@@ -441,6 +441,18 @@ function InnerMailFlowCanvas({
     setDirty(false);
   };
 
+  // Salvamento automático: nada se perde ao sair e voltar
+  const saveRef = React.useRef(handleSave);
+  saveRef.current = handleSave;
+  const dirtyRef = React.useRef(dirty);
+  dirtyRef.current = dirty;
+  useEffect(() => {
+    if (!dirty) return;
+    const t = setTimeout(() => void saveRef.current().catch(() => {}), 1000);
+    return () => clearTimeout(t);
+  }, [dirty, nodes, edges, name, description]);
+  useEffect(() => () => { if (dirtyRef.current) void saveRef.current().catch(() => {}); }, [flow.id]);
+
   const emailPreview = useMemo(() => {
     if (!selectedNode || selectedNode.type !== "email") return null;
     const d = selectedNode.data as EmailNodeData;
@@ -492,7 +504,7 @@ function InnerMailFlowCanvas({
           </label>
           {dirty && (
             <Badge variant="outline" className="text-[10px] border-warning/40 text-warning">
-              Alterações não salvas
+              Salvando…
             </Badge>
           )}
         </div>
