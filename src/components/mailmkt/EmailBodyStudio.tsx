@@ -312,6 +312,19 @@ export function EmailBodyStudio({
     setError("");
   }
 
+  // Pasting a full HTML e-mail into a text field replaces the whole draft instead of showing code as text.
+  function applyTextOrHtml(value: string, fallback: () => void) {
+    const recovered = unescapeHtmlIfEscaped(value);
+    const t = recovered.trim();
+    if (/^<!doctype\s+html/i.test(t) || /^<html[\s>]/i.test(t) || /^<body[\s>]/i.test(t)) {
+      setDraft(serializeHtml(cleanDocument(parseHtml(t))));
+      setSelected(null);
+      setError("");
+      return;
+    }
+    fallback();
+  }
+
   function changeSegment(ownerId: number, nodeIndex: number, value: string) {
     changeElement(ownerId, (el) => {
       const node = el.childNodes[nodeIndex];
@@ -653,9 +666,12 @@ export function EmailBodyStudio({
                         rows={4}
                         value={info.text}
                         onChange={(e) =>
-                          changeElement(selected ?? undefined, (el) => {
-                            el.textContent = e.target.value;
-                          })
+                          applyTextOrHtml(e.target.value, () =>
+                            changeElement(selected ?? undefined, (el) => {
+                              if (/<[a-z][^>]*>/i.test(e.target.value)) el.innerHTML = e.target.value;
+                              else el.textContent = e.target.value;
+                            }),
+                          )
                         }
                       />
                     </label>
@@ -672,7 +688,7 @@ export function EmailBodyStudio({
                             <textarea
                               rows={Math.min(4, Math.max(2, Math.ceil(seg.text.length / 32)))}
                               value={seg.text}
-                              onChange={(e) => changeSegment(seg.ownerId, seg.nodeIndex, e.target.value)}
+                              onChange={(e) => applyTextOrHtml(e.target.value, () => changeSegment(seg.ownerId, seg.nodeIndex, e.target.value))}
                             />
                           </label>
                         ))
