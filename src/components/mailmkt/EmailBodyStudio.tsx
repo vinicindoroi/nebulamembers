@@ -215,6 +215,32 @@ export function EmailBodyStudio({
   }, [onClose]);
 
   const preview = useMemo(() => buildPreviewDocument(draft, selected), [draft, selected]);
+  // Double-buffered preview: the new document loads in a hidden frame and swaps in once ready, avoiding white flashes.
+  const frameRefs = [useRef<HTMLIFrameElement>(null), useRef<HTMLIFrameElement>(null)] as const;
+  const [frames, setFrames] = useState<[string, string]>(() => [preview, ""]);
+  const [activeFrame, setActiveFrame] = useState(0);
+  const pendingFrame = useRef<number | null>(null);
+  useEffect(() => {
+    if (frames[activeFrame] === preview) return;
+    const next = activeFrame === 0 ? 1 : 0;
+    pendingFrame.current = next;
+    setFrames((prev) => {
+      const copy: [string, string] = [prev[0], prev[1]];
+      copy[next] = preview;
+      return copy;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview]);
+  function handleFrameLoad(index: number) {
+    if (index !== pendingFrame.current && !(index === 0 && pendingFrame.current === null)) return;
+    const prevWin = frameRefs[activeFrame].current?.contentWindow;
+    const nextWin = frameRefs[index].current?.contentWindow;
+    if (prevWin && nextWin && index !== activeFrame) nextWin.scrollTo(prevWin.scrollX, prevWin.scrollY);
+    (iframeRef as { current: HTMLIFrameElement | null }).current = frameRefs[index].current;
+    pendingFrame.current = null;
+    setActiveFrame(index);
+    bindPreviewEvents();
+  }
 
   const info = useMemo(() => {
     if (!selected) return null;
@@ -637,14 +663,19 @@ export function EmailBodyStudio({
               </div>
             </div>
 
-            <iframe
-              ref={iframeRef}
-              title="Área visual do e-mail"
-              className={device === "mobile" ? "mobile" : ""}
-              sandbox="allow-same-origin"
-              srcDoc={preview}
-              onLoad={bindPreviewEvents}
-            />
+            {[0, 1].map((i) => (
+              <iframe
+                key={i}
+                ref={frameRefs[i]}
+                title="Área visual do e-mail"
+                aria-hidden={i !== activeFrame}
+                className={device === "mobile" ? "mobile" : ""}
+                style={i === activeFrame ? undefined : { position: "absolute", left: -99999, top: 0, visibility: "hidden", pointerEvents: "none" }}
+                sandbox="allow-same-origin"
+                srcDoc={frames[i]}
+                onLoad={() => handleFrameLoad(i)}
+              />
+            ))}
           </div>
 
           {/* Right Inspector */}
