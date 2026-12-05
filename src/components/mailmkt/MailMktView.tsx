@@ -487,22 +487,37 @@ export function MailMktView() {
                     </div>
 
                     <div className="nebula-flow-actions">
-                      <button type="button" onClick={() => setEditingFlowId(flow.id)}>
-                        Abrir canvas <ArrowRight size={14} />
-                      </button>
-                      <button type="button" onClick={() => setTestingFlow(flow)}>
-                        <Play size={13} /> Testar
-                      </button>
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditingFlowId(flow.id)}
+                        className="mr-auto h-8 px-3 text-xs gap-1.5 border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 whitespace-nowrap"
+                      >
+                        Abrir canvas <ArrowRight size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setTestingFlow(flow)}
+                        className="h-8 px-2.5 text-xs gap-1.5 whitespace-nowrap"
+                      >
+                        <Play size={13} /> Testar
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={flow.active ? "secondary" : "default"}
+                        size="sm"
                         onClick={async () => {
                           await toggleFlowFn({ data: { id: flow.id, active: !flow.active } });
                           refresh();
                           toast.success(!flow.active ? "Fluxo ativado!" : "Fluxo pausado.");
                         }}
+                        className="h-8 px-2.5 text-xs whitespace-nowrap"
                       >
                         {flow.active ? "Pausar" : "Ativar"}
-                      </button>
+                      </Button>
                     </div>
                   </article>
                 );

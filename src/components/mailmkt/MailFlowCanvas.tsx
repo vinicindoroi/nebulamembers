@@ -828,15 +828,25 @@ function InnerMailFlowCanvas({
           </RemoveNodeContext.Provider>
 
           <div className="nebula-canvas-floating">
-            <button type="button" onClick={autoLayout} title="Organizar blocos">
-              <LayoutGrid size={13} /> Organizar
-            </button>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
+              onClick={autoLayout}
+              title="Organizar blocos"
+              className="h-8 px-3 text-xs gap-1.5 bg-card/95 backdrop-blur border-border shadow-md whitespace-nowrap"
+            >
+              <LayoutGrid size={13} /> Organizar
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void fitView({ padding: 0.25, duration: 250, maxZoom: 1.15 })}
+              className="h-8 px-3 text-xs gap-1.5 bg-card/95 backdrop-blur border-border shadow-md whitespace-nowrap"
             >
               Centralizar
-            </button>
+            </Button>
           </div>
         </div>
 

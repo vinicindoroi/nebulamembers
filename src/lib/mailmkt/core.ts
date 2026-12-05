@@ -141,16 +141,34 @@ export function looksLikeHtmlDocument(raw: string): boolean {
 export function unescapeHtmlIfEscaped(raw: string): string {
   const trimmed = (raw ?? "").trim();
   if (!trimmed) return "";
-  if (
-    /^&lt;(?:!doctype|html|head|body|table|div|p|h[1-6]|section)\b/i.test(trimmed) ||
-    /&lt;\/(?:html|body|table|div)&gt;/i.test(trimmed)
-  ) {
+  // Direct escaped HTML string pasted by user
+  if (/^&lt;(?:!doctype|html|head|body|table|div|p|h[1-6]|section)\b/i.test(trimmed)) {
     return trimmed
       .replace(/&lt;/g, "<")
       .replace(/&gt;/g, ">")
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
       .replace(/&amp;/g, "&");
+  }
+  // Escaped HTML previously wrapped inside a <p>...</p> by the visual renderer
+  if (/&lt;(?:!doctype|html|head|body|table)\b/i.test(trimmed)) {
+    const stripped = trimmed
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>\s*<p[^>]*>/gi, "\n\n")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&");
+    const startMatch = stripped.match(/<!doctype\s+html|<html[\s>]|<table[\s>]|<body[\s>]/i);
+    if (startMatch && startMatch.index !== undefined) {
+      const sliced = stripped.slice(startMatch.index);
+      const endMatch = sliced.match(/<\/html>/i);
+      return endMatch && endMatch.index !== undefined
+        ? sliced.slice(0, endMatch.index + "</html>".length).trim()
+        : sliced.trim();
+    }
   }
   return raw;
 }

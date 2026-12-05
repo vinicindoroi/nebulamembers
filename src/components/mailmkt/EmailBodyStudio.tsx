@@ -124,12 +124,23 @@ function buildPreviewDocument(source: string, selected: number | null) {
 function recoverEscapedHtml(raw: string): string {
   const unescaped = unescapeHtmlIfEscaped(raw);
   if (unescaped !== raw) return unescaped;
-  // Recover when an escaped HTML document was previously wrapped in a visual <p>
-  if (/&lt;(?:!doctype|html)\b/i.test(raw) && /&lt;\/html&gt;/i.test(raw)) {
+  // Also handle cases where escaped HTML tags sit inside rendered <p>/<td> text nodes
+  if (/<!doctype|<html|&lt;(?:!doctype|html|body|table|div)\b/i.test(raw)) {
     const parsed = parseHtml(raw);
-    const bodyText = parsed.body.textContent?.trim() ?? "";
+    const bodyText = (parsed.body.textContent ?? "").trim();
     if (/^<!doctype\s+html/i.test(bodyText) || /^<html[\s>]/i.test(bodyText)) {
-      return bodyText;
+      const endMatch = bodyText.match(/<\/html>/i);
+      return endMatch && endMatch.index !== undefined
+        ? bodyText.slice(0, endMatch.index + "</html>".length).trim()
+        : bodyText;
+    }
+    const match = bodyText.match(/<!doctype\s+html|<html[\s>]|<table[\s>]|<body[\s>]/i);
+    if (match && match.index !== undefined && /&lt;(?:!doctype|html|body|table|div)\b/i.test(raw)) {
+      const sliced = bodyText.slice(match.index);
+      const endMatch = sliced.match(/<\/html>/i);
+      return endMatch && endMatch.index !== undefined
+        ? sliced.slice(0, endMatch.index + "</html>".length).trim()
+        : sliced.trim();
     }
   }
   return raw;
@@ -144,7 +155,7 @@ function initialHtmlFromData(data: EmailNodeData): string {
     return STARTER_HTML;
   }
   const vars: Record<string, string> = {};
-  for (const field of [data.body, data.preheader ?? "", data.ctaLabel ?? "", data.ctaUrl ?? ""]) {
+  for (const field of [candidate, data.preheader ?? "", data.ctaLabel ?? "", data.ctaUrl ?? ""]) {
     for (const match of field.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)(?:\s*\|[^}]*)?\s*\}\}/g)) {
       const key = match[1];
       if (key) vars[key] = match[0];
@@ -152,6 +163,7 @@ function initialHtmlFromData(data: EmailNodeData): string {
   }
   const rendered = renderEmailHtml({
     ...data,
+    body: candidate,
     bodyMode: "visual",
     vars,
     ...(data.ctaUrl ? { ctaUrl: "https://nebula-email-cta.invalid" } : {}),
@@ -184,8 +196,10 @@ export function EmailBodyStudio({
   const [variableError, setVariableError] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [error, setError] = useState("");
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const sourceDetailsRef = useRef<HTMLDetailsElement>(null);
 
   const choices = useMemo(
     () => buildVariableChoices([...definedVariables, ...draftVariables], nodes, previewVars),
@@ -549,6 +563,22 @@ export function EmailBodyStudio({
             <h2>Edite seu e-mail sem mexer no código</h2>
           </div>
           <div className="mail-builder-header-actions">
+            <button
+              type="button"
+              className="mail-builder-cancel inline-flex items-center gap-1.5"
+              onClick={() => {
+                setSourceOpen((prev) => {
+                  const next = !prev;
+                  if (sourceDetailsRef.current) {
+                    sourceDetailsRef.current.open = next;
+                    if (next) sourceDetailsRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                  }
+                  return next;
+                });
+              }}
+            >
+              <Code2 size={15} /> Código HTML
+            </button>
             <label className="mail-builder-upload">
               <Upload size={15} /> Importar HTML
               <input type="file" accept=".html,.htm,text/html" onChange={importHtmlFile} />
@@ -900,10 +930,10 @@ export function EmailBodyStudio({
                 ))}
               </div>
 
-              <div className="mail-builder-variable-create">
-                <strong>
+              <details className="mail-builder-source mt-3" style={{ borderTop: "1px solid var(--border)", paddingTop: "10px", margin: "8px 0 0" }}>
+                <summary>
                   <Plus size={13} /> Criar variável personalizada
-                </strong>
+                </summary>
                 <p>Será salva no fluxo ao clicar em "Aplicar no e-mail".</p>
                 <label>
                   Nome
@@ -933,10 +963,14 @@ export function EmailBodyStudio({
                   />
                 </label>
                 {variableError && <small className="mail-builder-var-err">{variableError}</small>}
-                <button type="button" onClick={addVariable}>
+                <button
+                  type="button"
+                  onClick={addVariable}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-primary/40 bg-primary/15 py-1.5 text-xs font-semibold text-primary hover:bg-primary/20"
+                >
                   <Plus size={13} /> Adicionar variável
                 </button>
-              </div>
+              </details>
             </div>
 
             {/* Adicionar Blocos */}
@@ -1004,7 +1038,12 @@ export function EmailBodyStudio({
               </div>
             </div>
 
-            <details className="mail-builder-source">
+            <details
+              ref={sourceDetailsRef}
+              open={sourceOpen}
+              onToggle={(e) => setSourceOpen((e.currentTarget as HTMLDetailsElement).open)}
+              className="mail-builder-source"
+            >
               <summary>
                 <Code2 size={14} /> HTML completo <span>avançado</span>
               </summary>
