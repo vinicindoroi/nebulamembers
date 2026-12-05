@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { buildFlowImplementationPrompt, type MailFlowRecord } from "@/lib/mailmkt/core";
+import { buildFlowImplementationPrompt, type MailFlowRecord, type MailPromptTarget } from "@/lib/mailmkt/core";
 
 const UTM_SNIPPET = `const keys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_id', 'utm_term', 'utm_content'];
 const params = new URLSearchParams(window.location.search);
@@ -25,7 +25,8 @@ export function MailPromptPanel({
 }) {
   const flow = flows.find((f) => f.id === selectedFlowId) ?? flows[0] ?? null;
   const [notes, setNotes] = useState("");
-  const prompt = useMemo(() => (flow ? buildFlowImplementationPrompt(flow, notes) : ""), [flow, notes]);
+  const [target, setTarget] = useState<MailPromptTarget>("worker-checkout");
+  const prompt = useMemo(() => (flow ? buildFlowImplementationPrompt(flow, notes, target) : ""), [flow, notes, target]);
 
   return (
     <div className="space-y-6">
@@ -51,6 +52,26 @@ export function MailPromptPanel({
             >
               <Copy className="h-4 w-4" /> Copiar prompt completo
             </Button>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Onde vai rodar">
+            {([
+              ["worker-checkout", "No Worker do checkout", "Adiciona a sequência ao Worker que já existe"],
+              ["worker-new", "Worker novo só do MailMKT", "Cria um Cloudflare Worker dedicado"],
+              ["generic", "Outro servidor", "Qualquer backend (Lovable, Node etc.)"],
+            ] as const).map(([v, t, d]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={target === v}
+                onClick={() => setTarget(v)}
+                className={`rounded-lg border p-3 text-left transition-colors ${target === v ? "border-primary bg-primary/10" : "border-border bg-background/50 hover:border-primary/50"}`}
+              >
+                <strong className="block text-xs">{t}</strong>
+                <span className="block text-[11px] text-muted-foreground">{d}</span>
+              </button>
+            ))}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

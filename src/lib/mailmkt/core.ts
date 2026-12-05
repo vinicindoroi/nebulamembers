@@ -773,7 +773,26 @@ ${JSON.stringify(sample, null, 2)}
  * (corpo dos e-mails, atrasos e condições) no próprio código, com a conta de
  * e-mail do próprio projeto. Nada passa pelo Nebula.
  */
-export function buildFlowImplementationPrompt(flow: Pick<MailFlowRecord, "name" | "trigger_event" | "nodes" | "edges">, extraNotes?: string): string {
+export type MailPromptTarget = "generic" | "worker-new" | "worker-checkout";
+
+const WORKER_SECTION: Record<Exclude<MailPromptTarget, "generic">, string> = {
+  "worker-new": `### Como implementar (Cloudflare Worker dedicado)
+- Crie um Worker novo só para esta sequência (wrangler), em TypeScript, sem dependências pesadas.
+- Fila no Cloudflare D1: tabela \`mail_queue\` (id, email, flow, step, vars JSON, next_run_at, status, attempts, last_error, UNIQUE(email, flow)). Crie a migração D1 e o binding no wrangler.toml.
+- Exponha \`POST /enroll\` para registrar o contato quando o evento acontecer; proteja com um segredo no header \`Authorization: Bearer\` (secret \`MAIL_ENROLL_SECRET\`). Mostre como o checkout chama esse endpoint (ou use Service Binding se ambos estiverem na mesma conta).
+- Cron Trigger \`* * * * *\` no wrangler.toml; o handler \`scheduled\` busca até 50 itens com next_run_at <= agora, envia o e-mail, avança para a próxima etapa e calcula o novo next_run_at. Use \`ctx.waitUntil\`.
+- Envio via \`fetch("https://api.resend.com/emails")\` com \`env.RESEND_API_KEY\` (wrangler secret put RESEND_API_KEY). Nunca coloque a chave no código.
+- Nunca use setTimeout, sleep ou Durable Object alarm por contato para esperas; o atraso é sempre o next_run_at na fila.`,
+  "worker-checkout": `### Como implementar (dentro do Worker do checkout que já existe)
+- Adicione a sequência ao Worker do checkout existente, sem quebrar as rotas atuais: crie um módulo separado (ex.: \`src/mail/\`) e importe no entry.
+- Fila no Cloudflare D1: tabela \`mail_queue\` (id, email, flow, step, vars JSON, next_run_at, status, attempts, last_error, UNIQUE(email, flow)). Reaproveite o D1 já ligado ao Worker se houver; senão crie o binding no wrangler.toml.
+- No ponto onde o pagamento é confirmado (webhook/aprovação), insira o contato na fila com as variáveis do pedido. Não envie nada de forma síncrona na requisição do checkout.
+- Adicione/estenda o handler \`scheduled\` com Cron Trigger \`* * * * *\`; ele processa até 50 itens vencidos, envia, avança a etapa e calcula o novo next_run_at. Se já houver um scheduled, chame o processador da fila a partir dele.
+- Envio via \`fetch("https://api.resend.com/emails")\` reaproveitando o \`env.RESEND_API_KEY\` que o checkout já usa (ou wrangler secret put RESEND_API_KEY).
+- Nunca use setTimeout, sleep ou alarm por contato para esperas; o atraso é sempre o next_run_at na fila.`,
+};
+
+export function buildFlowImplementationPrompt(flow: Pick<MailFlowRecord, "name" | "trigger_event" | "nodes" | "edges">, extraNotes?: string, target: MailPromptTarget = "generic"): string {
   const nodes = flow.nodes ?? [];
   const edges = flow.edges ?? [];
   const steps: string[] = [];
@@ -825,10 +844,10 @@ ${steps.join("\n") || "- (fluxo vazio)"}
 ${vars.length ? vars.map((v) => `- \`{{${v}}}\``).join("\n") : "- nenhuma"}
 Formato \`{{variavel|padrão}}\`: substitua pelo dado do cliente ou use o padrão; escape HTML nos valores inseridos.
 
-### Como implementar
+${target === "generic" ? `### Como implementar
 - Tudo roda no servidor deste projeto, com o provedor de e-mail deste projeto (ex.: Resend). Peça a chave pelo formulário de segredos, nunca no chat nem no código.
 - Ao ocorrer o evento, salve o contato numa tabela de fila com a etapa atual e a data da próxima execução.
-- Os atrasos devem ser agendados no código (job/cron periódico que processa a fila), nunca com setTimeout na requisição.
+- Os atrasos devem ser agendados no código (job/cron periódico que processa a fila), nunca com setTimeout na requisição.` : WORKER_SECTION[target]}
 - Avalie as condições com os dados do contato no momento da etapa.
 - Evite envio duplicado (um contato por sequência), registre falhas no servidor e permita descadastro.
 - Não use IA para enviar os e-mails.${extraNotes?.trim() ? `\n\nObservação: ${extraNotes.trim()}` : ""}

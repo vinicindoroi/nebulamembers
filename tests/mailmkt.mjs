@@ -6,3 +6,10 @@ assert.ok(p.includes("Aguardar"));
 assert.ok(p.includes("```html"));
 assert.ok(!p.includes("/api/public/mailmkt"));
 console.log("mailmkt ok");
+{
+  const w = buildFlowImplementationPrompt({ name: tpl.name, trigger_event: tpl.triggerEvent, nodes: tpl.nodes, edges: tpl.edges }, "", "worker-checkout");
+  if (!w.includes("D1") || !w.includes("scheduled") || !w.includes("Worker do checkout")) throw new Error("worker prompt missing D1/cron");
+  const n = buildFlowImplementationPrompt({ name: tpl.name, trigger_event: tpl.triggerEvent, nodes: tpl.nodes, edges: tpl.edges }, "", "worker-new");
+  if (!n.includes("Worker novo") || !n.includes("/enroll")) throw new Error("new worker prompt");
+  console.log("worker prompts ok");
+}
