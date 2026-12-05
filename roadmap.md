@@ -39,3 +39,5 @@
 - [x] Ampliar edição HTML com prévia ao vivo e refinar o canvas MailMKT
 - [x] Simplificar criação e conexão do MailMKT em três passos, com opções técnicas recolhidas
 - [x] Remover a criação de fluxos com IA do MailMKT: só templates, edição manual e conexão
+
+- [x] Facilitar webhook MailMKT com endereço publicado, chave separada e instruções sem chamadas de IA

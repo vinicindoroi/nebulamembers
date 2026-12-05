@@ -1,0 +1,1 @@
+- MailMKT integration prompts and code samples reference a server-side secret by name, never interpolate its value; use the stable published app origin so external callers do not target preview.

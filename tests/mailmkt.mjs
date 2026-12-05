@@ -88,7 +88,6 @@ assert.equal(vars.includes("checkout_url"), true);
 
 const snippets = buildCodeSnippets({
   webhookUrl: "https://app.nebula.com/api/public/mailmkt/flow-123",
-  webhookSecret: "mmkt_abc",
   variables: vars,
 });
 assert.equal(snippets.fetchSnippet.includes("x-mailmkt-secret"), true);
@@ -97,11 +96,17 @@ const prompt = buildAiImplementationPrompt({
   flowName: cartTpl.name,
   triggerEvent: cartTpl.triggerEvent,
   webhookUrl: "https://app.nebula.com/api/public/mailmkt/flow-123",
-  webhookSecret: "mmkt_abc",
   variables: vars,
   context: "abandoned_cart",
 });
-assert.equal(prompt.includes("mmkt_abc"), true);
 assert.equal(prompt.includes("checkout_url"), true);
+// A integração nunca deve inserir uma credencial recebida em instruções ou código.
+const credentialSafety = { webhookUrl: "https://example.com/api/public/mailmkt/flow-123", webhookSecret: "test-only-private-value", variables: vars };
+const safeSnippets = buildCodeSnippets(credentialSafety);
+const safePrompt = buildAiImplementationPrompt({ ...credentialSafety, flowName: "Fluxo", triggerEvent: "custom.event", context: "checkout" });
+for (const output of [safeSnippets.fetchSnippet, safeSnippets.workerSnippet, safeSnippets.curlSnippet, safePrompt]) {
+  assert.equal(output.includes(credentialSafety.webhookSecret), false);
+  assert.equal(output.includes("MAILMKT_WEBHOOK_SECRET"), true);
+}
 
 console.log("mailmkt: ok");

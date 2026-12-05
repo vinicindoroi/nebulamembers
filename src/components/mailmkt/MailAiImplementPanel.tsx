@@ -6,8 +6,6 @@ import {
   Check,
   Code2,
   Copy,
-  Eye,
-  EyeOff,
   Loader2,
   Play,
   RefreshCw,
@@ -66,7 +64,6 @@ export function MailAiImplementPanel({
   const [context, setContext] = useState<IntegrationContext>("checkout");
   const [extraNotes, setExtraNotes] = useState("");
   const [snippetTab, setSnippetTab] = useState<"fetch" | "worker" | "curl">("fetch");
-  const [showSecret, setShowSecret] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
   const [showTechnical, setShowTechnical] = useState(false);
@@ -76,7 +73,7 @@ export function MailAiImplementPanel({
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [webhookResponse, setWebhookResponse] = useState<string | null>(null);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://seu-app.com";
+  const origin = "https://nebulamembers.online";
   const webhookUrl = activeFlow ? `${origin}/api/public/mailmkt/${activeFlow.id}` : "";
 
   const variables = useMemo(
@@ -88,10 +85,9 @@ export function MailAiImplementPanel({
     () =>
       buildCodeSnippets({
         webhookUrl: webhookUrl || `${origin}/api/public/mailmkt/<FLOW_ID>`,
-        webhookSecret: webhookSecret || "<WEBHOOK_SECRET>",
         variables,
       }),
-    [webhookUrl, webhookSecret, variables, origin],
+    [webhookUrl, variables, origin],
   );
 
   const aiPrompt = useMemo(
@@ -101,13 +97,12 @@ export function MailAiImplementPanel({
             flowName: activeFlow.name,
             triggerEvent: activeFlow.trigger_event,
             webhookUrl,
-            webhookSecret: webhookSecret || "<WEBHOOK_SECRET>",
             variables,
             context,
             extraNotes,
           })
         : "",
-    [activeFlow, webhookUrl, webhookSecret, variables, context, extraNotes],
+    [activeFlow, webhookUrl, variables, context, extraNotes],
   );
 
   useEffect(() => {
@@ -167,7 +162,7 @@ export function MailAiImplementPanel({
       <section className="border-b border-border py-6 sm:py-8">
         <div className="mb-5 flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">1</span>
-          <h2 className="text-lg font-semibold">Conecte ao seu site</h2>
+          <h2 className="text-lg font-semibold">Disparar por webhook</h2>
         </div>
         {!activeFlow ? <p className="text-sm text-muted-foreground sm:pl-11">Escolha um fluxo abaixo ou crie um em Fluxos de E-mail.</p> : (
           <div className="space-y-4 sm:pl-11">
@@ -187,7 +182,20 @@ export function MailAiImplementPanel({
                 </Select>
               </div>
             </div>
-            <p className="text-sm leading-relaxed text-muted-foreground">Copie as instruções e cole na IA que cuida do seu site, como Lovable ou Cursor. Ela fará a conexão com este fluxo.</p>
+            <div className="space-y-2">
+              <Label htmlFor="mail-webhook-url">Webhook deste fluxo · POST</Label>
+              <div className="flex gap-2">
+                <Input id="mail-webhook-url" readOnly value={webhookUrl} className="min-w-0 font-mono text-xs" />
+                <Button size="icon" variant="outline" title="Copiar endereço" aria-label="Copiar endereço" onClick={() => copyText("url", webhookUrl, "Endereço")}><Copy className="h-4 w-4" /></Button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="border-primary/40 text-primary">Sem IA no disparo</Badge>
+              <Button variant="outline" size="sm" disabled={!webhookSecret} onClick={() => copyText("secret", webhookSecret, "Chave de conexão")}>
+                {copiedKey === "secret" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copiar chave de conexão
+              </Button>
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">Peça à IA do seu outro projeto: “Quando esse evento acontecer, envie os dados do cliente para este webhook”. O MailMKT executa os e-mails que você já escreveu.</p>
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => copyText("prompt", aiPrompt, "Instruções")} className="gap-2">
                 {copiedKey === "prompt" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -197,7 +205,7 @@ export function MailAiImplementPanel({
                 {showPrompt ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />} Ver instruções
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">As instruções incluem sua chave privada. Cole apenas em um projeto confiável, nunca em uma página pública.</p>
+            <p className="text-xs text-muted-foreground">As instruções não incluem a chave. Cadastre-a como segredo MAILMKT_WEBHOOK_SECRET no outro projeto; nunca em código público ou no chat da IA.</p>
             {showPrompt && <div className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="mail-extra">Detalhes do seu site <span className="font-normal text-muted-foreground">(opcional)</span></Label>
@@ -215,6 +223,7 @@ export function MailAiImplementPanel({
           <h2 className="text-lg font-semibold">Ative quando estiver pronto</h2>
         </div>
         <div className="space-y-4 sm:pl-11">
+          <p className="text-xs leading-relaxed text-muted-foreground">Os disparos não chamam IA do Lovable. O envio usa sua conta Resend; limites do plano, hospedagem e uso do Lovable Cloud podem gerar custos.</p>
           <p className="text-sm text-muted-foreground">Escreva os e-mails em Fluxos de E-mail, conecte seu site e configure o remetente na aba Conexão Resend antes de ativar.</p>
           {activeFlow && <div className="flex flex-wrap items-center gap-3">
             <Badge variant="outline" className={activeFlow.active ? "border-primary/40 text-primary" : "border-warning/40 text-warning"}>{activeFlow.active ? "Fluxo ativo" : "Fluxo pausado"}</Badge>
@@ -234,22 +243,7 @@ export function MailAiImplementPanel({
         {showTechnical && <div className="mt-5 grid min-w-0 gap-6 lg:grid-cols-2">
           <div className="min-w-0 space-y-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold"><Webhook className="h-4 w-4 text-primary" /> Conexão manual</h3>
-            <div className="space-y-2">
-              <Label htmlFor="mail-webhook-url">Endereço de envio (POST)</Label>
-              <div className="flex gap-2">
-                <Input id="mail-webhook-url" readOnly value={webhookUrl} className="min-w-0 font-mono text-xs" />
-                <Button size="icon" variant="outline" title="Copiar endereço" aria-label="Copiar endereço" onClick={() => copyText("url", webhookUrl, "Endereço")}><Copy className="h-4 w-4" /></Button>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="mail-webhook-secret">Chave privada (x-mailmkt-secret)</Label>
-              <div className="flex gap-2">
-                <Input id="mail-webhook-secret" readOnly type={showSecret ? "text" : "password"} value={webhookSecret} className="min-w-0 font-mono text-xs" />
-                <Button size="icon" variant="outline" title={showSecret ? "Ocultar chave" : "Mostrar chave"} aria-label={showSecret ? "Ocultar chave" : "Mostrar chave"} onClick={() => setShowSecret(!showSecret)}>{showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</Button>
-                <Button size="icon" variant="outline" title="Copiar chave" aria-label="Copiar chave" onClick={() => copyText("secret", webhookSecret, "Chave")}><Copy className="h-4 w-4" /></Button>
-              </div>
-              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onRegenerateSecret}><RefreshCw className="h-3.5 w-3.5" /> Gerar nova chave</Button>
-            </div>
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onRegenerateSecret}><RefreshCw className="h-3.5 w-3.5" /> Gerar nova chave</Button>
             <div className="flex flex-wrap items-center gap-1">
               {([{ id: "fetch", label: "JavaScript" }, { id: "worker", label: "Servidor / API" }, { id: "curl", label: "cURL" }] as const).map((tab) => <Button key={tab.id} variant={snippetTab === tab.id ? "secondary" : "ghost"} size="sm" aria-pressed={snippetTab === tab.id} onClick={() => setSnippetTab(tab.id)}>{tab.label}</Button>)}
               <Button variant="ghost" size="icon" title="Copiar código" aria-label="Copiar código" onClick={() => copyText("snippet", selectedSnippet, "Código")}><Code2 className="h-4 w-4" /></Button>

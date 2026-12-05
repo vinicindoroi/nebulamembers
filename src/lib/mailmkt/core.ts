@@ -577,34 +577,37 @@ export function buildSamplePayload(variables: string[]): Record<string, string> 
 
 export function buildCodeSnippets(params: {
   webhookUrl: string;
-  webhookSecret: string;
   variables: string[];
 }) {
   const sample = buildSamplePayload(params.variables);
   const bodyPretty = JSON.stringify(sample, null, 2);
 
-  const fetchSnippet = `// Dispare este fluxo MailMKT de qualquer frontend, API ou Edge Function
-await fetch("${params.webhookUrl}", {
+  const fetchSnippet = `// Execute somente no servidor, com a chave cadastrada nos segredos do projeto
+const secret = process.env["MAILMKT_WEBHOOK_SECRET"];
+if (!secret) throw new Error("Configure MAILMKT_WEBHOOK_SECRET");
+const response = await fetch("${params.webhookUrl}", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "x-mailmkt-secret": "${params.webhookSecret}"
+    "x-mailmkt-secret": secret
   },
   body: JSON.stringify(${bodyPretty.replace(/\n/g, "\n  ")})
 });`;
 
   const curlSnippet = `curl -X POST "${params.webhookUrl}" \\
   -H "Content-Type: application/json" \\
-  -H "x-mailmkt-secret: ${params.webhookSecret}" \\
+  -H "x-mailmkt-secret: $MAILMKT_WEBHOOK_SECRET" \\
   -d '${JSON.stringify(sample)}'`;
 
   const workerSnippet = `// Exemplo para Cloudflare Worker / Next.js Route / Backend Node
 export async function triggerMailMktFlow(customer: { email: string; nome?: string; [k: string]: unknown }) {
+  const secret = process.env["MAILMKT_WEBHOOK_SECRET"];
+  if (!secret) throw new Error("Configure MAILMKT_WEBHOOK_SECRET");
   const res = await fetch("${params.webhookUrl}", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-mailmkt-secret": process.env.MAILMKT_WEBHOOK_SECRET || "${params.webhookSecret}",
+      "x-mailmkt-secret": secret,
     },
     body: JSON.stringify(customer),
   });
@@ -619,7 +622,6 @@ export function buildAiImplementationPrompt(params: {
   flowName: string;
   triggerEvent: string;
   webhookUrl: string;
-  webhookSecret: string;
   variables: string[];
   context: IntegrationContext;
   extraNotes?: string;
@@ -627,11 +629,11 @@ export function buildAiImplementationPrompt(params: {
   const sample = buildSamplePayload(params.variables);
   const contextInstructions: Record<IntegrationContext, string> = {
     landing:
-      "Conecte no evento de envio do formulário de captura de lead (input de e-mail/nome). Ao usuário submeter o formulário com sucesso, dispare um POST em segundo plano (ou via backend/API route para não expor a chave secreta no client, usando `MAILMKT_WEBHOOK_SECRET` no .env) enviando o e-mail e nome preenchidos.",
+      "Quando o formulário for enviado com sucesso, envie o e-mail e nome do cliente por POST a partir do servidor ou de uma automação privada.",
     checkout:
       "Conecte logo após a confirmação de pagamento aprovado (ex: webhook `checkout.session.completed` da Stripe ou callback de aprovação do gateway). Extraia `email`, `nome`, `produto` e `valor` do pedido e envie o POST autenticado.",
     abandoned_cart:
-      "Conecte assim que o usuário preencher o e-mail no passo 1 do checkout (ou quando `checkout.session.expired` ocorrer). Envie `email`, `nome`, `produto` e `checkout_url` para que o fluxo de recuperação dispare na hora programada.",
+      "Conecte quando o checkout confirmar o abandono do carrinho (por exemplo, `checkout.session.expired`), nunca apenas porque o cliente começou a preencher o formulário. Envie `email`, `nome`, `produto` e `checkout_url` para que o fluxo de recuperação dispare na hora programada.",
     saas_onboarding:
       "Conecte no hook/evento de criação de nova conta (signup). Assim que o usuário confirmar o cadastro, dispare o POST para iniciar a sequência de onboarding.",
     n8n_generic:
@@ -648,7 +650,9 @@ ${contextInstructions[params.context]}${params.extraNotes?.trim() ? `\nObservaç
 - **URL:** \`${params.webhookUrl}\`
 - **Headers:**
   - \`Content-Type: application/json\`
-  - \`x-mailmkt-secret: ${params.webhookSecret}\` (se este código rodar no frontend público e houver backend disponível, prefira guardar o secret na variável de ambiente \`MAILMKT_WEBHOOK_SECRET\` no servidor e fazer proxy por uma rota interna; se for site estático/webhook server-to-server, envie direto).
+  - \`x-mailmkt-secret\`: valor do segredo \`MAILMKT_WEBHOOK_SECRET\` cadastrado no projeto de origem.
+- Solicite a chave por um formulário seguro de segredos. Não peça a chave no chat, não escreva o valor no código e não o registre em logs.
+- Faça a chamada apenas no servidor ou numa automação privada; nunca no navegador e nunca com a chave na URL.
 
 ### 3. Payload JSON esperado
 \`\`\`json
@@ -656,7 +660,10 @@ ${JSON.stringify(sample, null, 2)}
 \`\`\`
 
 ### 4. Regras de implementação
-- Nunca bloqueie a navegação/UI do usuário caso o webhook demore ou falhe: faça a chamada de forma assíncrona com \`try/catch\` tratando falhas silenciosamente com log.
+- Não use modelos de IA nem a API de IA do Lovable para disparar: faça apenas a requisição HTTP; o MailMKT usa o fluxo salvo e a conta Resend configurada.
+- Verifique se o fluxo está ativo e se o remetente Resend está configurado. A escolha do evento nesta instrução não conecta o site automaticamente.
+- O envio e a hospedagem estão sujeitos aos limites e custos dos respectivos serviços; não prometa custo total zero.
+- Não bloqueie a navegação; trate falhas no servidor sem registrar headers de autenticação.
 - Garanta que \`email\` seja válido e em minúsculo antes de enviar.
 - Retorne um log claro no servidor caso o status HTTP seja diferente de \`2xx\`.
 - Após implementar, me mostre exatamente em quais arquivos você conectou o disparo e como testar.`;
