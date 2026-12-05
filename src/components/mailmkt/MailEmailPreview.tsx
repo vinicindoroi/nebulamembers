@@ -85,11 +85,9 @@ export function MailEmailPreview(props: MailEmailPreviewProps) {
           {subjectResolved}
         </div>
 
-        <iframe
+        <SwapFrame
           title="Prévia do corpo do e-mail"
-          sandbox=""
-          referrerPolicy="no-referrer"
-          srcDoc={documentHtml}
+          html={documentHtml}
           className="w-full h-[210px] rounded-lg border border-border bg-white"
         />
 
@@ -153,11 +151,9 @@ export function MailEmailPreview(props: MailEmailPreviewProps) {
               </header>
 
               <div className="mail-preview-sheet">
-                <iframe
+                <SwapFrame
                   title="Prévia ampliada do e-mail"
-                  sandbox=""
-                  referrerPolicy="no-referrer"
-                  srcDoc={documentHtml}
+                  html={documentHtml}
                   className={device === "mobile" ? "is-mobile" : ""}
                 />
               </div>
@@ -170,5 +166,38 @@ export function MailEmailPreview(props: MailEmailPreviewProps) {
           document.body,
         )}
     </>
+  );
+}
+
+// Loads each new preview in a hidden frame and swaps it in once ready, so typing never flashes white.
+function SwapFrame({ html, title, className, style }: { html: string; title: string; className?: string; style?: import("react").CSSProperties }) {
+  const [frames, setFrames] = useState<[string, string]>(() => [html, ""]);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    setFrames((prev) => {
+      if (prev[active] === html) return prev;
+      const copy: [string, string] = [prev[0], prev[1]];
+      copy[active === 0 ? 1 : 0] = html;
+      return copy;
+    });
+  }, [html, active]);
+  return (
+    <div style={{ display: "contents" }}>
+      {[0, 1].map((i) => (
+        <iframe
+          key={i}
+          title={title}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          aria-hidden={i !== active}
+          srcDoc={frames[i]}
+          className={className}
+          style={i === active ? style : { ...style, position: "absolute", left: -99999, top: 0, visibility: "hidden", pointerEvents: "none" }}
+          onLoad={() => {
+            if (i !== active && frames[i] === html) setActive(i);
+          }}
+        />
+      ))}
+    </div>
   );
 }
