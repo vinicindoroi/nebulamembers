@@ -4,7 +4,6 @@ import {
   ReactFlow,
   Background,
   BackgroundVariant,
-  Controls,
   Handle,
   Position,
   addEdge,
@@ -37,9 +36,14 @@ import {
   Minimize2,
   PanelRightClose,
   PanelRightOpen,
+  ZoomIn,
+  ZoomOut,
+  Scan,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CanvasDock } from "@/components/funnels/CanvasDock";
+import { EmailBodyStudio } from "./EmailBodyStudio";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -116,9 +120,10 @@ function EmailNode({ data, selected }: NodeProps) {
         </span>
       </div>
       <div className="text-sm font-semibold text-foreground truncate">{d.label || "E-mail"}</div>
-      <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+      <div className="text-[11px] text-muted-foreground mt-2 truncate">
         {d.subject || "(sem assunto)"}
       </div>
+      <div className="mail-node-excerpt text-[10px] text-muted-foreground/70 mt-2 border-t border-border/60 pt-2 truncate">{(d.body || "Mensagem vazia").replace(/<[^>]*>/g, " ")}</div>
       <Handle
         type="source"
         position={Position.Bottom}
@@ -263,7 +268,9 @@ function InnerMailFlowCanvas({
   const [dirty, setDirty] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
-  const { fitView } = useReactFlow();
+  const [bodyStudioOpen, setBodyStudioOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
 
   // Sync when switching selected flow
   useEffect(() => {
@@ -275,6 +282,8 @@ function InnerMailFlowCanvas({
     setSelectedNodeId(flow.nodes?.[1]?.id ?? flow.nodes?.[0]?.id ?? null);
     setDirty(false);
     setShowPreview(false);
+    setBodyStudioOpen(false);
+    requestAnimationFrame(() => void fitView({ padding: 0.22, maxZoom: 1 }));
   }, [flow.id, setNodes, setEdges]);
 
   const selectedNode = useMemo(
@@ -320,7 +329,7 @@ function InnerMailFlowCanvas({
     // Find lowest node or selected node to attach below
     const anchor = selectedNode ?? nodes[nodes.length - 1];
     const x = anchor ? anchor.position.x : 240;
-    const y = anchor ? anchor.position.y + 145 : 160;
+    const y = anchor ? anchor.position.y + 185 : 160;
 
     const data: Record<string, unknown> =
       kind === "email"
@@ -395,7 +404,7 @@ function InnerMailFlowCanvas({
       const node = nodes.find((n) => n.id === curr.id);
       if (!node) continue;
       ordered.push(node);
-      posMap.set(curr.id, { x: 240 + curr.lane * 290, y: 40 + curr.depth * 140 });
+      posMap.set(curr.id, { x: 240 + curr.lane * 290, y: 40 + curr.depth * 185 });
 
       const outs = edges.filter((e) => e.source === curr.id);
       outs.forEach((e, idx) => {
@@ -404,11 +413,11 @@ function InnerMailFlowCanvas({
       });
     }
 
-    let orphanY = 40 + ordered.length * 140;
+    let orphanY = 40 + ordered.length * 185;
     nodes.forEach((n) => {
       if (!posMap.has(n.id)) {
         posMap.set(n.id, { x: 560, y: orphanY });
-        orphanY += 130;
+        orphanY += 185;
       }
     });
 
@@ -498,9 +507,6 @@ function InnerMailFlowCanvas({
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => addBlock("condition")}>
             <GitBranch className="h-3.5 w-3.5 text-primary" /> Condição
           </Button>
-          <Button variant="ghost" size="sm" className="h-8 text-xs gap-1.5" onClick={() => { autoLayout(); requestAnimationFrame(() => void fitView({ padding: 0.18, maxZoom: 1.1, duration: 250 })); }} title="Organizar blocos">
-            <LayoutGrid className="h-3.5 w-3.5" /> Organizar
-          </Button>
           <Button
             size="sm"
             onClick={handleSave}
@@ -536,23 +542,33 @@ function InnerMailFlowCanvas({
               if (changes.some((c) => c.type === "remove")) setDirty(true);
             }}
             onConnect={onConnect}
-            onNodeClick={(_e, node) => setSelectedNodeId(node.id)}
+            onNodeClick={(_e, node) => { setSelectedNodeId(node.id); setShowPreview(false); setInspectorOpen(true); }}
+            onMove={(_event, viewport) => setZoom(viewport.zoom)}
             nodeTypes={nodeTypes}
             fitView
-            fitViewOptions={{ padding: 0.18, maxZoom: 1.1 }}
+            fitViewOptions={{ padding: 0.22, maxZoom: 1 }}
             minZoom={0.25}
             maxZoom={1.75}
             colorMode="dark"
-            defaultEdgeOptions={{ style: { stroke: "var(--primary)", strokeWidth: 2 } }}
+            defaultEdgeOptions={{ type: "smoothstep", style: { stroke: "var(--primary)", strokeWidth: 2 } }}
             proOptions={{ hideAttribution: true }}
             deleteKeyCode={["Backspace", "Delete"]}
           >
             <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--mail-grid)" />
-            <Controls className="!bg-card !border-border !rounded-lg [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground hover:[&>button]:!bg-muted" />
+
           </ReactFlow>
 
+          <div className="mail-canvas-navigation absolute bottom-4 right-4 z-10 flex items-center gap-3">
+            <span className="text-[10px] font-mono text-muted-foreground tabular-nums">{Math.round(zoom * 100)}%</span>
+            <CanvasDock label="Navegação do fluxo" className="mail-canvas-dock">
+              <Button variant="ghost" size="icon" title="Diminuir zoom" aria-label="Diminuir zoom" onClick={() => void zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" title="Ajustar à tela" aria-label="Ajustar à tela" onClick={() => void fitView({ padding: 0.22, maxZoom: 1, duration: 200 })}><Scan className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" title="Aumentar zoom" aria-label="Aumentar zoom" onClick={() => void zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" title="Organizar blocos" aria-label="Organizar blocos" onClick={() => { autoLayout(); requestAnimationFrame(() => void fitView({ padding: 0.22, maxZoom: 1, duration: 200 })); }}><LayoutGrid className="h-4 w-4" /></Button>
+            </CanvasDock>
+          </div>
           {/* Quick test flow bar floating bottom left */}
-          <div className="absolute bottom-3 left-14 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div className="mail-flow-test absolute bottom-4 left-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
             <div className="pointer-events-auto flex items-center gap-1.5 bg-card/90 backdrop-blur-md border border-border rounded-lg px-2.5 py-1.5 shadow-lg">
               <Input
                 value={testRecipient}
@@ -605,7 +621,7 @@ function InnerMailFlowCanvas({
                       ? "Espera"
                       : "Condição"}
                   </Badge>
-                  <span className="text-xs font-mono text-muted-foreground">{selectedNode.id}</span>
+                  <span className="text-xs font-semibold text-foreground truncate max-w-[170px]">{String(selectedNode.data["label"] || "Etapa")}</span>
                 </div>
                 {selectedNode.type !== "trigger" && (
                   <Button
@@ -778,6 +794,7 @@ function InnerMailFlowCanvas({
                 const d = selectedNode.data as EmailNodeData;
                 return (
                   <div className="space-y-3">
+                    <Button variant="outline" className="w-full justify-between border-primary/30 text-primary" onClick={() => setBodyStudioOpen(true)}><span className="flex items-center gap-2"><Code2 className="h-4 w-4" />Construir e-mail · Texto / HTML</span><Maximize2 className="h-3.5 w-3.5" /></Button>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1 p-0.5 rounded-lg border border-border bg-background/40">
                         <Button variant="ghost"
@@ -875,6 +892,7 @@ function InnerMailFlowCanvas({
                             </div>
                           </div>
                           <Textarea
+                            aria-label={d.bodyMode === "html" ? "Código HTML" : "Corpo do E-mail"}
                             value={d.body || ""}
                             onChange={(e) => updateSelectedData({ body: e.target.value })}
                             rows={d.bodyMode === "html" ? 8 : 6}
@@ -955,6 +973,7 @@ function InnerMailFlowCanvas({
           )}
         </div>
       </div>
+      {bodyStudioOpen && selectedNode?.type === "email" && <EmailBodyStudio data={selectedNode.data as EmailNodeData} onApply={updateSelectedData} onClose={() => setBodyStudioOpen(false)} />}
     </div>
   );
   return expanded ? createPortal(editor, document.body) : editor;

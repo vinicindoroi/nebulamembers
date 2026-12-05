@@ -36,3 +36,4 @@
 - [x] Acelerar drill-down de conjuntos/anúncios usando somente as contas do item selecionado
 
 - [x] Ampliar canvas MailMKT e alinhar painéis, blocos e controles ao branding Nebula
+- [x] Ampliar edição HTML com prévia ao vivo e refinar o canvas MailMKT

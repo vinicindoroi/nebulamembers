@@ -35,6 +35,15 @@ assert.equal(rendered.html.includes("<script>alert(1)</script>"), false);
 assert.equal(rendered.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"), true);
 assert.equal(rendered.html.includes("https://nebula.com/go?u=42"), true);
 
+// HTML authored by the member keeps its structure and recipient variables.
+const customHtml = renderEmailHtml({
+  bodyMode: "html",
+  body: '<table><tr><td><h1>Olá {{nome|cliente}}</h1><a href="{{checkout_url}}">Acessar</a></td></tr></table>',
+  vars: { nome: "Ana", checkout_url: "https://nebulamembers.online" },
+});
+assert.equal(customHtml.html, '<table><tr><td><h1>Olá Ana</h1><a href="https://nebulamembers.online">Acessar</a></td></tr></table>');
+assert.equal(customHtml.text, "Olá Ana Acessar");
+
 // 3. Conversão de delays
 assert.equal(delayToMs(15, "minutes"), 15 * 60_000);
 assert.equal(delayToMs(2, "hours"), 2 * 3_600_000);
