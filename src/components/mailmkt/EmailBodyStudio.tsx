@@ -16,7 +16,13 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { escapeHtml, renderEmailHtml, type EmailNodeData } from "@/lib/mailmkt/core";
+import {
+  escapeHtml,
+  looksLikeHtmlDocument,
+  renderEmailHtml,
+  unescapeHtmlIfEscaped,
+  type EmailNodeData,
+} from "@/lib/mailmkt/core";
 import {
   buildVariableChoices,
   type FlowCustomVariable,
@@ -115,11 +121,26 @@ function buildPreviewDocument(source: string, selected: number | null) {
   return serializeHtml(doc);
 }
 
-function initialHtmlFromData(data: EmailNodeData): string {
-  if (data.bodyMode === "html" && data.body.trim()) {
-    return data.body;
+function recoverEscapedHtml(raw: string): string {
+  const unescaped = unescapeHtmlIfEscaped(raw);
+  if (unescaped !== raw) return unescaped;
+  // Recover when an escaped HTML document was previously wrapped in a visual <p>
+  if (/&lt;(?:!doctype|html)\b/i.test(raw) && /&lt;\/html&gt;/i.test(raw)) {
+    const parsed = parseHtml(raw);
+    const bodyText = parsed.body.textContent?.trim() ?? "";
+    if (/^<!doctype\s+html/i.test(bodyText) || /^<html[\s>]/i.test(bodyText)) {
+      return bodyText;
+    }
   }
-  if (!data.body.trim() && !data.ctaLabel?.trim()) {
+  return raw;
+}
+
+function initialHtmlFromData(data: EmailNodeData): string {
+  const candidate = recoverEscapedHtml(data.body ?? "");
+  if ((data.bodyMode === "html" || looksLikeHtmlDocument(candidate)) && candidate.trim()) {
+    return candidate;
+  }
+  if (!candidate.trim() && !data.ctaLabel?.trim()) {
     return STARTER_HTML;
   }
   const vars: Record<string, string> = {};
@@ -992,7 +1013,8 @@ export function EmailBodyStudio({
                 spellCheck={false}
                 value={draft}
                 onChange={(e) => {
-                  setDraft(e.target.value);
+                  const next = recoverEscapedHtml(e.target.value);
+                  setDraft(next);
                   setSelected(null);
                   setError("");
                 }}

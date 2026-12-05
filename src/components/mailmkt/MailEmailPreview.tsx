@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, Monitor, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { interpolateTemplate, renderEmailHtml } from "@/lib/mailmkt/core";
+import { interpolateTemplate, looksLikeHtmlDocument, renderEmailHtml } from "@/lib/mailmkt/core";
 
 interface MailEmailPreviewProps {
   subject: string;
@@ -15,23 +15,25 @@ interface MailEmailPreviewProps {
 }
 
 function buildDocument(props: MailEmailPreviewProps) {
+  const effectiveMode =
+    props.bodyMode === "html" || looksLikeHtmlDocument(props.body) ? "html" : "visual";
   const effectiveBody =
     props.body.trim() ||
-    (props.bodyMode === "html" ? "<p style=\"color:#334155\">O conteúdo do e-mail aparece aqui.</p>" : "O conteúdo do e-mail aparece aqui.");
+    (effectiveMode === "html" ? "<p style=\"color:#334155\">O conteúdo do e-mail aparece aqui.</p>" : "O conteúdo do e-mail aparece aqui.");
 
   const { html } = renderEmailHtml({
     body: effectiveBody,
-    bodyMode: props.bodyMode,
+    bodyMode: effectiveMode,
     preheader: props.preheader,
     ctaLabel: props.ctaLabel,
     ctaUrl: props.ctaUrl,
     vars: props.previewVars,
   });
 
-  if (props.bodyMode === "html" && /<html[\s>]/i.test(html)) {
+  if (effectiveMode === "html" && /<html[\s>]/i.test(html)) {
     return html;
   }
-  if (props.bodyMode === "html") {
+  if (effectiveMode === "html") {
     return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;margin:20px;color:#1e293b;background:#ffffff;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`;
   }
   return html;

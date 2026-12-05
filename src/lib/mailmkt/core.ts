@@ -129,6 +129,32 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export function looksLikeHtmlDocument(raw: string): boolean {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return false;
+  if (/^<!doctype\s+html/i.test(trimmed) || /^<html[\s>]/i.test(trimmed)) return true;
+  return /<\/?(?:html|head|body|table|tbody|tr|td|th|div|section|article|header|footer|p|h[1-6]|a|img|style|strong|ul|ol|li|br)\b[^>]*>/i.test(
+    trimmed,
+  );
+}
+
+export function unescapeHtmlIfEscaped(raw: string): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  if (
+    /^&lt;(?:!doctype|html|head|body|table|div|p|h[1-6]|section)\b/i.test(trimmed) ||
+    /&lt;\/(?:html|body|table|div)&gt;/i.test(trimmed)
+  ) {
+    return trimmed
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, "&");
+  }
+  return raw;
+}
+
 /**
  * Interpolates {{key}} or {{key|fallback}} variables.
  */
@@ -159,17 +185,18 @@ export function renderEmailHtml(params: {
   ctaUrl?: string;
   vars: Record<string, unknown>;
 }): { html: string; text: string } {
-  const mode = params.bodyMode ?? "visual";
+  const normalizedBody = unescapeHtmlIfEscaped(params.body ?? "");
+  const isHtml = params.bodyMode === "html" || looksLikeHtmlDocument(normalizedBody);
   const vars = params.vars ?? {};
   const preheaderText = interpolateTemplate(params.preheader ?? "", vars);
 
-  if (mode === "html") {
-    const html = interpolateTemplate(params.body, vars, { htmlEscape: false });
+  if (isHtml) {
+    const html = interpolateTemplate(normalizedBody, vars, { htmlEscape: false });
     const text = html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     return { html, text };
   }
 
-  const plainBody = interpolateTemplate(params.body, vars, { htmlEscape: false });
+  const plainBody = interpolateTemplate(normalizedBody, vars, { htmlEscape: false });
   const escapedParagraphs = plainBody
     .split(/\n{2,}/)
     .map((p) => p.trim())

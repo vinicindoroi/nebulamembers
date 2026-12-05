@@ -60,6 +60,8 @@ import {
   DELAY_UNIT_LABELS,
   TRIGGER_LABELS,
   formatDelaySummary,
+  looksLikeHtmlDocument,
+  unescapeHtmlIfEscaped,
   type ConditionNodeData,
   type ConditionOperator,
   type DelayNodeData,
@@ -1184,7 +1186,15 @@ function InnerMailFlowCanvas({
                         }}
                         rows={8}
                         value={ed.body || ""}
-                        onChange={(e) => updateSelectedData({ body: e.target.value })}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const maybeUnescaped = unescapeHtmlIfEscaped(raw);
+                          if (looksLikeHtmlDocument(maybeUnescaped)) {
+                            updateSelectedData({ body: maybeUnescaped, bodyMode: "html" });
+                          } else {
+                            updateSelectedData({ body: raw });
+                          }
+                        }}
                         className={ed.bodyMode === "html" ? "font-mono text-[11px]" : ""}
                         placeholder={
                           ed.bodyMode === "html"
@@ -1252,7 +1262,7 @@ function InnerMailFlowCanvas({
                     <MailEmailPreview
                       subject={ed.subject || ""}
                       body={ed.body || ""}
-                      bodyMode={ed.bodyMode === "html" ? "html" : "visual"}
+                      bodyMode={ed.bodyMode === "html" || looksLikeHtmlDocument(ed.body || "") ? "html" : "visual"}
                       preheader={ed.preheader}
                       ctaLabel={ed.ctaLabel}
                       ctaUrl={ed.ctaUrl}
