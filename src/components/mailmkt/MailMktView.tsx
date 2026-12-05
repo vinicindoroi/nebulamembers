@@ -211,7 +211,7 @@ export function MailMktView() {
             onClick={() => setActiveTab("ai")}
             className="h-9 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
           >
-            <Sparkles className="h-3.5 w-3.5" /> Gerar / Implementar com IA
+            <Sparkles className="h-3.5 w-3.5" /> Criar com IA
           </Button>
           <Button
             size="sm"
@@ -266,7 +266,7 @@ export function MailMktView() {
         {(
           [
             { id: "flows", label: "Fluxos de E-mail", icon: Workflow },
-            { id: "ai", label: "Implementação & IA", icon: Bot },
+            { id: "ai", label: "Criar e conectar", icon: Bot },
             { id: "resend", label: "Conexão Resend", icon: KeyRound },
             { id: "logs", label: "Fila & Logs", icon: Mail },
           ] as const

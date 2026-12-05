@@ -37,3 +37,4 @@
 
 - [x] Ampliar canvas MailMKT e alinhar painéis, blocos e controles ao branding Nebula
 - [x] Ampliar edição HTML com prévia ao vivo e refinar o canvas MailMKT
+- [x] Simplificar criação e conexão do MailMKT em três passos, com opções técnicas recolhidas
