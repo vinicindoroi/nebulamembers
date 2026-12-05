@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BookOpen, Copy, Link2, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,25 @@ export function MailPromptPanel({
   const [target, setTarget] = useState<MailPromptTarget>("worker-checkout");
   const prompt = useMemo(() => (flow ? buildFlowImplementationPrompt(flow, notes, target) : ""), [flow, notes, target]);
 
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
+  const copy = () => {
+    void navigator.clipboard.writeText(prompt);
+    toast.success("Prompt copiado! Agora cole na IA do seu projeto.");
+  };
+  const Step = ({ n, title, hint, children }: { n: number; title: string; hint: string; children: ReactNode }) => (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
+      <span className="h-7 w-7 rounded-full bg-primary/15 border border-primary/40 text-primary grid place-items-center text-xs font-bold">{n}</span>
+      <div className="min-w-0 space-y-2">
+        <div>
+          <strong className="block text-sm">{title}</strong>
+          <span className="block text-xs text-muted-foreground">{hint}</span>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {!flow ? (
@@ -35,74 +54,76 @@ export function MailPromptPanel({
           Crie um fluxo na aba <strong>Automações</strong> primeiro para gerar o prompt de implementação.
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold">Prompt de implementação (para colar na IA do seu projeto)</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Copie e cole no Lovable, Cursor, Codex ou Claude do seu site/SaaS. Ele implementa toda a sequência (HTML, esperas, condições e A/B) usando sua própria conta Resend.
-              </p>
-            </div>
-            <Button
-              onClick={() => {
-                void navigator.clipboard.writeText(prompt);
-                toast.success("Prompt copiado!");
-              }}
-              className="gap-1.5 bg-primary text-primary-foreground"
-            >
-              <Copy className="h-4 w-4" /> Copiar prompt completo
-            </Button>
+        <div className="rounded-xl border border-border bg-card p-5 space-y-5 max-w-3xl">
+          <div>
+            <h2 className="text-base font-semibold">Colocar o fluxo pra funcionar</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              3 passos. A IA do seu projeto faz o resto, usando a sua conta Resend.
+            </p>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Onde vai rodar">
-            {([
-              ["worker-checkout", "No Worker do checkout", "Adiciona a sequência ao Worker que já existe"],
-              ["worker-new", "Worker novo só do MailMKT", "Cria um Cloudflare Worker dedicado"],
-              ["generic", "Outro servidor", "Qualquer backend (Lovable, Node etc.)"],
-            ] as const).map(([v, t, d]) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={target === v}
-                onClick={() => setTarget(v)}
-                className={`rounded-lg border p-3 text-left transition-colors ${target === v ? "border-primary bg-primary/10" : "border-border bg-background/50 hover:border-primary/50"}`}
-              >
-                <strong className="block text-xs">{t}</strong>
-                <span className="block text-[11px] text-muted-foreground">{d}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
+          <Step n={1} title="Qual fluxo?" hint="Escolha a sequência de e-mails que você montou.">
             <Select value={flow.id} onValueChange={onSelectFlow}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="max-w-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {flows.map((f) => (
-                  <SelectItem key={f.id} value={f.id}>
-                    {f.name}
-                  </SelectItem>
+                  <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
+          </Step>
+
+          <Step n={2} title="Onde vai rodar?" hint="Na dúvida, use o Worker do checkout que você já tem.">
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Onde vai rodar">
+              {([
+                ["worker-checkout", "Worker do checkout", "Junta com o que já existe"],
+                ["worker-new", "Worker novo", "Um Worker só pros e-mails"],
+                ["generic", "Outro lugar", "Lovable, Node, etc."],
+              ] as const).map(([v, t, d]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={target === v}
+                  onClick={() => setTarget(v)}
+                  className={`rounded-lg border p-3 text-left transition-colors ${target === v ? "border-primary bg-primary/10" : "border-border bg-background/50 hover:border-primary/50"}`}
+                >
+                  <strong className="block text-xs">{t}</strong>
+                  <span className="block text-[11px] text-muted-foreground">{d}</span>
+                </button>
+              ))}
+            </div>
+          </Step>
+
+          <Step n={3} title="Copie e cole na IA do seu projeto" hint="Lovable, Cursor, Claude ou Codex. Ela cria os e-mails, as esperas e as condições.">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={copy} className="gap-1.5 bg-primary text-primary-foreground">
+                <Copy className="h-4 w-4" /> Copiar prompt
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowPrompt((v) => !v)}>
+                {showPrompt ? "Esconder prompt" : "Ver prompt"}
+              </Button>
+            </div>
             <Textarea
-              placeholder="Observação opcional (ex: dispare quando o checkout aprovar o pagamento)"
+              placeholder="Quer dizer algo a mais pra IA? (opcional) Ex: dispare quando o pagamento for aprovado"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               className="text-xs"
             />
-          </div>
-
-          <pre className="max-h-[46vh] overflow-auto rounded-xl border border-border bg-background/70 p-4 text-xs whitespace-pre-wrap leading-relaxed">
-            {prompt}
-          </pre>
+            {showPrompt && (
+              <pre className="max-h-[46vh] overflow-auto rounded-xl border border-border bg-background/70 p-4 text-xs whitespace-pre-wrap leading-relaxed">
+                {prompt}
+              </pre>
+            )}
+          </Step>
         </div>
       )}
 
-      {/* Guia visual estilo Nexo Mail */}
+      <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4">
+        {showGuide ? "Esconder dicas avançadas" : "Dicas avançadas (UTMs e variáveis)"}
+      </button>
+      {showGuide && (
       <section className="rounded-xl border border-border bg-card p-5 space-y-4">
         <div className="flex items-start gap-3">
           <span className="h-9 w-9 rounded-lg bg-primary/15 border border-primary/30 text-primary grid place-items-center shrink-0">
@@ -188,6 +209,7 @@ export function MailPromptPanel({
           </article>
         </div>
       </section>
+      )}
     </div>
   );
 }
