@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -39,11 +39,14 @@ import {
   ZoomIn,
   ZoomOut,
   Scan,
+  Paintbrush,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CanvasDock } from "@/components/funnels/CanvasDock";
 import { EmailBodyStudio } from "./EmailBodyStudio";
+import { MailEmailPreview } from "./MailEmailPreview";
+import { MailVariablePanel, type FlowCustomVariable } from "./MailVariablePanel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -270,6 +273,22 @@ function InnerMailFlowCanvas({
   const [expanded, setExpanded] = useState(false);
   const [bodyStudioOpen, setBodyStudioOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [previewContactName, setPreviewContactName] = useState("Maria Silva");
+  const [previewSampleJson, setPreviewSampleJson] = useState(() =>
+    JSON.stringify(
+      {
+        produto: "Produto Premium",
+        valor: "197,00",
+        checkout_url: "https://seusite.com/checkout",
+        cupom: "VOLTA10",
+      },
+      null,
+      2,
+    ),
+  );
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const insertTargetRef = useRef<"subject" | "body">("body");
   const { fitView, zoomIn, zoomOut } = useReactFlow();
 
   // Sync when switching selected flow
@@ -290,6 +309,78 @@ function InnerMailFlowCanvas({
     () => nodes.find((n) => n.id === selectedNodeId) ?? null,
     [nodes, selectedNodeId],
   );
+
+  const customVariables = useMemo<FlowCustomVariable[]>(() => {
+    const trig = nodes.find((n) => n.type === "trigger");
+    const raw = (trig?.data as Record<string, unknown> | undefined)?.customVariables;
+    return Array.isArray(raw) ? (raw as FlowCustomVariable[]) : [];
+  }, [nodes]);
+
+  const setFlowCustomVariables = (updater: (prev: FlowCustomVariable[]) => FlowCustomVariable[]) => {
+    setNodes((nds) => {
+      const trig = nds.find((n) => n.type === "trigger") ?? nds[0];
+      if (!trig) return nds;
+      const current = Array.isArray((trig.data as Record<string, unknown>).customVariables)
+        ? ((trig.data as Record<string, unknown>).customVariables as FlowCustomVariable[])
+        : [];
+      const next = updater(current);
+      return nds.map((n) =>
+        n.id === trig.id ? { ...n, data: { ...n.data, customVariables: next } } : n,
+      );
+    });
+    setDirty(true);
+  };
+
+  const addCustomVariable = (item: FlowCustomVariable) => {
+    setFlowCustomVariables((prev) =>
+      prev.some((v) => v.name === item.name) ? prev : [...prev, item],
+    );
+    if (item.example) {
+      setPreviewSampleJson((prev) => {
+        try {
+          const parsed = JSON.parse(prev) as Record<string, unknown>;
+          return JSON.stringify({ ...parsed, [item.name]: item.example }, null, 2);
+        } catch {
+          return prev;
+        }
+      });
+    }
+    toast.success(`Variável ${item.name} adicionada ao fluxo!`);
+  };
+
+  const removeCustomVariable = (varName: string) => {
+    setFlowCustomVariables((prev) => prev.filter((v) => v.name !== varName));
+  };
+
+  const previewVars = useMemo<Record<string, unknown>>(() => {
+    let parsed: Record<string, unknown> = {};
+    try {
+      const raw = JSON.parse(previewSampleJson);
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) parsed = raw as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
+    return {
+      nome: previewContactName || "Maria Silva",
+      email: "cliente@exemplo.com",
+      ...parsed,
+    };
+  }, [previewContactName, previewSampleJson]);
+
+  const insertVariableAtCursor = (token: string) => {
+    if (!selectedNode || selectedNode.type !== "email") return;
+    const field = insertTargetRef.current;
+    const el = field === "subject" ? subjectRef.current : bodyRef.current;
+    const currentVal = String((selectedNode.data as Record<string, unknown>)[field] ?? "");
+    const start = el?.selectionStart ?? currentVal.length;
+    const end = el?.selectionEnd ?? start;
+    const nextVal = currentVal.slice(0, start) + token + currentVal.slice(end);
+    updateSelectedData({ [field]: nextVal });
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -695,6 +786,13 @@ function InnerMailFlowCanvas({
                         className="text-xs bg-background/50"
                       />
                     </div>
+                    <MailVariablePanel
+                      customVariables={customVariables}
+                      nodes={nodes as unknown as MailFlowNode[]}
+                      previewVars={previewVars}
+                      onAddVariable={addCustomVariable}
+                      onRemoveVariable={removeCustomVariable}
+                    />
                   </div>
                 );
               })()}
@@ -805,179 +903,209 @@ function InnerMailFlowCanvas({
               {selectedNode.type === "email" && (() => {
                 const d = selectedNode.data as EmailNodeData;
                 return (
-                  <div className="space-y-3">
-                    <Button variant="outline" className="w-full justify-between border-primary/30 text-primary" onClick={() => setBodyStudioOpen(true)}><span className="flex items-center gap-2"><Code2 className="h-4 w-4" />Construir e-mail · Texto / HTML</span><Maximize2 className="h-3.5 w-3.5" /></Button>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1 p-0.5 rounded-lg border border-border bg-background/40">
-                        <Button variant="ghost"
-                          type="button"
-                          onClick={() => updateSelectedData({ bodyMode: "visual" })}
-                          className={`text-[11px] px-2.5 py-1 rounded flex items-center gap-1 ${
-                            d.bodyMode !== "html" ? "bg-primary/15 text-primary font-medium" : "text-muted-foreground"
-                          }`}
-                        >
-                          <FileText className="h-3 w-3" /> Texto Limpo
-                        </Button>
-                        <Button variant="ghost"
-                          type="button"
-                          onClick={() => updateSelectedData({ bodyMode: "html" })}
-                          className={`text-[11px] px-2.5 py-1 rounded flex items-center gap-1 ${
-                            d.bodyMode === "html" ? "bg-primary/15 text-primary font-medium" : "text-muted-foreground"
-                          }`}
-                        >
-                          <Code2 className="h-3 w-3" /> HTML
-                        </Button>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-[11px] gap-1"
-                        onClick={() => setShowPreview(!showPreview)}
-                      >
-                        <Eye className="h-3 w-3" /> {showPreview ? "Editar" : "Prévia"}
-                      </Button>
+                  <div className="space-y-3.5">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Nome do bloco</Label>
+                      <Input
+                        value={d.label || ""}
+                        onChange={(e) => updateSelectedData({ label: e.target.value })}
+                        placeholder="Ex: Boas-vindas"
+                        className="h-8 text-xs bg-background/50"
+                      />
                     </div>
 
-                    {showPreview && emailPreview ? (
-                      <div className="space-y-2">
-                        <div className="text-xs px-2.5 py-1.5 rounded border border-border bg-background/50">
-                          <span className="text-muted-foreground">Assunto: </span>
-                          <span className="font-medium text-foreground">{emailPreview.subject}</span>
-                        </div>
-                        <iframe
-                          title="Prévia do Email"
-                          sandbox=""
-                          srcDoc={emailPreview.html}
-                          className="w-full h-[320px] rounded-lg border border-border bg-background"
-                        />
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Assunto do e-mail</Label>
+                      <Input
+                        ref={subjectRef}
+                        onFocus={() => {
+                          insertTargetRef.current = "subject";
+                        }}
+                        value={d.subject || ""}
+                        onChange={(e) => updateSelectedData({ subject: e.target.value })}
+                        placeholder="Seu carrinho está esperando"
+                        className="h-8 text-xs bg-background/50"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">Formato do corpo</Label>
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg border border-border bg-background/40">
+                        <button
+                          type="button"
+                          onClick={() => updateSelectedData({ bodyMode: "visual" })}
+                          className={`text-xs py-1.5 rounded-md flex items-center justify-center gap-1.5 transition-colors ${
+                            d.bodyMode !== "html"
+                              ? "bg-primary/15 text-primary font-semibold"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          <FileText className="h-3.5 w-3.5" /> Texto
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateSelectedData({ bodyMode: "html" })}
+                          className={`text-xs py-1.5 rounded-md flex items-center justify-center gap-1.5 transition-colors ${
+                            d.bodyMode === "html"
+                              ? "bg-primary/15 text-primary font-semibold"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          <Code2 className="h-3.5 w-3.5" /> HTML
+                        </button>
                       </div>
-                    ) : (
-                      <>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-between border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 h-9 text-xs font-semibold"
+                      onClick={() => setBodyStudioOpen(true)}
+                    >
+                      <span className="flex items-center gap-2">
+                        <Paintbrush className="h-4 w-4" />
+                        Abrir construtor visual / importar HTML
+                      </span>
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    </Button>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">
+                        {d.bodyMode === "html" ? "Código HTML do e-mail" : "Corpo do e-mail"}
+                      </Label>
+                      <Textarea
+                        ref={bodyRef}
+                        onFocus={() => {
+                          insertTargetRef.current = "body";
+                        }}
+                        aria-label={d.bodyMode === "html" ? "Código HTML do e-mail" : "Corpo do e-mail"}
+                        value={d.body || ""}
+                        onChange={(e) => updateSelectedData({ body: e.target.value })}
+                        rows={d.bodyMode === "html" ? 8 : 6}
+                        placeholder={
+                          d.bodyMode === "html"
+                            ? "<h1>Olá, {{nome|cliente}}!</h1>\n<p>Escreva seu HTML ou use o construtor visual acima.</p>"
+                            : "Olá {{nome|tudo bem}}!\n\nEscreva sua mensagem aqui."
+                        }
+                        className={`text-xs bg-background/50 ${d.bodyMode === "html" ? "font-mono leading-relaxed" : ""}`}
+                      />
+                    </div>
+
+                    {d.bodyMode !== "html" && (
+                      <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Título interno do passo</Label>
+                          <Label className="text-xs text-muted-foreground">Botão CTA (opcional)</Label>
                           <Input
-                            value={d.label || ""}
-                            onChange={(e) => updateSelectedData({ label: e.target.value })}
+                            value={d.ctaLabel || ""}
+                            onChange={(e) => updateSelectedData({ ctaLabel: e.target.value })}
+                            placeholder="Ex: Finalizar compra"
                             className="h-8 text-xs bg-background/50"
                           />
                         </div>
-
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Assunto do E-mail</Label>
+                          <Label className="text-xs text-muted-foreground">Link do Botão</Label>
                           <Input
-                            value={d.subject || ""}
-                            onChange={(e) => updateSelectedData({ subject: e.target.value })}
-                            className="h-8 text-xs bg-background/50"
+                            value={d.ctaUrl || ""}
+                            onChange={(e) => updateSelectedData({ ctaUrl: e.target.value })}
+                            placeholder="{{checkout_url|https://...}}"
+                            className="h-8 text-xs font-mono bg-background/50"
                           />
                         </div>
+                      </div>
+                    )}
 
+                    <MailVariablePanel
+                      customVariables={customVariables}
+                      nodes={nodes as unknown as MailFlowNode[]}
+                      previewVars={previewVars}
+                      onAddVariable={addCustomVariable}
+                      onRemoveVariable={removeCustomVariable}
+                      onInsertToken={insertVariableAtCursor}
+                    />
+
+                    <details className="rounded-lg border border-border/60 bg-background/30 p-2.5">
+                      <summary className="cursor-pointer text-[11px] font-semibold text-foreground/90 select-none">
+                        Dados de exemplo para prévia (JSON)
+                      </summary>
+                      <div className="space-y-2 pt-2.5">
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">
-                            Preheader <span className="opacity-60">(subtítulo na caixa de entrada)</span>
-                          </Label>
+                          <Label className="text-[11px] text-muted-foreground">Nome do contato</Label>
+                          <Input
+                            value={previewContactName}
+                            onChange={(e) => setPreviewContactName(e.target.value)}
+                            className="h-7 text-xs bg-background/60"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Variáveis em JSON</Label>
+                          <Textarea
+                            value={previewSampleJson}
+                            onChange={(e) => setPreviewSampleJson(e.target.value)}
+                            rows={6}
+                            className="text-[11px] font-mono bg-background/60"
+                          />
+                        </div>
+                        <p className="text-[10px] text-muted-foreground">
+                          Usado apenas para simular as variáveis na prévia ao vivo abaixo.
+                        </p>
+                      </div>
+                    </details>
+
+                    <MailEmailPreview
+                      subject={d.subject || ""}
+                      body={d.body || ""}
+                      bodyMode={d.bodyMode === "html" ? "html" : "visual"}
+                      preheader={d.preheader}
+                      ctaLabel={d.ctaLabel}
+                      ctaUrl={d.ctaUrl}
+                      previewVars={previewVars}
+                    />
+
+                    <details className="rounded-lg border border-border/60 bg-background/30 p-2.5">
+                      <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground select-none">
+                        Opções avançadas de remetente
+                      </summary>
+                      <div className="space-y-2.5 pt-2.5">
+                        <div className="space-y-1">
+                          <Label className="text-[11px] text-muted-foreground">Preheader</Label>
                           <Input
                             value={d.preheader || ""}
                             onChange={(e) => updateSelectedData({ preheader: e.target.value })}
-                            placeholder="Opcional..."
-                            className="h-8 text-xs bg-background/50"
+                            placeholder="Subtítulo na caixa de entrada"
+                            className="h-8 text-xs bg-background/60"
                           />
                         </div>
-
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">Nome remetente</Label>
+                            <Input
+                              value={d.fromName || ""}
+                              onChange={(e) => updateSelectedData({ fromName: e.target.value })}
+                              placeholder="Ex: Equipe Nebula"
+                              className="h-8 text-xs bg-background/60"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] text-muted-foreground">E-mail remetente</Label>
+                            <Input
+                              value={d.fromEmail || ""}
+                              onChange={(e) => updateSelectedData({ fromEmail: e.target.value })}
+                              placeholder="contato@dominio.com"
+                              className="h-8 text-xs font-mono bg-background/60"
+                            />
+                          </div>
+                        </div>
                         <div className="space-y-1">
-                          <div className="flex flex-wrap items-center justify-between gap-1">
-                            <Label className="text-xs text-muted-foreground">
-                              {d.bodyMode === "html" ? "Código HTML" : "Corpo do E-mail"}
-                            </Label>
-                            <div className="flex flex-wrap gap-1">
-                              {QUICK_VARS.map((v) => (
-                                <Button variant="ghost"
-                                  key={v}
-                                  type="button"
-                                  onClick={() => updateSelectedData({ body: (d.body || "") + (d.body ? " " : "") + v })}
-                                  className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-muted/50 hover:bg-primary/20 text-muted-foreground hover:text-primary transition-colors"
-                                >
-                                  {v}
-                                </Button>
-                              ))}
-                            </div>
-                          </div>
-                          <Textarea
-                            aria-label={d.bodyMode === "html" ? "Código HTML" : "Corpo do E-mail"}
-                            value={d.body || ""}
-                            onChange={(e) => updateSelectedData({ body: e.target.value })}
-                            rows={d.bodyMode === "html" ? 8 : 6}
-                            className={`text-xs bg-background/50 ${d.bodyMode === "html" ? "font-mono" : ""}`}
-                          />
-                        </div>
-
-                        {d.bodyMode !== "html" && (
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="space-y-1">
-                              <Label className="text-xs text-muted-foreground">Botão CTA (opcional)</Label>
-                              <Input
-                                value={d.ctaLabel || ""}
-                                onChange={(e) => updateSelectedData({ ctaLabel: e.target.value })}
-                                placeholder="Ex: Finalizar compra"
-                                className="h-8 text-xs bg-background/50"
-                              />
-                            </div>
-                            <div className="space-y-1">
-                              <Label className="text-xs text-muted-foreground">Link do Botão</Label>
-                              <Input
-                                value={d.ctaUrl || ""}
-                                onChange={(e) => updateSelectedData({ ctaUrl: e.target.value })}
-                                placeholder="{{checkout_url|https://...}}"
-                                className="h-8 text-xs font-mono bg-background/50"
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        <div className="pt-2 border-t border-border/50 flex items-center gap-2">
+                          <Label className="text-[11px] text-muted-foreground">Reply-To</Label>
                           <Input
-                            value={testRecipient}
-                            onChange={(e) => setTestRecipient(e.target.value)}
-                            placeholder="Enviar teste deste e-mail para..."
-                            className="h-8 text-xs bg-background/50"
+                            value={d.replyTo || ""}
+                            onChange={(e) => updateSelectedData({ replyTo: e.target.value })}
+                            placeholder="suporte@dominio.com"
+                            className="h-8 text-xs font-mono bg-background/60"
                           />
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={sendingTest || !testRecipient.trim()}
-                            className="h-8 text-xs gap-1 shrink-0"
-                            onClick={async () => {
-                              setSendingTest(true);
-                              try {
-                                await onSendTestEmail({
-                                  to: testRecipient.trim(),
-                                  subject: d.subject || "Teste MailMKT",
-                                  body: d.body || "Teste",
-                                  bodyMode: d.bodyMode === "html" ? "html" : "visual",
-                                  preheader: d.preheader,
-                                  ctaLabel: d.ctaLabel,
-                                  ctaUrl: d.ctaUrl,
-                                  fromName: d.fromName,
-                                  fromEmail: d.fromEmail,
-                                  replyTo: d.replyTo,
-                                  flowId: flow.id,
-                                });
-                                toast.success("E-mail de teste enviado pelo Resend!");
-                              } catch (err) {
-                                toast.error(err instanceof Error ? err.message : "Erro ao enviar teste.");
-                              } finally {
-                                setSendingTest(false);
-                              }
-                            }}
-                          >
-                            {sendingTest ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />}
-                            Testar E-mail
-                          </Button>
                         </div>
-                      </>
-                    )}
+                      </div>
+                    </details>
                   </div>
                 );
               })()}
@@ -985,7 +1113,20 @@ function InnerMailFlowCanvas({
           )}
         </div>
       </div>
-      {bodyStudioOpen && selectedNode?.type === "email" && <EmailBodyStudio data={selectedNode.data as EmailNodeData} onApply={updateSelectedData} onClose={() => setBodyStudioOpen(false)} />}
+      {bodyStudioOpen && selectedNode?.type === "email" && (
+        <EmailBodyStudio
+          data={selectedNode.data as EmailNodeData}
+          nodes={nodes as unknown as MailFlowNode[]}
+          definedVariables={customVariables}
+          previewVars={previewVars}
+          onApply={(patch, added) => {
+            updateSelectedData(patch);
+            for (const item of added) addCustomVariable(item);
+            toast.success("E-mail atualizado no bloco!");
+          }}
+          onClose={() => setBodyStudioOpen(false)}
+        />
+      )}
     </div>
   );
   return expanded ? createPortal(editor, document.body) : editor;
