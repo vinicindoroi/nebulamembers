@@ -156,8 +156,8 @@ export function MailMktView() {
 
   if (data?.needsMigration) {
     return (
-      <div className="max-w-3xl mx-auto rounded-xl border border-amber-500/40 bg-card p-6 space-y-4">
-        <div className="flex items-center gap-2.5 text-amber-400">
+      <div className="max-w-3xl mx-auto rounded-xl border border-warning/40 bg-card p-6 space-y-4">
+        <div className="flex items-center gap-2.5 text-warning">
           <AlertTriangle className="h-5 w-5" />
           <h1 className="text-lg font-semibold">Tabela do MailMKT aguardando migração no Supabase</h1>
         </div>
@@ -181,12 +181,12 @@ export function MailMktView() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="mailmkt-studio space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">MailMKT</h1>
+            <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary"><Mail className="h-5 w-5" /></div><div><span className="block text-[10px] font-semibold text-primary">NEBULA</span><h1 className="text-2xl font-semibold">MailMKT</h1></div></div>
             <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
               BETA
             </Badge>
@@ -194,16 +194,14 @@ export function MailMktView() {
               variant="outline"
               className={
                 config.hasApiKey
-                  ? "border-emerald-500/40 text-emerald-400 text-[10px]"
-                  : "border-amber-500/40 text-amber-400 text-[10px]"
+                  ? "border-primary/40 text-primary text-[10px]"
+                  : "border-warning/40 text-warning text-[10px]"
               }
             >
               {config.hasApiKey ? "Resend Conectado" : "Resend Pendente"}
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Construa fluxos visuais de e-mail, conecte sua API do Resend e integre em qualquer lugar com prompts de IA.
-          </p>
+
         </div>
 
         <div className="flex items-center gap-2">
@@ -226,33 +224,33 @@ export function MailMktView() {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border bg-card p-3.5">
+      <div className="mailmkt-metrics grid grid-cols-2 lg:grid-cols-4 gap-3 border-y border-border py-3">
+        <div className="px-3">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <Workflow className="h-3.5 w-3.5 text-primary" /> Fluxos Ativos
           </div>
-          <div className="text-2xl font-semibold mt-1 tabular-nums">
+          <div className="text-lg font-semibold mt-1 tabular-nums">
             {activeCount} <span className="text-xs font-normal text-muted-foreground">/ {flows.length}</span>
           </div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5">
+        <div className="px-3">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Activity className="h-3.5 w-3.5 text-amber-400" /> Contatos na Fila
+            <Activity className="h-3.5 w-3.5 text-warning" /> Contatos na Fila
           </div>
-          <div className="text-2xl font-semibold mt-1 tabular-nums text-amber-400">{waitingCount}</div>
+          <div className="text-lg font-semibold mt-1 tabular-nums text-warning">{waitingCount}</div>
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-3.5">
+        <div className="px-3">
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> E-mails Entregues
+            <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> E-mails Entregues
           </div>
-          <div className="text-2xl font-semibold mt-1 tabular-nums text-emerald-400">{sentSuccessCount}</div>
+          <div className="text-lg font-semibold mt-1 tabular-nums text-primary">{sentSuccessCount}</div>
         </div>
 
         <div
           onClick={() => setActiveTab("resend")}
-          className="rounded-xl border border-border bg-card p-3.5 cursor-pointer hover:border-primary/50 transition-colors"
+          className="px-3 cursor-pointer transition-colors hover:text-primary"
         >
           <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <KeyRound className="h-3.5 w-3.5 text-primary" /> Integração Resend
@@ -276,7 +274,7 @@ export function MailMktView() {
           const Icon = tab.icon;
           const isCurrent = activeTab === tab.id;
           return (
-            <button
+            <Button variant="ghost"
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
@@ -288,16 +286,16 @@ export function MailMktView() {
             >
               <Icon className="h-3.5 w-3.5" />
               {tab.label}
-            </button>
+            </Button>
           );
         })}
       </div>
 
       {/* Tab Content */}
       {activeTab === "flows" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="mailmkt-workspace">
           {/* Sidebar list of flows */}
-          <div className="lg:col-span-3 rounded-xl border border-border bg-card p-3 space-y-2.5 h-fit">
+          <div className="mailmkt-flow-list p-3 space-y-2.5">
             <div className="flex items-center justify-between px-1 pb-1.5 border-b border-border/50">
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Meus Fluxos ({flows.length})
@@ -346,7 +344,7 @@ export function MailMktView() {
                       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                         <span className="font-mono truncate">{f.trigger_event}</span>
                         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
+                          <Button variant="ghost"
                             type="button"
                             title="Copiar ID"
                             onClick={async (e) => {
@@ -357,8 +355,8 @@ export function MailMktView() {
                             className="p-1 hover:text-foreground"
                           >
                             <Copy className="h-3 w-3" />
-                          </button>
-                          <button
+                          </Button>
+                          <Button variant="ghost"
                             type="button"
                             title="Excluir fluxo"
                             onClick={async (e) => {
@@ -368,10 +366,10 @@ export function MailMktView() {
                               refresh();
                               toast.success("Fluxo excluído.");
                             }}
-                            className="p-1 hover:text-rose-400"
+                            className="p-1 hover:text-destructive"
                           >
                             <Trash2 className="h-3 w-3" />
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -382,7 +380,7 @@ export function MailMktView() {
           </div>
 
           {/* Flow Canvas Editor */}
-          <div className="lg:col-span-9">
+          <div className="min-w-0">
             {selectedFlow ? (
               <MailFlowCanvas
                 flow={selectedFlow}
@@ -421,7 +419,7 @@ export function MailMktView() {
                 }}
               />
             ) : (
-              <div className="rounded-xl border border-border bg-card h-[540px] flex flex-col items-center justify-center text-center p-6 space-y-3">
+              <div className="rounded-lg border border-border bg-card min-h-[640px] flex flex-col items-center justify-center text-center p-6 space-y-3">
                 <div className="h-12 w-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                   <Mail className="h-6 w-6" />
                 </div>
@@ -521,7 +519,7 @@ export function MailMktView() {
           </DialogHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             {FLOW_TEMPLATES.map((tpl) => (
-              <button
+              <Button variant="ghost"
                 key={tpl.id}
                 type="button"
                 disabled={creatingFromTpl}
@@ -535,7 +533,7 @@ export function MailMktView() {
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">{tpl.description}</p>
-              </button>
+              </Button>
             ))}
           </div>
         </DialogContent>

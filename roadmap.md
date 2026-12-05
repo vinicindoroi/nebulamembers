@@ -34,3 +34,5 @@
 - [x] Criar aba Regras Automáticas do Meta com simulação, execução, limites e histórico
 - [x] Adicionar cópia de ID em campanhas, conjuntos e anúncios
 - [x] Acelerar drill-down de conjuntos/anúncios usando somente as contas do item selecionado
+
+- [x] Ampliar canvas MailMKT e alinhar painéis, blocos e controles ao branding Nebula

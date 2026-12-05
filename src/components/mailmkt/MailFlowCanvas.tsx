@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ReactFlow,
@@ -14,6 +15,7 @@ import {
   type Node,
   type NodeProps,
   ReactFlowProvider,
+  useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -31,6 +33,10 @@ import {
   Loader2,
   Code2,
   FileText,
+  Maximize2,
+  Minimize2,
+  PanelRightClose,
+  PanelRightOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -62,24 +68,24 @@ function TriggerNode({ data, selected }: NodeProps) {
   const d = data as TriggerNodeData;
   return (
     <div
-      className={`w-[250px] rounded-xl border bg-card/95 px-3.5 py-3 shadow-lg transition-all ${
-        selected ? "border-emerald-400 ring-2 ring-emerald-400/30" : "border-emerald-500/40 hover:border-emerald-400/70"
+      className={`w-[250px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
+        selected ? "border-primary ring-2 ring-primary/30" : "border-primary/40 hover:border-primary/70"
       }`}
     >
       <div className="flex items-center gap-2 mb-1">
-        <div className="h-6 w-6 rounded-md bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+        <div className="h-6 w-6 rounded-md bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
           <Zap className="h-3.5 w-3.5" />
         </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Gatilho</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">Gatilho</span>
       </div>
-      <div className="text-xs font-semibold text-foreground truncate">{d.label || "Entrada do Fluxo"}</div>
+      <div className="text-sm font-semibold text-foreground truncate">{d.label || "Entrada do Fluxo"}</div>
       <div className="text-[10px] text-muted-foreground mt-0.5 font-mono truncate">
         {d.triggerEvent || "lead.created"}
       </div>
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-3 !h-3 !bg-emerald-400 !border-2 !border-background"
+        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
       />
     </div>
   );
@@ -89,7 +95,7 @@ function EmailNode({ data, selected }: NodeProps) {
   const d = data as EmailNodeData;
   return (
     <div
-      className={`w-[260px] rounded-xl border bg-card/95 px-3.5 py-3 shadow-lg transition-all ${
+      className={`w-[260px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
         selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/60"
       }`}
     >
@@ -109,7 +115,7 @@ function EmailNode({ data, selected }: NodeProps) {
           {d.bodyMode === "html" ? "HTML" : "Visual"}
         </span>
       </div>
-      <div className="text-xs font-semibold text-foreground truncate">{d.label || "E-mail"}</div>
+      <div className="text-sm font-semibold text-foreground truncate">{d.label || "E-mail"}</div>
       <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
         {d.subject || "(sem assunto)"}
       </div>
@@ -126,28 +132,28 @@ function DelayNode({ data, selected }: NodeProps) {
   const d = data as DelayNodeData;
   return (
     <div
-      className={`w-[230px] rounded-xl border bg-card/95 px-3.5 py-3 shadow-lg transition-all ${
-        selected ? "border-amber-400 ring-2 ring-amber-400/30" : "border-amber-500/35 hover:border-amber-400/70"
+      className={`w-[230px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
+        selected ? "border-warning ring-2 ring-warning/30" : "border-warning/35 hover:border-warning/70"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-3 !h-3 !bg-amber-400 !border-2 !border-background"
+        className="!w-3 !h-3 !bg-warning !border-2 !border-background"
       />
       <div className="flex items-center gap-2 mb-1">
-        <div className="h-6 w-6 rounded-md bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+        <div className="h-6 w-6 rounded-md bg-warning/15 border border-warning/30 flex items-center justify-center text-warning">
           <Clock className="h-3.5 w-3.5" />
         </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">Espera</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-warning">Espera</span>
       </div>
-      <div className="text-xs font-semibold text-foreground">
+      <div className="text-sm font-semibold text-foreground">
         Aguardar {formatDelaySummary(d.amount, d.unit)}
       </div>
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!w-3 !h-3 !bg-amber-400 !border-2 !border-background"
+        className="!w-3 !h-3 !bg-warning !border-2 !border-background"
       />
     </div>
   );
@@ -157,46 +163,48 @@ function ConditionNode({ data, selected }: NodeProps) {
   const d = data as ConditionNodeData;
   return (
     <div
-      className={`w-[260px] rounded-xl border bg-card/95 px-3.5 py-3 shadow-lg transition-all ${
-        selected ? "border-violet-400 ring-2 ring-violet-400/30" : "border-violet-500/40 hover:border-violet-400/70"
+      className={`w-[260px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
+        selected ? "border-primary ring-2 ring-primary/30" : "border-primary/40 hover:border-primary/70"
       }`}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!w-3 !h-3 !bg-violet-400 !border-2 !border-background"
+        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
       />
       <div className="flex items-center gap-2 mb-1">
-        <div className="h-6 w-6 rounded-md bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400">
+        <div className="h-6 w-6 rounded-md bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
           <GitBranch className="h-3.5 w-3.5" />
         </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-400">Condição</span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">Condição</span>
       </div>
-      <div className="text-xs font-semibold text-foreground truncate">{d.label || "Verificar variável"}</div>
+      <div className="text-sm font-semibold text-foreground truncate">{d.label || "Verificar variável"}</div>
       <div className="text-[10px] font-mono text-muted-foreground mt-0.5 truncate">
         {`{{${d.variable || "valor"}}}`} {CONDITION_OPERATOR_LABELS[d.operator] ?? d.operator} {d.value || ""}
       </div>
       <div className="flex items-center justify-between text-[9px] font-semibold mt-2 pt-1 border-t border-border/50">
-        <span className="text-emerald-400">SIM</span>
-        <span className="text-rose-400">NÃO</span>
+        <span className="text-primary">SIM</span>
+        <span className="text-destructive">NÃO</span>
       </div>
       <Handle
         type="source"
         id="true"
         position={Position.Bottom}
         style={{ left: "28%" }}
-        className="!w-3 !h-3 !bg-emerald-400 !border-2 !border-background"
+        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
       />
       <Handle
         type="source"
         id="false"
         position={Position.Bottom}
         style={{ left: "72%" }}
-        className="!w-3 !h-3 !bg-rose-400 !border-2 !border-background"
+        className="!w-3 !h-3 !bg-destructive !border-2 !border-background"
       />
     </div>
   );
 }
+
+function WorkflowMark() { return <Zap className="h-3.5 w-3.5 text-primary" />; }
 
 const nodeTypes = {
   trigger: TriggerNode,
@@ -253,6 +261,9 @@ function InnerMailFlowCanvas({
   const [testRecipient, setTestRecipient] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [expanded, setExpanded] = useState(false);
+  const { fitView } = useReactFlow();
 
   // Sync when switching selected flow
   useEffect(() => {
@@ -286,7 +297,7 @@ function InnerMailFlowCanvas({
             id: `e-${Date.now().toString(36)}`,
             animated: true,
             label,
-            style: { stroke: connection.sourceHandle === "false" ? "#fb7185" : "#7ad3d8", strokeWidth: 2 },
+            style: { stroke: connection.sourceHandle === "false" ? "var(--destructive)" : "var(--primary)", strokeWidth: 2 },
           },
           eds,
         ),
@@ -349,7 +360,7 @@ function InnerMailFlowCanvas({
             source: anchor.id,
             target: id,
             animated: true,
-            style: { stroke: "#7ad3d8", strokeWidth: 2 },
+            style: { stroke: "var(--primary)", strokeWidth: 2 },
           },
         ]);
       }
@@ -377,7 +388,8 @@ function InnerMailFlowCanvas({
     const posMap = new Map<string, { x: number; y: number }>();
 
     while (queue.length > 0) {
-      const curr = queue.shift()!;
+      const curr = queue.shift();
+      if (!curr) continue;
       if (visited.has(curr.id)) continue;
       visited.add(curr.id);
       const node = nodes.find((n) => n.id === curr.id);
@@ -443,10 +455,10 @@ function InnerMailFlowCanvas({
     };
   }, [selectedNode]);
 
-  return (
-    <div className="space-y-3">
+  const editor = (
+    <div className={`mail-flow-editor ${expanded ? "is-expanded" : ""}`}>
       {/* Top Action Bar */}
-      <div className="rounded-xl border border-border bg-card p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mail-flow-toolbar border-b border-border bg-card px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
           <Input
             value={name}
@@ -465,12 +477,12 @@ function InnerMailFlowCanvas({
                 setDirty(true);
               }}
             />
-            <span className={active ? "text-emerald-400 font-medium" : "text-muted-foreground"}>
+            <span className={active ? "text-primary font-medium" : "text-muted-foreground"}>
               {active ? "Ativo" : "Pausado"}
             </span>
           </label>
           {dirty && (
-            <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-400">
+            <Badge variant="outline" className="text-[10px] border-warning/40 text-warning">
               Alterações não salvas
             </Badge>
           )}
@@ -481,12 +493,12 @@ function InnerMailFlowCanvas({
             <Plus className="h-3.5 w-3.5 text-primary" /> E-mail
           </Button>
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => addBlock("delay")}>
-            <Clock className="h-3.5 w-3.5 text-amber-400" /> Espera
+            <Clock className="h-3.5 w-3.5 text-warning" /> Espera
           </Button>
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => addBlock("condition")}>
-            <GitBranch className="h-3.5 w-3.5 text-violet-400" /> Condição
+            <GitBranch className="h-3.5 w-3.5 text-primary" /> Condição
           </Button>
-          <Button variant="ghost" size="sm" className="h-8 text-xs gap-1.5" onClick={autoLayout} title="Organizar blocos">
+          <Button variant="ghost" size="sm" className="h-8 text-xs gap-1.5" onClick={() => { autoLayout(); requestAnimationFrame(() => void fitView({ padding: 0.18, maxZoom: 1.1, duration: 250 })); }} title="Organizar blocos">
             <LayoutGrid className="h-3.5 w-3.5" /> Organizar
           </Button>
           <Button
@@ -498,13 +510,20 @@ function InnerMailFlowCanvas({
             {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Salvar Fluxo
           </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" title={inspectorOpen ? "Recolher edição" : "Abrir edição"} aria-label={inspectorOpen ? "Recolher edição" : "Abrir edição"} onClick={() => setInspectorOpen((v) => !v)}>
+            {inspectorOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" title={expanded ? "Sair da tela cheia" : "Tela cheia"} aria-label={expanded ? "Sair da tela cheia" : "Tela cheia"} onClick={() => setExpanded((v) => !v)}>
+            {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </Button>
         </div>
       </div>
 
       {/* Main Split: Visual Flow Canvas + Inspector */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+      <div className={`mail-flow-split ${inspectorOpen ? "" : "inspector-hidden"}`}>
         {/* Canvas */}
-        <div className="xl:col-span-7 rounded-xl border border-border bg-card/60 overflow-hidden h-[560px] relative">
+        <div className="mail-flow-surface relative overflow-hidden" aria-label="Canvas do fluxo">
+          <div className="absolute top-4 left-4 z-10 flex items-center gap-2 pointer-events-none text-xs text-muted-foreground"><WorkflowMark /> <span className="font-semibold text-primary">NEBULA</span><span className="border-l border-border pl-2">{nodes.length} etapas</span></div>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -520,11 +539,15 @@ function InnerMailFlowCanvas({
             onNodeClick={(_e, node) => setSelectedNodeId(node.id)}
             nodeTypes={nodeTypes}
             fitView
-            fitViewOptions={{ padding: 0.25 }}
+            fitViewOptions={{ padding: 0.18, maxZoom: 1.1 }}
+            minZoom={0.25}
+            maxZoom={1.75}
+            colorMode="dark"
+            defaultEdgeOptions={{ style: { stroke: "var(--primary)", strokeWidth: 2 } }}
             proOptions={{ hideAttribution: true }}
             deleteKeyCode={["Backspace", "Delete"]}
           >
-            <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="rgba(122, 211, 216, 0.14)" />
+            <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--mail-grid)" />
             <Controls className="!bg-card !border-border !rounded-lg [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground hover:[&>button]:!bg-muted" />
           </ReactFlow>
 
@@ -555,7 +578,7 @@ function InnerMailFlowCanvas({
                   }
                 }}
               >
-                {sendingTest ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3 text-emerald-400" />}
+                {sendingTest ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3 text-primary" />}
                 Testar Fluxo
               </Button>
             </div>
@@ -563,7 +586,7 @@ function InnerMailFlowCanvas({
         </div>
 
         {/* Inspector Panel */}
-        <div className="xl:col-span-5 rounded-xl border border-border bg-card p-4 h-[560px] overflow-y-auto space-y-4">
+        <div className="mail-flow-inspector bg-card p-4 overflow-y-auto space-y-4" hidden={!inspectorOpen}>
           {!selectedNode ? (
             <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground">
               <Mail className="h-8 w-8 mb-2 opacity-40" />
@@ -589,7 +612,7 @@ function InnerMailFlowCanvas({
                     variant="ghost"
                     size="sm"
                     onClick={deleteSelectedNode}
-                    className="h-7 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 gap-1"
+                    className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Remover
                   </Button>
@@ -757,7 +780,7 @@ function InnerMailFlowCanvas({
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1 p-0.5 rounded-lg border border-border bg-background/40">
-                        <button
+                        <Button variant="ghost"
                           type="button"
                           onClick={() => updateSelectedData({ bodyMode: "visual" })}
                           className={`text-[11px] px-2.5 py-1 rounded flex items-center gap-1 ${
@@ -765,8 +788,8 @@ function InnerMailFlowCanvas({
                           }`}
                         >
                           <FileText className="h-3 w-3" /> Texto Limpo
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="ghost"
                           type="button"
                           onClick={() => updateSelectedData({ bodyMode: "html" })}
                           className={`text-[11px] px-2.5 py-1 rounded flex items-center gap-1 ${
@@ -774,7 +797,7 @@ function InnerMailFlowCanvas({
                           }`}
                         >
                           <Code2 className="h-3 w-3" /> HTML
-                        </button>
+                        </Button>
                       </div>
 
                       <Button
@@ -798,7 +821,7 @@ function InnerMailFlowCanvas({
                           title="Prévia do Email"
                           sandbox=""
                           srcDoc={emailPreview.html}
-                          className="w-full h-[320px] rounded-lg border border-border bg-white"
+                          className="w-full h-[320px] rounded-lg border border-border bg-background"
                         />
                       </div>
                     ) : (
@@ -840,14 +863,14 @@ function InnerMailFlowCanvas({
                             </Label>
                             <div className="flex flex-wrap gap-1">
                               {QUICK_VARS.map((v) => (
-                                <button
+                                <Button variant="ghost"
                                   key={v}
                                   type="button"
                                   onClick={() => updateSelectedData({ body: (d.body || "") + (d.body ? " " : "") + v })}
                                   className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-muted/50 hover:bg-primary/20 text-muted-foreground hover:text-primary transition-colors"
                                 >
                                   {v}
-                                </button>
+                                </Button>
                               ))}
                             </div>
                           </div>
@@ -934,6 +957,7 @@ function InnerMailFlowCanvas({
       </div>
     </div>
   );
+  return expanded ? createPortal(editor, document.body) : editor;
 }
 
 export function MailFlowCanvas(props: MailFlowCanvasProps) {
