@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.mailmkt_flows IS 'MailMKT email automation flows';

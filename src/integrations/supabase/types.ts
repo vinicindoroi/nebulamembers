@@ -1257,6 +1257,259 @@ export type Database = {
           },
         ]
       }
+      mailmkt_configs: {
+        Row: {
+          default_from_email: string
+          default_from_name: string
+          default_reply_to: string
+          resend_api_key: string
+          updated_at: string
+          user_id: string
+          webhook_secret: string
+        }
+        ComputedFields: never
+        Insert: {
+          default_from_email?: string
+          default_from_name?: string
+          default_reply_to?: string
+          resend_api_key?: string
+          updated_at?: string
+          user_id: string
+          webhook_secret?: string
+        }
+        Update: {
+          default_from_email?: string
+          default_from_name?: string
+          default_reply_to?: string
+          resend_api_key?: string
+          updated_at?: string
+          user_id?: string
+          webhook_secret?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mailmkt_configs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_configs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mailmkt_enrollments: {
+        Row: {
+          created_at: string
+          current_node_id: string | null
+          flow_id: string
+          id: string
+          last_error: string | null
+          next_run_at: string
+          recipient_email: string
+          recipient_name: string
+          status: string
+          steps_executed: number
+          updated_at: string
+          user_id: string
+          variables: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_node_id?: string | null
+          flow_id: string
+          id?: string
+          last_error?: string | null
+          next_run_at?: string
+          recipient_email: string
+          recipient_name?: string
+          status?: string
+          steps_executed?: number
+          updated_at?: string
+          user_id: string
+          variables?: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          current_node_id?: string | null
+          flow_id?: string
+          id?: string
+          last_error?: string | null
+          next_run_at?: string
+          recipient_email?: string
+          recipient_name?: string
+          status?: string
+          steps_executed?: number
+          updated_at?: string
+          user_id?: string
+          variables?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mailmkt_enrollments_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "mailmkt_flows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_enrollments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_enrollments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mailmkt_flows: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string
+          edges: NonNullable<Json>
+          id: string
+          name: string
+          nodes: NonNullable<Json>
+          trigger_event: string
+          trigger_type: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          edges?: NonNullable<Json>
+          id?: string
+          name: string
+          nodes?: NonNullable<Json>
+          trigger_event?: string
+          trigger_type?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          edges?: NonNullable<Json>
+          id?: string
+          name?: string
+          nodes?: NonNullable<Json>
+          trigger_event?: string
+          trigger_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mailmkt_flows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_flows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mailmkt_logs: {
+        Row: {
+          enrollment_id: string | null
+          error: string | null
+          flow_id: string | null
+          id: string
+          ok: boolean
+          recipient_email: string
+          resend_id: string | null
+          sent_at: string
+          source: string
+          status_code: number | null
+          step_label: string | null
+          subject: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enrollment_id?: string | null
+          error?: string | null
+          flow_id?: string | null
+          id?: string
+          ok: boolean
+          recipient_email: string
+          resend_id?: string | null
+          sent_at?: string
+          source?: string
+          status_code?: number | null
+          step_label?: string | null
+          subject?: string
+          user_id: string
+        }
+        Update: {
+          enrollment_id?: string | null
+          error?: string | null
+          flow_id?: string | null
+          id?: string
+          ok?: boolean
+          recipient_email?: string
+          resend_id?: string | null
+          sent_at?: string
+          source?: string
+          status_code?: number | null
+          step_label?: string | null
+          subject?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mailmkt_logs_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "mailmkt_enrollments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_logs_flow_id_fkey"
+            columns: ["flow_id"]
+            isOneToOne: false
+            referencedRelation: "mailmkt_flows"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailmkt_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_group_members: {
         Row: {
           created_at: string
