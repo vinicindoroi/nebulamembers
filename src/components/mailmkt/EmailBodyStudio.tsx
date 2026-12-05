@@ -215,30 +215,32 @@ export function EmailBodyStudio({
   }, [onClose]);
 
   const preview = useMemo(() => buildPreviewDocument(draft, selected), [draft, selected]);
-  // Double-buffered preview: the new document loads in a hidden frame and swaps in once ready, avoiding white flashes.
-  const frameRefs = [useRef<HTMLIFrameElement>(null), useRef<HTMLIFrameElement>(null)] as const;
-  const [frames, setFrames] = useState<[string, string]>(() => [preview, ""]);
-  const [activeFrame, setActiveFrame] = useState(0);
-  const pendingFrame = useRef<number | null>(null);
+  // Load the iframe once, then rewrite its document in place: no navigation means no white flash between edits.
+  const [initialPreview] = useState(preview);
+  const frameReady = useRef(false);
   useEffect(() => {
-    if (frames[activeFrame] === preview) return;
-    const next = activeFrame === 0 ? 1 : 0;
-    pendingFrame.current = next;
-    setFrames((prev) => {
-      const copy: [string, string] = [prev[0], prev[1]];
-      copy[next] = preview;
-      return copy;
-    });
+    const frame = iframeRef.current;
+    const doc = frame?.contentDocument;
+    if (!frameReady.current || !doc) return;
+    const win = frame.contentWindow;
+    const x = win?.scrollX ?? 0;
+    const y = win?.scrollY ?? 0;
+    doc.open();
+    doc.write(preview);
+    doc.close();
+    win?.scrollTo(x, y);
+    bindPreviewEvents();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview]);
-  function handleFrameLoad(index: number) {
-    if (index !== pendingFrame.current && !(index === 0 && pendingFrame.current === null)) return;
-    const prevWin = frameRefs[activeFrame].current?.contentWindow;
-    const nextWin = frameRefs[index].current?.contentWindow;
-    if (prevWin && nextWin && index !== activeFrame) nextWin.scrollTo(prevWin.scrollX, prevWin.scrollY);
-    (iframeRef as { current: HTMLIFrameElement | null }).current = frameRefs[index].current;
-    pendingFrame.current = null;
-    setActiveFrame(index);
+  function handleFrameLoad() {
+    if (frameReady.current) return;
+    frameReady.current = true;
+    const doc = iframeRef.current?.contentDocument;
+    if (doc && preview !== initialPreview) {
+      doc.open();
+      doc.write(preview);
+      doc.close();
+    }
     bindPreviewEvents();
   }
 
@@ -663,19 +665,14 @@ export function EmailBodyStudio({
               </div>
             </div>
 
-            {[0, 1].map((i) => (
-              <iframe
-                key={i}
-                ref={frameRefs[i]}
-                title="Área visual do e-mail"
-                aria-hidden={i !== activeFrame}
-                className={device === "mobile" ? "mobile" : ""}
-                style={i === activeFrame ? undefined : { position: "absolute", left: -99999, top: 0, visibility: "hidden", pointerEvents: "none" }}
-                sandbox="allow-same-origin"
-                srcDoc={frames[i]}
-                onLoad={() => handleFrameLoad(i)}
-              />
-            ))}
+            <iframe
+              ref={iframeRef}
+              title="Área visual do e-mail"
+              className={device === "mobile" ? "mobile" : ""}
+              sandbox="allow-same-origin"
+              srcDoc={initialPreview}
+              onLoad={handleFrameLoad}
+            />
           </div>
 
           {/* Right Inspector */}

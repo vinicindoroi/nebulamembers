@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Maximize2, Monitor, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -169,35 +169,38 @@ export function MailEmailPreview(props: MailEmailPreviewProps) {
   );
 }
 
-// Loads each new preview in a hidden frame and swaps it in once ready, so typing never flashes white.
-function SwapFrame({ html, title, className, style }: { html: string; title: string; className?: string; style?: import("react").CSSProperties }) {
-  const [frames, setFrames] = useState<[string, string]>(() => [html, ""]);
-  const [active, setActive] = useState(0);
+// Loads the frame once and rewrites its document in place, so typing never flashes white. Scripts stay blocked.
+function SwapFrame({ html, title, className }: { html: string; title: string; className?: string }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [initial] = useState(html);
+  const ready = useRef(false);
+  const write = (value: string) => {
+    const frame = ref.current;
+    const doc = frame?.contentDocument;
+    if (!doc) return;
+    const x = frame.contentWindow?.scrollX ?? 0;
+    const y = frame.contentWindow?.scrollY ?? 0;
+    doc.open();
+    doc.write(value);
+    doc.close();
+    frame.contentWindow?.scrollTo(x, y);
+  };
   useEffect(() => {
-    setFrames((prev) => {
-      if (prev[active] === html) return prev;
-      const copy: [string, string] = [prev[0], prev[1]];
-      copy[active === 0 ? 1 : 0] = html;
-      return copy;
-    });
-  }, [html, active]);
+    if (ready.current) write(html);
+  }, [html]);
   return (
-    <div style={{ display: "contents" }}>
-      {[0, 1].map((i) => (
-        <iframe
-          key={i}
-          title={title}
-          sandbox=""
-          referrerPolicy="no-referrer"
-          aria-hidden={i !== active}
-          srcDoc={frames[i]}
-          className={className}
-          style={i === active ? style : { ...style, position: "absolute", left: -99999, top: 0, visibility: "hidden", pointerEvents: "none" }}
-          onLoad={() => {
-            if (i !== active && frames[i] === html) setActive(i);
-          }}
-        />
-      ))}
-    </div>
+    <iframe
+      ref={ref}
+      title={title}
+      sandbox="allow-same-origin"
+      referrerPolicy="no-referrer"
+      srcDoc={initial}
+      className={className}
+      onLoad={() => {
+        if (ready.current) return;
+        ready.current = true;
+        if (html !== initial) write(html);
+      }}
+    />
   );
 }
