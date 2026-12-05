@@ -74,6 +74,7 @@ export function MailMktView() {
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
   const [newFlowModalOpen, setNewFlowModalOpen] = useState(false);
   const [creatingFromTpl, setCreatingFromTpl] = useState(false);
+  const [newFlowName, setNewFlowName] = useState("");
   const [savingFlow, setSavingFlow] = useState(false);
 
   const data = stateQuery.data;
@@ -115,7 +116,7 @@ export function MailMktView() {
     try {
       const created = await upsertFlowFn({
         data: {
-          name: tpl.name,
+          name: newFlowName.trim() || tpl.name,
           description: tpl.description,
           trigger_type: tpl.triggerType,
           trigger_event: tpl.triggerEvent,
@@ -128,7 +129,9 @@ export function MailMktView() {
       setSelectedFlowId(created.id);
       setNewFlowModalOpen(false);
       setActiveTab("flows");
-      toast.success(`Fluxo "${tpl.name}" criado!`);
+      toast.success(`Fluxo "${newFlowName.trim() || tpl.name}" criado!`);
+      setNewFlowName("");
+      setNewFlowName("");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao criar fluxo.");
     } finally {
@@ -385,23 +388,28 @@ export function MailMktView() {
           <DialogHeader>
             <DialogTitle className="text-base">Novo Fluxo de E-mail</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div className="space-y-1.5 pt-2">
+            <label className="text-xs text-muted-foreground" htmlFor="new-flow-name">Nome do fluxo</label>
+            <input id="new-flow-name" value={newFlowName} onChange={(e) => setNewFlowName(e.target.value)} placeholder="Ex: Boas-vindas da minha oferta" className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm" />
+          </div>
+          <p className="text-xs text-muted-foreground">Escolha um modelo para começar:</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {FLOW_TEMPLATES.map((tpl) => (
-              <Button variant="ghost"
+              <button
                 key={tpl.id}
                 type="button"
                 disabled={creatingFromTpl}
                 onClick={() => handleCreateTemplate(tpl)}
-                className="text-left rounded-xl border border-border bg-background/50 hover:border-primary/60 hover:bg-primary/5 p-4 transition-all space-y-1.5"
+                className="flex min-w-0 flex-col items-start gap-1.5 rounded-xl border border-border bg-background/50 p-4 text-left whitespace-normal transition-all hover:border-primary/60 hover:bg-primary/5 disabled:opacity-50"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-foreground">{tpl.name}</span>
-                  <Badge variant="outline" className="text-[9px] font-mono">
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-semibold text-foreground">{tpl.name}</span>
+                  <Badge variant="outline" className="shrink-0 text-[9px] font-mono">
                     {tpl.nodes.filter((n) => n.type === "email").length} e-mail(s)
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">{tpl.description}</p>
-              </Button>
+              </button>
             ))}
           </div>
         </DialogContent>
