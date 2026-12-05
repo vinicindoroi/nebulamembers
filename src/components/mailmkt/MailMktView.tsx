@@ -3,15 +3,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
-  Bot,
   CheckCircle2,
   Copy,
   KeyRound,
   Loader2,
   Mail,
   Plus,
-  Sparkles,
   Trash2,
+  Webhook,
   Workflow,
   AlertTriangle,
 } from "lucide-react";
@@ -34,7 +33,6 @@ import {
 import {
   clearMailMktLogs,
   deleteMailMktFlow,
-  generateMailMktFlowWithAi,
   getMailMktState,
   processMyDueEnrollments,
   regenerateWebhookSecret,
@@ -50,7 +48,7 @@ import { MailResendPanel } from "./MailResendPanel";
 import { MailAiImplementPanel } from "./MailAiImplementPanel";
 import { MailLogsPanel } from "./MailLogsPanel";
 
-type SubTab = "flows" | "ai" | "resend" | "logs";
+type SubTab = "flows" | "connect" | "resend" | "logs";
 
 export function MailMktView() {
   const { user } = useAuth();
@@ -67,7 +65,6 @@ export function MailMktView() {
   const triggerManualFn = useServerFn(triggerMailMktFlowManual);
   const processDueFn = useServerFn(processMyDueEnrollments);
   const clearLogsFn = useServerFn(clearMailMktLogs);
-  const generateAiFn = useServerFn(generateMailMktFlowWithAi);
 
   const stateQuery = useQuery({
     queryKey: ["mailmkt-state", user?.id],
@@ -206,14 +203,6 @@ export function MailMktView() {
 
         <div className="flex items-center gap-2">
           <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setActiveTab("ai")}
-            className="h-9 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
-          >
-            <Sparkles className="h-3.5 w-3.5" /> Criar com IA
-          </Button>
-          <Button
             size="sm"
             onClick={() => setNewFlowModalOpen(true)}
             className="h-9 text-xs gap-1.5 bg-primary text-primary-foreground"
@@ -266,7 +255,7 @@ export function MailMktView() {
         {(
           [
             { id: "flows", label: "Fluxos de E-mail", icon: Workflow },
-            { id: "ai", label: "Criar e conectar", icon: Bot },
+            { id: "connect", label: "Conectar ao site", icon: Webhook },
             { id: "resend", label: "Conexão Resend", icon: KeyRound },
             { id: "logs", label: "Fila & Logs", icon: Mail },
           ] as const
@@ -309,7 +298,7 @@ export function MailMktView() {
               <div className="py-8 px-2 text-center space-y-3">
                 <Mail className="h-7 w-7 mx-auto text-muted-foreground/40" />
                 <p className="text-xs text-muted-foreground">
-                  Você ainda não criou nenhum fluxo. Comece com um template pronto ou gere com IA.
+                  Você ainda não criou nenhum fluxo. Comece com um template pronto.
                 </p>
                 <Button size="sm" className="w-full text-xs gap-1" onClick={() => setNewFlowModalOpen(true)}>
                   <Plus className="h-3.5 w-3.5" /> Criar Primeiro Fluxo
@@ -425,14 +414,11 @@ export function MailMktView() {
                 </div>
                 <h3 className="text-base font-semibold">Monte seu primeiro fluxo de e-mail</h3>
                 <p className="text-xs text-muted-foreground max-w-md">
-                  Escolha um template de recuperação de carrinho, onboarding pós-compra ou deixe a IA escrever a sequência inteira para você.
+                  Escolha um template de recuperação de carrinho ou onboarding pós-compra e edite os e-mails do jeito que quiser.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button size="sm" onClick={() => setNewFlowModalOpen(true)} className="gap-1.5 text-xs">
                     <Plus className="h-3.5 w-3.5" /> Escolher Template
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => setActiveTab("ai")} className="gap-1.5 text-xs">
-                    <Sparkles className="h-3.5 w-3.5 text-primary" /> Criar com IA
                   </Button>
                 </div>
               </div>
@@ -441,7 +427,7 @@ export function MailMktView() {
         </div>
       )}
 
-      {activeTab === "ai" && (
+      {activeTab === "connect" && (
         <MailAiImplementPanel
           flows={flows}
           selectedFlowId={selectedFlow?.id ?? null}
@@ -456,23 +442,6 @@ export function MailMktView() {
             await toggleFlowFn({ data: { id, active: nextActive } });
             await refresh();
             toast.success(nextActive ? "Fluxo ativado!" : "Fluxo pausado.");
-          }}
-          onGenerateWithAi={async (params) => (await generateAiFn({ data: params })) as any}
-          onCreateFlowFromAi={async (generated) => {
-            const created = await upsertFlowFn({
-              data: {
-                name: generated.name,
-                description: generated.description,
-                trigger_type: generated.trigger_type,
-                trigger_event: generated.trigger_event,
-                active: false,
-                nodes: generated.nodes as any,
-                edges: generated.edges as any,
-              },
-            });
-            await refresh();
-            setSelectedFlowId(created.id);
-            setActiveTab("flows");
           }}
           onRefreshLogs={() => refresh()}
         />

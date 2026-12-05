@@ -11,7 +11,6 @@ import {
   Loader2,
   Play,
   RefreshCw,
-  Sparkles,
   Terminal,
   Webhook,
 } from "lucide-react";
@@ -28,10 +27,7 @@ import {
   buildSamplePayload,
   extractTemplateVariables,
   type IntegrationContext,
-  type MailFlowEdge,
-  type MailFlowNode,
   type MailFlowRecord,
-  type MailTriggerType,
 } from "@/lib/mailmkt/core";
 
 interface MailAiImplementPanelProps {
@@ -41,28 +37,6 @@ interface MailAiImplementPanelProps {
   webhookSecret: string;
   onRegenerateSecret: () => Promise<void>;
   onToggleFlowActive: (id: string, active: boolean) => Promise<void>;
-  onGenerateWithAi: (params: {
-    objective: string;
-    productName: string;
-    tone: "direto" | "amigavel" | "luxo" | "urgencia";
-    emailsCount: number;
-  }) => Promise<{
-    source: "llm" | "template";
-    name: string;
-    description: string;
-    triggerType: MailTriggerType;
-    triggerEvent: string;
-    nodes: MailFlowNode[];
-    edges: MailFlowEdge[];
-  }>;
-  onCreateFlowFromAi: (generated: {
-    name: string;
-    description: string;
-    trigger_type: MailTriggerType;
-    trigger_event: string;
-    nodes: MailFlowNode[];
-    edges: MailFlowEdge[];
-  }) => Promise<void>;
   onRefreshLogs: () => void;
 }
 
@@ -81,8 +55,6 @@ export function MailAiImplementPanel({
   webhookSecret,
   onRegenerateSecret,
   onToggleFlowActive,
-  onGenerateWithAi,
-  onCreateFlowFromAi,
   onRefreshLogs,
 }: MailAiImplementPanelProps) {
   const activeFlow = useMemo(
@@ -90,22 +62,14 @@ export function MailAiImplementPanel({
     [flows, selectedFlowId],
   );
 
-  // AI Flow Generator state
-  const [objective, setObjective] = useState("");
-  const [productName, setProductName] = useState("");
-  const [tone, setTone] = useState<"direto" | "amigavel" | "luxo" | "urgencia">("direto");
-  const [emailsCount, setEmailsCount] = useState(3);
-  const [generatingAi, setGeneratingAi] = useState(false);
-  const [showPreferences, setShowPreferences] = useState(false);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [showTechnical, setShowTechnical] = useState(false);
-
   // Implementation Kit state
   const [context, setContext] = useState<IntegrationContext>("checkout");
   const [extraNotes, setExtraNotes] = useState("");
   const [snippetTab, setSnippetTab] = useState<"fetch" | "worker" | "curl">("fetch");
   const [showSecret, setShowSecret] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [showTechnical, setShowTechnical] = useState(false);
 
   // Live webhook tester
   const [testPayloadText, setTestPayloadText] = useState("");
@@ -158,39 +122,6 @@ export function MailAiImplementPanel({
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
-  const handleGenerateAiFlow = async () => {
-    if (objective.trim().length < 4) {
-      return toast.error("Descreva o objetivo do fluxo (ex: recuperar carrinho abandonado).");
-    }
-    setGeneratingAi(true);
-    try {
-      const generated = await onGenerateWithAi({
-        objective: objective.trim(),
-        productName: productName.trim(),
-        tone,
-        emailsCount,
-      });
-      await onCreateFlowFromAi({
-        name: generated.name,
-        description: generated.description,
-        trigger_type: generated.triggerType,
-        trigger_event: generated.triggerEvent,
-        nodes: generated.nodes,
-        edges: generated.edges,
-      });
-      toast.success(
-        generated.source === "llm"
-          ? "Fluxo criado com IA! Aberto no editor visual."
-          : "Fluxo estruturado criado! Aberto no editor visual.",
-      );
-      setObjective("");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro ao gerar fluxo com IA.");
-    } finally {
-      setGeneratingAi(false);
-    }
-  };
-
   const handleLiveWebhookTest = async () => {
     if (!activeFlow) return;
     let parsed: unknown;
@@ -236,59 +167,9 @@ export function MailAiImplementPanel({
       <section className="border-b border-border py-6 sm:py-8">
         <div className="mb-5 flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">1</span>
-          <h2 className="text-lg font-semibold">Crie seus e-mails</h2>
-        </div>
-        <div className="space-y-4 sm:pl-11">
-          <div className="space-y-2">
-            <Label htmlFor="mail-objective">O que você quer enviar?</Label>
-            <Textarea id="mail-objective" value={objective} onChange={(e) => setObjective(e.target.value)} rows={3}
-              placeholder="Ex: Lembrar quem deixou uma compra no carrinho e oferecer um desconto no último e-mail."
-              className="bg-background text-sm" />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="mail-product">Sua marca ou produto <span className="font-normal text-muted-foreground">(opcional)</span></Label>
-              <Input id="mail-product" value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="Nome da sua marca ou produto" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="mail-count">Quantos e-mails?</Label>
-              <Select value={String(emailsCount)} onValueChange={(value) => setEmailsCount(Number(value))}>
-                <SelectTrigger id="mail-count"><SelectValue /></SelectTrigger>
-                <SelectContent className="border-border bg-popover">{[1, 2, 3, 4, 5].map((n) => <SelectItem key={n} value={String(n)} className="focus:bg-accent">{n} {n === 1 ? "e-mail" : "e-mails"}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-          </div>
-          <Button variant="ghost" size="sm" className="px-0 text-muted-foreground" aria-expanded={showPreferences} onClick={() => setShowPreferences(!showPreferences)}>
-            {showPreferences ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />} Personalizar o tom
-          </Button>
-          {showPreferences && <div className="max-w-sm space-y-2">
-            <Label htmlFor="mail-tone">Como os e-mails devem soar?</Label>
-            <Select value={tone} onValueChange={(value) => { if (value === "direto" || value === "amigavel" || value === "luxo" || value === "urgencia") setTone(value); }}>
-              <SelectTrigger id="mail-tone"><SelectValue /></SelectTrigger>
-              <SelectContent className="border-border bg-popover">
-                <SelectItem value="direto" className="focus:bg-accent">Direto ao ponto</SelectItem>
-                <SelectItem value="amigavel" className="focus:bg-accent">Amigável</SelectItem>
-                <SelectItem value="luxo" className="focus:bg-accent">Sofisticado</SelectItem>
-                <SelectItem value="urgencia" className="focus:bg-accent">Com urgência</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={handleGenerateAiFlow} disabled={generatingAi} className="gap-2">
-              {generatingAi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {generatingAi ? "Criando e-mails…" : "Criar com IA"}
-            </Button>
-            <span className="text-xs text-muted-foreground">Você revisa os e-mails antes de ativar.</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="border-b border-border py-6 sm:py-8">
-        <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">2</span>
           <h2 className="text-lg font-semibold">Conecte ao seu site</h2>
         </div>
-        {!activeFlow ? <p className="text-sm text-muted-foreground sm:pl-11">Crie um fluxo no passo anterior ou escolha um em Fluxos de E-mail.</p> : (
+        {!activeFlow ? <p className="text-sm text-muted-foreground sm:pl-11">Escolha um fluxo abaixo ou crie um em Fluxos de E-mail.</p> : (
           <div className="space-y-4 sm:pl-11">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
@@ -330,11 +211,11 @@ export function MailAiImplementPanel({
 
       <section className="py-6 sm:py-8">
         <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">3</span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">2</span>
           <h2 className="text-lg font-semibold">Ative quando estiver pronto</h2>
         </div>
         <div className="space-y-4 sm:pl-11">
-          <p className="text-sm text-muted-foreground">Revise os e-mails, conecte seu site e configure o remetente na aba Conexão Resend antes de ativar.</p>
+          <p className="text-sm text-muted-foreground">Escreva os e-mails em Fluxos de E-mail, conecte seu site e configure o remetente na aba Conexão Resend antes de ativar.</p>
           {activeFlow && <div className="flex flex-wrap items-center gap-3">
             <Badge variant="outline" className={activeFlow.active ? "border-primary/40 text-primary" : "border-warning/40 text-warning"}>{activeFlow.active ? "Fluxo ativo" : "Fluxo pausado"}</Badge>
             <span className="min-w-0 break-words text-sm">{activeFlow.name}</span>
