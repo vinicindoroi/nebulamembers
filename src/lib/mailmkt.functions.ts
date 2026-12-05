@@ -273,7 +273,7 @@ export const sendTestEmailFn = createServerFn({ method: "POST" })
 
 const nodeSchema = z.object({
   id: z.string().min(1).max(80),
-  type: z.enum(["trigger", "email", "delay", "condition"]),
+  type: z.enum(["trigger", "email", "delay", "condition", "split"]),
   position: z.object({ x: z.number(), y: z.number() }),
   data: z.record(z.unknown()),
 });
@@ -385,6 +385,7 @@ export const triggerMailMktFlowManual = createServerFn({ method: "POST" })
         email: z.string().email("Informe um e-mail válido."),
         name: z.string().max(120).default(""),
         variables: z.record(z.unknown()).default({}),
+        skipWaits: z.boolean().default(true),
       })
       .parse(d),
   )
@@ -408,6 +409,7 @@ export const triggerMailMktFlowManual = createServerFn({ method: "POST" })
       name: data.name,
       variables: data.variables,
       source: "manual",
+      skipWaits: data.skipWaits,
     });
   });
 

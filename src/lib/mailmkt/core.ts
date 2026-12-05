@@ -1,6 +1,6 @@
 export type MailTriggerType = "webhook" | "manual" | "stripe_paid" | "stripe_abandoned" | "form_submit";
-export type MailNodeKind = "trigger" | "email" | "delay" | "condition";
-export type DelayUnit = "minutes" | "hours" | "days";
+export type MailNodeKind = "trigger" | "email" | "delay" | "condition" | "split";
+export type DelayUnit = "minutes" | "hours" | "days" | "weeks";
 export type ConditionOperator = "equals" | "not_equals" | "contains" | "gt" | "lt" | "exists";
 export type IntegrationContext = "landing" | "checkout" | "abandoned_cart" | "saas_onboarding" | "n8n_generic";
 
@@ -8,6 +8,9 @@ export interface TriggerNodeData {
   label: string;
   triggerType: MailTriggerType;
   triggerEvent: string;
+  conditionField?: string;
+  conditionOperator?: ConditionOperator;
+  conditionValue?: string;
   [key: string]: unknown;
 }
 
@@ -40,7 +43,12 @@ export interface ConditionNodeData {
   [key: string]: unknown;
 }
 
-export type MailNodeData = TriggerNodeData | EmailNodeData | DelayNodeData | ConditionNodeData;
+export interface SplitNodeData {
+  label: string;
+  [key: string]: unknown;
+}
+
+export type MailNodeData = TriggerNodeData | EmailNodeData | DelayNodeData | ConditionNodeData | SplitNodeData;
 
 export interface MailFlowNode {
   id: string;
@@ -84,6 +92,7 @@ export const DELAY_UNIT_LABELS: Record<DelayUnit, string> = {
   minutes: "Minuto(s)",
   hours: "Hora(s)",
   days: "Dia(s)",
+  weeks: "Semana(s)",
 };
 
 export const CONDITION_OPERATOR_LABELS: Record<ConditionOperator, string> = {
@@ -96,16 +105,18 @@ export const CONDITION_OPERATOR_LABELS: Record<ConditionOperator, string> = {
 };
 
 export function delayToMs(amount: number, unit: DelayUnit): number {
-  const safe = Math.max(1, Math.min(Number(amount) || 1, 90 * 24 * 60));
+  const safe = Math.max(1, Math.min(Number(amount) || 1, 365 * 24 * 60));
   if (unit === "minutes") return Math.min(safe, 43200) * 60_000;
   if (unit === "hours") return Math.min(safe, 2160) * 3_600_000;
-  return Math.min(safe, 90) * 86_400_000;
+  if (unit === "weeks") return Math.min(safe, 52) * 7 * 86_400_000;
+  return Math.min(safe, 365) * 86_400_000;
 }
 
 export function formatDelaySummary(amount: number, unit: DelayUnit): string {
   const n = Math.max(1, Math.round(Number(amount) || 1));
   if (unit === "minutes") return n === 1 ? "1 minuto" : `${n} minutos`;
   if (unit === "hours") return n === 1 ? "1 hora" : `${n} horas`;
+  if (unit === "weeks") return n === 1 ? "1 semana" : `${n} semanas`;
   return n === 1 ? "1 dia" : `${n} dias`;
 }
 
@@ -275,6 +286,25 @@ export function findStartNodeId(nodes: MailFlowNode[], edges: MailFlowEdge[]): s
   return root?.id ?? nodes[0]?.id ?? null;
 }
 
+export function reachableNodeIds(nodes: readonly MailFlowNode[], edges: readonly MailFlowEdge[]): Set<string> {
+  const trigger = nodes.find((n) => n.type === "trigger");
+  const reachable = new Set<string>();
+  if (!trigger) return reachable;
+  const existing = new Set(nodes.map((n) => n.id));
+  const queue = [trigger.id];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    if (reachable.has(id)) continue;
+    reachable.add(id);
+    for (const edge of edges) {
+      if (edge.source === id && existing.has(edge.target) && !reachable.has(edge.target)) {
+        queue.push(edge.target);
+      }
+    }
+  }
+  return reachable;
+}
+
 export function resolveNextNodeId(
   currentNodeId: string,
   nodes: MailFlowNode[],
@@ -286,6 +316,30 @@ export function resolveNextNodeId(
 
   const outgoing = edges.filter((e) => e.source === currentNodeId);
   if (outgoing.length === 0) return null;
+
+  if (current.type === "trigger") {
+    const td = current.data as TriggerNodeData;
+    if (td.conditionField?.trim()) {
+      const matched = evaluateCondition(
+        {
+          label: td.label,
+          variable: td.conditionField.trim(),
+          operator: td.conditionOperator ?? "equals",
+          value: td.conditionValue ?? "",
+        },
+        vars,
+      );
+      if (!matched) return null;
+    }
+    return outgoing[0]?.target ?? null;
+  }
+
+  if (current.type === "split") {
+    const variant = Math.random() < 0.5 ? "a" : "b";
+    const matchedEdge =
+      outgoing.find((e) => (e.sourceHandle ?? "").toLowerCase() === variant) ?? outgoing[0];
+    return matchedEdge?.target ?? null;
+  }
 
   if (current.type === "condition") {
     const passed = evaluateCondition(current.data as ConditionNodeData, vars);
@@ -693,6 +747,14 @@ export function buildFlowImplementationPrompt(flow: Pick<MailFlowRecord, "name" 
       } else if (node.type === "delay") {
         const d = node.data as DelayNodeData;
         steps.push(`${indent}- **Aguardar ${formatDelaySummary(d.amount, d.unit)}** (${delayToMs(d.amount, d.unit)} ms)`);
+      } else if (node.type === "split") {
+        steps.push(`${indent}- **Teste A/B (50% / 50%):**`);
+        for (const e of edges.filter((x) => x.source === node.id)) {
+          const isA = e.sourceHandle === "a" || /variante a|\ba\b/i.test(e.label ?? "");
+          steps.push(`${indent}  - Variante ${isA ? "A" : "B"}:`);
+          walk(e.target, indent + "    ");
+        }
+        return;
       } else if (node.type === "condition") {
         const d = node.data as ConditionNodeData;
         steps.push(`${indent}- **Condição:** \`${d.variable}\` ${CONDITION_OPERATOR_LABELS[d.operator]} \`${d.value}\``);

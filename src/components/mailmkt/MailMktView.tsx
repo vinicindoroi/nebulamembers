@@ -2,23 +2,25 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  Activity,
-  CheckCircle2,
-  Copy,
-  KeyRound,
+  AlertTriangle,
+  ArrowRight,
+  Clock3,
+  LayoutDashboard,
   Loader2,
   Mail,
+  Play,
   Plus,
+  Send,
+  Settings2,
+  Sparkles,
   Trash2,
-  Webhook,
   Workflow,
-  AlertTriangle,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   FLOW_TEMPLATES,
+  TRIGGER_LABELS,
   type FlowTemplate,
   type MailFlowRecord,
 } from "@/lib/mailmkt/core";
@@ -35,7 +38,6 @@ import {
   deleteMailMktFlow,
   getMailMktState,
   processMyDueEnrollments,
-  regenerateWebhookSecret,
   saveMailMktConfig,
   sendTestEmailFn,
   testResendConnectionFn,
@@ -44,9 +46,17 @@ import {
   upsertMailMktFlow,
 } from "@/lib/mailmkt.functions";
 import { MailFlowCanvas } from "./MailFlowCanvas";
+import { MailFlowTestDialog } from "./MailFlowTestDialog";
+import { MailResendPanel } from "./MailResendPanel";
+import { MailLogsPanel } from "./MailLogsPanel";
 import { MailPromptPanel } from "./MailPromptPanel";
 
-type SubTab = "flows" | "connect" | "resend" | "logs";
+type SubTab = "overview" | "flows" | "deliveries" | "resend" | "prompt";
+
+const formatDateShort = (iso?: string) =>
+  iso
+    ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso))
+    : "—";
 
 export function MailMktView() {
   const { user } = useAuth();
@@ -54,7 +64,6 @@ export function MailMktView() {
 
   const getStateFn = useServerFn(getMailMktState);
   const saveConfigFn = useServerFn(saveMailMktConfig);
-  const regenSecretFn = useServerFn(regenerateWebhookSecret);
   const testResendFn = useServerFn(testResendConnectionFn);
   const sendTestFn = useServerFn(sendTestEmailFn);
   const upsertFlowFn = useServerFn(upsertMailMktFlow);
@@ -68,10 +77,12 @@ export function MailMktView() {
     queryKey: ["mailmkt-state", user?.id],
     queryFn: () => getStateFn(),
     enabled: !!user?.id,
-      });
+  });
 
   const [activeTab, setActiveTab] = useState<SubTab>("flows");
-  const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
+  const [editingFlowId, setEditingFlowId] = useState<string | null>(null);
+  const [testingFlow, setTestingFlow] = useState<MailFlowRecord | null>(null);
+  const [promptFlowId, setPromptFlowId] = useState<string | null>(null);
   const [newFlowModalOpen, setNewFlowModalOpen] = useState(false);
   const [creatingFromTpl, setCreatingFromTpl] = useState(false);
   const [newFlowName, setNewFlowName] = useState("");
@@ -92,16 +103,12 @@ export function MailMktView() {
   };
 
   useEffect(() => {
-    if (!selectedFlowId && flows.length > 0) {
-      setSelectedFlowId(flows[0].id);
-    } else if (selectedFlowId && flows.length > 0 && !flows.some((f) => f.id === selectedFlowId)) {
-      setSelectedFlowId(flows[0].id);
-    }
-  }, [flows, selectedFlowId]);
+    if (!promptFlowId && flows.length > 0) setPromptFlowId(flows[0].id);
+  }, [flows, promptFlowId]);
 
-  const selectedFlow = useMemo(
-    () => flows.find((f) => f.id === selectedFlowId) ?? flows[0] ?? null,
-    [flows, selectedFlowId],
+  const editingFlow = useMemo(
+    () => (editingFlowId ? flows.find((f) => f.id === editingFlowId) ?? null : null),
+    [flows, editingFlowId],
   );
 
   const flowsById = useMemo(
@@ -114,9 +121,10 @@ export function MailMktView() {
   const handleCreateTemplate = async (tpl: FlowTemplate) => {
     setCreatingFromTpl(true);
     try {
+      const finalName = newFlowName.trim() || tpl.name;
       const created = await upsertFlowFn({
         data: {
-          name: newFlowName.trim() || tpl.name,
+          name: finalName,
           description: tpl.description,
           trigger_type: tpl.triggerType,
           trigger_event: tpl.triggerEvent,
@@ -126,11 +134,11 @@ export function MailMktView() {
         },
       });
       await refresh();
-      setSelectedFlowId(created.id);
+      setEditingFlowId(created.id);
+      setPromptFlowId(created.id);
       setNewFlowModalOpen(false);
       setActiveTab("flows");
-      toast.success(`Fluxo "${newFlowName.trim() || tpl.name}" criado!`);
-      setNewFlowName("");
+      toast.success(`Fluxo "${finalName}" criado!`);
       setNewFlowName("");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro ao criar fluxo.");
@@ -142,6 +150,7 @@ export function MailMktView() {
   const activeCount = flows.filter((f) => f.active).length;
   const waitingCount = enrollments.filter((e: any) => e.status === "waiting" || e.status === "active").length;
   const sentSuccessCount = logs.filter((l: any) => l.ok).length;
+  const failedCount = logs.filter((l: any) => !l.ok).length;
 
   if (stateQuery.isLoading) {
     return (
@@ -162,61 +171,122 @@ export function MailMktView() {
           As tabelas <code className="font-mono text-foreground">mailmkt_configs</code>,{" "}
           <code className="font-mono text-foreground">mailmkt_flows</code>,{" "}
           <code className="font-mono text-foreground">mailmkt_enrollments</code> e{" "}
-          <code className="font-mono text-foreground">mailmkt_logs</code> ainda não existem neste banco. A migration{" "}
-          <code className="font-mono text-primary">drizzle/migrations/0048_mailmkt.sql</code> já está pronta no repositório.
+          <code className="font-mono text-foreground">mailmkt_logs</code> ainda não existem neste banco.
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refresh()}
-          className="text-xs"
-        >
+        <Button variant="outline" size="sm" onClick={() => refresh()} className="text-xs">
           Verificar novamente
         </Button>
       </div>
     );
   }
 
+  // If user opened a flow in Canvas editor, render full Nexo-style 3-column studio!
+  if (activeTab === "flows" && editingFlow) {
+    return (
+      <div className="mailmkt-studio">
+        <MailFlowCanvas
+          flow={editingFlow}
+          isSaving={savingFlow}
+          onBack={() => setEditingFlowId(null)}
+          onOpenFlowTest={() => setTestingFlow(editingFlow)}
+          onOpenPrompt={() => {
+            setPromptFlowId(editingFlow.id);
+            setEditingFlowId(null);
+            setActiveTab("prompt");
+          }}
+          onSave={async (patch) => {
+            setSavingFlow(true);
+            try {
+              await upsertFlowFn({ data: patch as any });
+              await refresh();
+            } catch (e) {
+              toast.error(e instanceof Error ? e.message : "Erro ao salvar fluxo.");
+            } finally {
+              setSavingFlow(false);
+            }
+          }}
+          onSendTestEmail={async (params) => {
+            await sendTestFn({ data: params });
+            refresh();
+          }}
+        />
+
+        {testingFlow && (
+          <MailFlowTestDialog
+            flow={testingFlow}
+            defaultEmail={user?.email ?? ""}
+            onClose={() => setTestingFlow(null)}
+            onEditCanvas={() => setTestingFlow(null)}
+            onRunTest={async ({ flowId, email, name, variables, skipWaits }) => {
+              const res = await triggerManualFn({
+                data: { flowId, email, name, variables, skipWaits },
+              });
+              refresh();
+              return res;
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="mailmkt-studio space-y-4">
+    <div className="mailmkt-studio space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-primary"><Mail className="h-5 w-5" /></div><div><span className="block text-[10px] font-semibold text-primary">NEBULA</span><h1 className="text-2xl font-semibold">MailMKT</h1></div></div>
-            <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
-              BETA
-            </Badge>
-            
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+            <Mail className="h-5 w-5" />
           </div>
-
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-semibold tracking-wider text-primary uppercase">NEBULA</span>
+              <Badge className="bg-primary/15 text-primary border-primary/30 text-[9px] font-mono px-1.5 py-0">
+                BETA
+              </Badge>
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight">MailMKT</h1>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setActiveTab("resend")}
+            className="h-9 text-xs gap-1.5"
+          >
+            <Settings2 className="h-3.5 w-3.5 text-primary" />
+            {config.hasApiKey ? "Resend conectado" : "Conectar Resend"}
+          </Button>
           <Button
             size="sm"
             onClick={() => setNewFlowModalOpen(true)}
             className="h-9 text-xs gap-1.5 bg-primary text-primary-foreground"
           >
-            <Plus className="h-3.5 w-3.5" /> Novo Fluxo
+            <Plus className="h-3.5 w-3.5" /> Novo fluxo
           </Button>
         </div>
       </div>
 
-      {/* Sub-navigation Tabs */}
+      {/* Sub-navigation Tabs (Nexo Mail structure) */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5">
         {(
           [
-            { id: "flows", label: "Fluxos de E-mail", icon: Workflow },
-            { id: "connect", label: "Prompt de implementação", icon: Mail },
+            { id: "overview", label: "Visão geral", icon: LayoutDashboard },
+            { id: "flows", label: `Automações (${flows.length})`, icon: Workflow },
+            { id: "deliveries", label: "Envios", icon: Send },
+            { id: "resend", label: "Configurar Resend", icon: Settings2 },
+            { id: "prompt", label: "Prompt & Guia IA", icon: Sparkles },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
           const isCurrent = activeTab === tab.id;
           return (
-            <Button variant="ghost"
+            <Button
               key={tab.id}
               type="button"
+              variant="ghost"
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors ${
                 isCurrent
@@ -231,155 +301,280 @@ export function MailMktView() {
         })}
       </div>
 
-      {/* Tab Content */}
-      {activeTab === "flows" && (
-        <div className="mailmkt-workspace">
-          {/* Sidebar list of flows */}
-          <div className="mailmkt-flow-list p-3 space-y-2.5">
-            <div className="flex items-center justify-between px-1 pb-1.5 border-b border-border/50">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Meus Fluxos ({flows.length})
-              </span>
-              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setNewFlowModalOpen(true)}>
-                <Plus className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-
-            {flows.length === 0 ? (
-              <div className="py-8 px-2 text-center space-y-3">
-                <Mail className="h-7 w-7 mx-auto text-muted-foreground/40" />
-                <p className="text-xs text-muted-foreground">
-                  Você ainda não criou nenhum fluxo. Comece com um template pronto.
-                </p>
-                <Button size="sm" className="w-full text-xs gap-1" onClick={() => setNewFlowModalOpen(true)}>
-                  <Plus className="h-3.5 w-3.5" /> Criar Primeiro Fluxo
+      {/* TAB 1: VISÃO GERAL */}
+      {activeTab === "overview" && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-2 max-w-xl">
+              <div className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-wider text-primary uppercase">
+                <span className="h-2 w-2 rounded-full bg-primary" /> SEU ESPAÇO MAILMKT ESTÁ PRONTO
+              </div>
+              <h2 className="text-xl font-semibold">Coloque suas jornadas de e-mail em movimento.</h2>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Desenhe fluxos visuais com atrasos, testes A/B e construtor de e-mail sem código, teste pelo seu Resend ou exporte o prompt pronto para conectar em qualquer projeto.
+              </p>
+              <div className="pt-1 flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => setActiveTab("flows")} className="gap-1.5 text-xs bg-primary text-primary-foreground">
+                  Abrir automações <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setActiveTab("resend")} className="text-xs">
+                  Configurar Resend
                 </Button>
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                {flows.map((f) => {
-                  const isSelected = f.id === selectedFlow?.id;
-                  return (
-                    <div
-                      key={f.id}
-                      onClick={() => setSelectedFlowId(f.id)}
-                      className={`group rounded-lg border p-2.5 cursor-pointer transition-all space-y-1.5 ${
-                        isSelected
-                          ? "border-primary/60 bg-primary/10"
-                          : "border-border/50 bg-background/40 hover:border-border"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-foreground truncate">{f.name}</span>
-                        <Switch
-                          checked={f.active}
-                          onClick={(e) => e.stopPropagation()}
-                          onCheckedChange={async (checked) => {
-                            await toggleFlowFn({ data: { id: f.id, active: checked } });
-                            refresh();
-                            toast.success(checked ? "Fluxo ativado!" : "Fluxo pausado.");
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                        <span className="font-mono truncate">{f.trigger_event}</span>
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Button variant="ghost"
-                            type="button"
-                            title="Copiar ID"
-                            onClick={async (e) => {
-                              e.stopPropagation();
-                              await navigator.clipboard.writeText(f.id);
-                              toast.success("ID copiado!");
-                            }}
-                            className="p-1 hover:text-foreground"
-                          >
-                            <Copy className="h-3 w-3" />
-                          </Button>
-                          <Button variant="ghost"
-                            type="button"
-                            title="Excluir fluxo"
-                            onClick={async (e) => {
-                              e.stopPropagation();
-                              if (!window.confirm(`Excluir o fluxo "${f.name}"?`)) return;
-                              await deleteFlowFn({ data: { id: f.id } });
-                              refresh();
-                              toast.success("Fluxo excluído.");
-                            }}
-                            className="p-1 hover:text-destructive"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            </div>
           </div>
 
-          {/* Flow Canvas Editor */}
-          <div className="min-w-0">
-            {selectedFlow ? (
-              <MailFlowCanvas
-                flow={selectedFlow}
-                isSaving={savingFlow}
-                onSave={async (patch) => {
-                  setSavingFlow(true);
-                  try {
-                    await upsertFlowFn({ data: patch as any });
-                    await refresh();
-                    toast.success("Fluxo salvo!");
-                  } catch (e) {
-                    toast.error(e instanceof Error ? e.message : "Erro ao salvar fluxo.");
-                  } finally {
-                    setSavingFlow(false);
-                  }
-                }}
-                onSendTestEmail={async (params) => {
-                  await sendTestFn({ data: params });
-                  refresh();
-                }}
-                onRunFlowTest={async ({ flowId, email, name }) => {
-                  await triggerManualFn({
-                    data: {
-                      flowId,
-                      email,
-                      name,
-                      variables: {
-                        produto: "Produto Demo",
-                        valor: "197.00",
-                        checkout_url: "https://seusite.com/checkout",
-                        cupom: "VOLTA10",
-                      },
-                    },
-                  });
-                  refresh();
-                }}
-              />
-            ) : (
-              <div className="rounded-lg border border-border bg-card min-h-[640px] flex flex-col items-center justify-center text-center p-6 space-y-3">
-                <div className="h-12 w-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                  <Mail className="h-6 w-6" />
-                </div>
-                <h3 className="text-base font-semibold">Monte seu primeiro fluxo de e-mail</h3>
-                <p className="text-xs text-muted-foreground max-w-md">
-                  Escolha um template de recuperação de carrinho ou onboarding pós-compra e edite os e-mails do jeito que quiser.
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" onClick={() => setNewFlowModalOpen(true)} className="gap-1.5 text-xs">
-                    <Plus className="h-3.5 w-3.5" /> Escolher Template
-                  </Button>
-                </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="text-xs text-muted-foreground flex items-center justify-between">
+                <span>Fluxos ativos</span>
+                <Workflow className="h-4 w-4 text-primary" />
               </div>
-            )}
+              <div className="text-2xl font-semibold mt-2 tabular-nums">
+                {activeCount} <span className="text-xs font-normal text-muted-foreground">/ {flows.length}</span>
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="text-xs text-muted-foreground flex items-center justify-between">
+                <span>Na fila (delays)</span>
+                <Clock3 className="h-4 w-4 text-warning" />
+              </div>
+              <div className="text-2xl font-semibold mt-2 tabular-nums text-warning">{waitingCount}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="text-xs text-muted-foreground flex items-center justify-between">
+                <span>Aceitos pelo Resend</span>
+                <Send className="h-4 w-4 text-primary" />
+              </div>
+              <div className="text-2xl font-semibold mt-2 tabular-nums text-primary">{sentSuccessCount}</div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <div className="text-xs text-muted-foreground flex items-center justify-between">
+                <span>Falhas</span>
+                <AlertTriangle className="h-4 w-4 text-destructive" />
+              </div>
+              <div className="text-2xl font-semibold mt-2 tabular-nums text-destructive">{failedCount}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <section className="lg:col-span-7 rounded-xl border border-border bg-card p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold">Automações recentes</h3>
+                  <p className="text-xs text-muted-foreground">Clique para editar diretamente no canvas visual</p>
+                </div>
+                <button type="button" onClick={() => setActiveTab("flows")} className="text-xs text-primary font-medium inline-flex items-center gap-1 hover:underline">
+                  Ver todas <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              {flows.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-6 text-center">Nenhum fluxo criado ainda.</p>
+              ) : (
+                <div className="divide-y divide-border/60">
+                  {flows.slice(0, 5).map((f) => (
+                    <div key={f.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">{f.name}</div>
+                        <div className="text-[11px] text-muted-foreground font-mono">{f.trigger_event}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant="outline" className={f.active ? "border-primary/40 text-primary text-[10px]" : "text-[10px]"}>
+                          {f.active ? "Ativo" : "Rascunho"}
+                        </Badge>
+                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setEditingFlowId(f.id); setActiveTab("flows"); }}>
+                          Abrir canvas
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="lg:col-span-5 rounded-xl border border-border bg-card p-5 space-y-2">
+              <h3 className="text-sm font-semibold">Comece em 3 passos</h3>
+              <p className="text-xs text-muted-foreground pb-2">Do desenho do fluxo até a caixa de entrada</p>
+              <button type="button" onClick={() => setActiveTab("resend")} className="w-full flex items-center justify-between py-3 border-t border-border/60 text-xs font-medium hover:text-primary transition-colors">
+                <span><span className="font-mono text-primary mr-2">01</span> Conectar API do Resend</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" onClick={() => setActiveTab("flows")} className="w-full flex items-center justify-between py-3 border-t border-border/60 text-xs font-medium hover:text-primary transition-colors">
+                <span><span className="font-mono text-primary mr-2">02</span> Construir fluxo e e-mail visual</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" onClick={() => setActiveTab("prompt")} className="w-full flex items-center justify-between py-3 border-t border-border/60 text-xs font-medium hover:text-primary transition-colors">
+                <span><span className="font-mono text-primary mr-2">03</span> Testar ou copiar Prompt IA</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </section>
           </div>
         </div>
       )}
 
-      {activeTab === "connect" && (
-        <MailPromptPanel flows={flows} selectedFlowId={selectedFlow?.id ?? null} onSelectFlow={(id) => setSelectedFlowId(id)} />
+      {/* TAB 2: AUTOMAÇÕES (Nexo Mail Flow Cards Grid) */}
+      {activeTab === "flows" && (
+        <div>
+          {flows.length === 0 ? (
+            <div className="rounded-xl border border-border bg-card p-10 text-center space-y-3">
+              <div className="h-12 w-12 mx-auto rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary">
+                <Workflow className="h-6 w-6" />
+              </div>
+              <h3 className="text-base font-semibold">Sua primeira automação começa aqui</h3>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Arraste blocos de e-mail, espera, Teste A/B e condições no canvas visual estilo Nexo Mail.
+              </p>
+              <Button size="sm" onClick={() => setNewFlowModalOpen(true)} className="gap-1.5 bg-primary text-primary-foreground">
+                <Plus className="h-4 w-4" /> Criar fluxo
+              </Button>
+            </div>
+          ) : (
+            <div className="nebula-flow-grid">
+              {flows.map((flow) => {
+                const hasSplit = (flow.nodes ?? []).some((n) => n.type === "split");
+                return (
+                  <article className="nebula-flow-card" key={flow.id}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="h-9 w-9 rounded-lg bg-primary/15 border border-primary/30 text-primary grid place-items-center">
+                        <Workflow size={18} />
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={
+                            flow.active
+                              ? "border-primary/40 bg-primary/10 text-primary text-[10px]"
+                              : "text-muted-foreground text-[10px]"
+                          }
+                        >
+                          {flow.active ? "Ativo" : "Rascunho"}
+                        </Badge>
+                        <button
+                          type="button"
+                          title="Excluir fluxo"
+                          onClick={async () => {
+                            if (!window.confirm(`Excluir o fluxo "${flow.name}"?`)) return;
+                            await deleteFlowFn({ data: { id: flow.id } });
+                            refresh();
+                            toast.success("Fluxo excluído.");
+                          }}
+                          className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <h2 className="text-base font-semibold mt-4 truncate" title={flow.name}>
+                      {flow.name}
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-1 truncate">
+                      Inicia com <strong className="text-foreground">{TRIGGER_LABELS[flow.trigger_type] ?? flow.trigger_event}</strong>
+                    </p>
+
+                    <div className="nebula-flow-meta">
+                      <span>
+                        <Workflow size={13} className="text-primary" /> {(flow.nodes ?? []).length} bloco(s) no canvas
+                      </span>
+                      <span>
+                        <Clock3 size={13} className="text-muted-foreground" /> Atualizado em {formatDateShort(flow.updated_at || flow.created_at)}
+                      </span>
+                      {hasSplit && (
+                        <span className="text-primary">
+                          <Zap size={13} /> Teste A/B configurado
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="nebula-flow-actions">
+                      <button type="button" onClick={() => setEditingFlowId(flow.id)}>
+                        Abrir canvas <ArrowRight size={14} />
+                      </button>
+                      <button type="button" onClick={() => setTestingFlow(flow)}>
+                        <Play size={13} /> Testar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await toggleFlowFn({ data: { id: flow.id, active: !flow.active } });
+                          refresh();
+                          toast.success(!flow.active ? "Fluxo ativado!" : "Fluxo pausado.");
+                        }}
+                      >
+                        {flow.active ? "Pausar" : "Ativar"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: ENVIOS & FILA */}
+      {activeTab === "deliveries" && (
+        <MailLogsPanel
+          logs={logs}
+          enrollments={enrollments}
+          flowsById={flowsById}
+          onClearLogs={async () => {
+            await clearLogsFn();
+            await refresh();
+            toast.success("Logs limpos.");
+          }}
+          onProcessDue={async () => {
+            const res = await processDueFn();
+            await refresh();
+            return res;
+          }}
+        />
+      )}
+
+      {/* TAB 4: CONFIGURAR RESEND */}
+      {activeTab === "resend" && (
+        <MailResendPanel
+          config={config}
+          onSaveConfig={async (cfg) => {
+            await saveConfigFn({ data: cfg });
+            await refresh();
+          }}
+          onTestConnection={(apiKey) => testResendFn({ data: { apiKey } })}
+          onSendTestEmail={async (params) => {
+            await sendTestFn({ data: params });
+            refresh();
+          }}
+        />
+      )}
+
+      {/* TAB 5: PROMPT & GUIA IA */}
+      {activeTab === "prompt" && (
+        <MailPromptPanel
+          flows={flows}
+          selectedFlowId={promptFlowId}
+          onSelectFlow={(id) => setPromptFlowId(id)}
+        />
+      )}
+
+      {/* Test Flow Modal */}
+      {testingFlow && (
+        <MailFlowTestDialog
+          flow={testingFlow}
+          defaultEmail={user?.email ?? ""}
+          onClose={() => setTestingFlow(null)}
+          onEditCanvas={() => {
+            setEditingFlowId(testingFlow.id);
+            setTestingFlow(null);
+            setActiveTab("flows");
+          }}
+          onRunTest={async ({ flowId, email, name, variables, skipWaits }) => {
+            const res = await triggerManualFn({
+              data: { flowId, email, name, variables, skipWaits },
+            });
+            refresh();
+            return res;
+          }}
+        />
       )}
 
       {/* New Flow Template Modal */}
@@ -389,10 +584,18 @@ export function MailMktView() {
             <DialogTitle className="text-base">Novo Fluxo de E-mail</DialogTitle>
           </DialogHeader>
           <div className="space-y-1.5 pt-2">
-            <label className="text-xs text-muted-foreground" htmlFor="new-flow-name">Nome do fluxo</label>
-            <input id="new-flow-name" value={newFlowName} onChange={(e) => setNewFlowName(e.target.value)} placeholder="Ex: Boas-vindas da minha oferta" className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm" />
+            <label className="text-xs text-muted-foreground" htmlFor="new-flow-name">
+              Nome do fluxo
+            </label>
+            <input
+              id="new-flow-name"
+              value={newFlowName}
+              onChange={(e) => setNewFlowName(e.target.value)}
+              placeholder="Ex: Recuperação de carrinho da minha oferta"
+              className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm"
+            />
           </div>
-          <p className="text-xs text-muted-foreground">Escolha um modelo para começar:</p>
+          <p className="text-xs text-muted-foreground">Escolha um modelo para abrir no canvas:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {FLOW_TEMPLATES.map((tpl) => (
               <button

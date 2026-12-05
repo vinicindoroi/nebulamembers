@@ -61,6 +61,7 @@ export async function advanceEnrollment(
   flow: MailFlowRow,
   config: MailConfigRow,
   source: "flow" | "manual" | "webhook" | "cron" = "flow",
+  options?: { skipWaits?: boolean },
 ): Promise<{ status: string; emailsSent: number; error?: string }> {
   const nodes = Array.isArray(flow.nodes) ? flow.nodes : [];
   const edges = Array.isArray(flow.edges) ? flow.edges : [];
@@ -106,13 +107,18 @@ export async function advanceEnrollment(
     const node = nodes.find((n) => n.id === currentNodeId);
     if (!node) break;
 
-    if (node.type === "trigger" || node.type === "condition") {
+    if (node.type === "trigger" || node.type === "condition" || node.type === "split") {
       stepsExecuted++;
       currentNodeId = resolveNextNodeId(node.id, nodes, edges, vars);
       continue;
     }
 
     if (node.type === "delay") {
+      if (options?.skipWaits) {
+        stepsExecuted++;
+        currentNodeId = resolveNextNodeId(node.id, nodes, edges, vars);
+        continue;
+      }
       const d = node.data as DelayNodeData;
       const waitMs = delayToMs(d.amount, d.unit);
       const nextRunAt = new Date(Date.now() + waitMs).toISOString();
@@ -256,6 +262,7 @@ export async function enrollAndExecuteFlow(
     name?: string;
     variables?: Record<string, unknown>;
     source?: "manual" | "webhook";
+    skipWaits?: boolean;
   },
 ) {
   const startNodeId = findStartNodeId(params.flow.nodes ?? [], params.flow.edges ?? []);
@@ -285,6 +292,7 @@ export async function enrollAndExecuteFlow(
     params.flow,
     params.config,
     params.source ?? "webhook",
+    { skipWaits: params.skipWaits },
   );
 
   return { enrollmentId: inserted.id as string, ...result };

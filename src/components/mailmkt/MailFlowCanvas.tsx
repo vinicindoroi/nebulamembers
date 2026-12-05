@@ -1,64 +1,65 @@
-import { createPortal } from "react-dom";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from "react";
 import {
   ReactFlow,
+  ReactFlowProvider,
   Background,
   BackgroundVariant,
+  Controls,
+  MiniMap,
   Handle,
   Position,
   addEdge,
   useEdgesState,
   useNodesState,
+  useReactFlow,
   type Connection,
   type Edge,
   type Node,
   type NodeProps,
-  ReactFlowProvider,
-  useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
-  Clock,
-  Eye,
-  GitBranch,
-  LayoutGrid,
-  Mail,
-  Play,
-  Plus,
-  Save,
-  Send,
-  Trash2,
-  Zap,
-  Loader2,
+  ArrowLeft,
+  Beaker,
+  Check,
+  Clock3,
   Code2,
   FileText,
+  GitBranch,
+  GripVertical,
+  LayoutGrid,
+  Loader2,
+  Mail,
   Maximize2,
-  Minimize2,
-  PanelRightClose,
-  PanelRightOpen,
-  ZoomIn,
-  ZoomOut,
-  Scan,
   Paintbrush,
+  Play,
+  Plus,
+  Send,
+  Sparkles,
+  Split,
+  Trash2,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { CanvasDock } from "@/components/funnels/CanvasDock";
+import { Switch } from "@/components/ui/switch";
 import { EmailBodyStudio } from "./EmailBodyStudio";
 import { MailEmailPreview } from "./MailEmailPreview";
 import { MailVariablePanel, type FlowCustomVariable } from "./MailVariablePanel";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import {
   CONDITION_OPERATOR_LABELS,
   DELAY_UNIT_LABELS,
   TRIGGER_LABELS,
   formatDelaySummary,
-  interpolateTemplate,
-  renderEmailHtml,
   type ConditionNodeData,
   type ConditionOperator,
   type DelayNodeData,
@@ -67,162 +68,153 @@ import {
   type MailFlowEdge,
   type MailFlowNode,
   type MailFlowRecord,
+  type MailNodeKind,
   type MailTriggerType,
   type TriggerNodeData,
 } from "@/lib/mailmkt/core";
 
-function TriggerNode({ data, selected }: NodeProps) {
-  const d = data as TriggerNodeData;
-  return (
-    <div
-      className={`w-[250px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
-        selected ? "border-primary ring-2 ring-primary/30" : "border-primary/40 hover:border-primary/70"
-      }`}
-    >
-      <div className="flex items-center gap-2 mb-1">
-        <div className="h-6 w-6 rounded-md bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-          <Zap className="h-3.5 w-3.5" />
-        </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">Gatilho</span>
-      </div>
-      <div className="text-sm font-semibold text-foreground truncate">{d.label || "Entrada do Fluxo"}</div>
-      <div className="text-[10px] text-muted-foreground mt-0.5 font-mono truncate">
-        {d.triggerEvent || "lead.created"}
-      </div>
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
-      />
-    </div>
-  );
-}
+type CanvasNode = Node<Record<string, unknown>, MailNodeKind>;
 
-function EmailNode({ data, selected }: NodeProps) {
-  const d = data as EmailNodeData;
+const NODE_LABELS: Record<MailNodeKind, string> = {
+  trigger: "Evento recebido",
+  delay: "Esperar",
+  email: "Enviar e-mail",
+  split: "Teste A/B",
+  condition: "Condição",
+};
+
+const NODE_DESCRIPTIONS: Record<MailNodeKind, string> = {
+  trigger: "Início da jornada",
+  delay: "Defina o tempo",
+  email: "Mensagem ao contato",
+  split: "Divisão 50% / 50%",
+  condition: "Regra Sim / Não",
+};
+
+const NODE_ICONS: Record<MailNodeKind, typeof Zap> = {
+  trigger: Zap,
+  delay: Clock3,
+  email: Mail,
+  split: Split,
+  condition: GitBranch,
+};
+
+const PALETTE_KINDS: Array<Exclude<MailNodeKind, "trigger">> = ["delay", "email", "split", "condition"];
+
+const RemoveNodeContext = createContext<(id: string) => void>(() => {});
+
+function WorkflowNode({ id, type, data, selected }: NodeProps<CanvasNode>) {
+  const kind = (type as MailNodeKind) || "email";
+  const Icon = NODE_ICONS[kind] ?? Mail;
+  const removeNode = useContext(RemoveNodeContext);
+
+  const summary =
+    kind === "email"
+      ? String((data as EmailNodeData).subject || "Assunto não definido")
+      : kind === "delay"
+      ? `Aguardar ${formatDelaySummary(Number((data as DelayNodeData).amount || 1), ((data as DelayNodeData).unit as DelayUnit) || "hours")}`
+      : kind === "condition"
+      ? `{{${String((data as ConditionNodeData).variable || "valor")}}} ${
+          CONDITION_OPERATOR_LABELS[(data as ConditionNodeData).operator] ?? ""
+        } ${String((data as ConditionNodeData).value || "")}`.trim()
+      : kind === "trigger"
+      ? String((data as TriggerNodeData).triggerEvent || "lead.created")
+      : NODE_DESCRIPTIONS[kind];
+
+  const customLabel = String(data.label || "").trim();
+  const displayTitle = customLabel || NODE_LABELS[kind];
+  const displayDetail = customLabel ? `${NODE_LABELS[kind]} · ${summary}` : summary;
+
   return (
-    <div
-      className={`w-[260px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
-        selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-primary/60"
-      }`}
-    >
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
-      />
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-md bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-            <Mail className="h-3.5 w-3.5" />
-          </div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">Enviar E-mail</span>
-        </div>
-        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-muted/60 text-muted-foreground uppercase">
-          {d.bodyMode === "html" ? "HTML" : "Visual"}
+    <div className={`nebula-canvas-node nebula-canvas-node-${kind} ${selected ? "is-selected" : ""}`}>
+      <span className="nebula-node-index">#{String(data.displayNumber || "")}</span>
+      {kind !== "trigger" && <Handle type="target" position={Position.Top} className="nebula-canvas-handle" />}
+
+      <div className="nebula-node-head">
+        <span className="nebula-node-icon">
+          <Icon size={16} />
         </span>
+        <span className="nebula-node-copy">
+          <strong title={displayTitle}>{displayTitle}</strong>
+          <small title={displayDetail}>{displayDetail}</small>
+        </span>
+        {kind !== "trigger" && (
+          <button
+            type="button"
+            className="nebula-node-delete nodrag nopan"
+            aria-label={`Excluir bloco ${displayTitle}`}
+            title="Excluir bloco"
+            onClick={(e) => {
+              e.stopPropagation();
+              removeNode(id);
+            }}
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
+        <GripVertical size={14} className="nebula-node-grip" />
       </div>
-      <div className="text-sm font-semibold text-foreground truncate">{d.label || "E-mail"}</div>
-      <div className="text-[11px] text-muted-foreground mt-2 truncate">
-        {d.subject || "(sem assunto)"}
-      </div>
-      <div className="mail-node-excerpt text-[10px] text-muted-foreground/70 mt-2 border-t border-border/60 pt-2 truncate">{(d.body || "Mensagem vazia").replace(/<[^>]*>/g, " ")}</div>
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
-      />
+
+      {kind === "split" ? (
+        <>
+          <div className="nebula-branch-labels">
+            <span className="text-primary">Variante A</span>
+            <span className="text-primary/80">Variante B</span>
+          </div>
+          <Handle
+            type="source"
+            id="a"
+            position={Position.Bottom}
+            style={{ left: "25%" }}
+            className="nebula-canvas-handle"
+          />
+          <Handle
+            type="source"
+            id="b"
+            position={Position.Bottom}
+            style={{ left: "75%" }}
+            className="nebula-canvas-handle"
+          />
+        </>
+      ) : kind === "condition" ? (
+        <>
+          <div className="nebula-branch-labels">
+            <span className="text-primary">SIM</span>
+            <span className="text-destructive">NÃO</span>
+          </div>
+          <Handle
+            type="source"
+            id="true"
+            position={Position.Bottom}
+            style={{ left: "25%" }}
+            className="nebula-canvas-handle"
+          />
+          <Handle
+            type="source"
+            id="false"
+            position={Position.Bottom}
+            style={{ left: "75%" }}
+            className="nebula-canvas-handle nebula-canvas-handle-false"
+          />
+        </>
+      ) : (
+        <Handle type="source" id="out" position={Position.Bottom} className="nebula-canvas-handle" />
+      )}
     </div>
   );
 }
-
-function DelayNode({ data, selected }: NodeProps) {
-  const d = data as DelayNodeData;
-  return (
-    <div
-      className={`w-[230px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
-        selected ? "border-warning ring-2 ring-warning/30" : "border-warning/35 hover:border-warning/70"
-      }`}
-    >
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-3 !h-3 !bg-warning !border-2 !border-background"
-      />
-      <div className="flex items-center gap-2 mb-1">
-        <div className="h-6 w-6 rounded-md bg-warning/15 border border-warning/30 flex items-center justify-center text-warning">
-          <Clock className="h-3.5 w-3.5" />
-        </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-warning">Espera</span>
-      </div>
-      <div className="text-sm font-semibold text-foreground">
-        Aguardar {formatDelaySummary(d.amount, d.unit)}
-      </div>
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        className="!w-3 !h-3 !bg-warning !border-2 !border-background"
-      />
-    </div>
-  );
-}
-
-function ConditionNode({ data, selected }: NodeProps) {
-  const d = data as ConditionNodeData;
-  return (
-    <div
-      className={`w-[260px] mail-flow-node rounded-lg border bg-card px-4 py-3.5 transition-colors ${
-        selected ? "border-primary ring-2 ring-primary/30" : "border-primary/40 hover:border-primary/70"
-      }`}
-    >
-      <Handle
-        type="target"
-        position={Position.Top}
-        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
-      />
-      <div className="flex items-center gap-2 mb-1">
-        <div className="h-6 w-6 rounded-md bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-          <GitBranch className="h-3.5 w-3.5" />
-        </div>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">Condição</span>
-      </div>
-      <div className="text-sm font-semibold text-foreground truncate">{d.label || "Verificar variável"}</div>
-      <div className="text-[10px] font-mono text-muted-foreground mt-0.5 truncate">
-        {`{{${d.variable || "valor"}}}`} {CONDITION_OPERATOR_LABELS[d.operator] ?? d.operator} {d.value || ""}
-      </div>
-      <div className="flex items-center justify-between text-[9px] font-semibold mt-2 pt-1 border-t border-border/50">
-        <span className="text-primary">SIM</span>
-        <span className="text-destructive">NÃO</span>
-      </div>
-      <Handle
-        type="source"
-        id="true"
-        position={Position.Bottom}
-        style={{ left: "28%" }}
-        className="!w-3 !h-3 !bg-primary !border-2 !border-background"
-      />
-      <Handle
-        type="source"
-        id="false"
-        position={Position.Bottom}
-        style={{ left: "72%" }}
-        className="!w-3 !h-3 !bg-destructive !border-2 !border-background"
-      />
-    </div>
-  );
-}
-
-function WorkflowMark() { return <Zap className="h-3.5 w-3.5 text-primary" />; }
 
 const nodeTypes = {
-  trigger: TriggerNode,
-  email: EmailNode,
-  delay: DelayNode,
-  condition: ConditionNode,
+  trigger: WorkflowNode,
+  delay: WorkflowNode,
+  email: WorkflowNode,
+  split: WorkflowNode,
+  condition: WorkflowNode,
 };
 
 interface MailFlowCanvasProps {
   flow: MailFlowRecord;
+  onBack: () => void;
   onSave: (patch: {
     id: string;
     name: string;
@@ -233,7 +225,7 @@ interface MailFlowCanvasProps {
     nodes: MailFlowNode[];
     edges: MailFlowEdge[];
   }) => Promise<void>;
-  onSendTestEmail: (params: {
+  onSendTestEmail?: (params: {
     to: string;
     subject: string;
     body: string;
@@ -246,33 +238,43 @@ interface MailFlowCanvasProps {
     replyTo?: string;
     flowId?: string;
   }) => Promise<void>;
-  onRunFlowTest: (params: { flowId: string; email: string; name: string }) => Promise<void>;
+  onOpenFlowTest?: () => void;
+  onOpenPrompt?: () => void;
   isSaving?: boolean;
 }
 
-const QUICK_VARS = ["{{nome|cliente}}", "{{produto}}", "{{valor}}", "{{checkout_url}}", "{{cupom}}"];
-
 function InnerMailFlowCanvas({
   flow,
+  onBack,
   onSave,
   onSendTestEmail,
-  onRunFlowTest,
+  onOpenFlowTest,
+  onOpenPrompt,
   isSaving,
 }: MailFlowCanvasProps) {
   const [name, setName] = useState(flow.name);
   const [description, setDescription] = useState(flow.description || "");
   const [active, setActive] = useState(flow.active);
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>((flow.nodes ?? []) as unknown as Node[]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>((flow.edges ?? []) as unknown as Edge[]);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(flow.nodes?.[1]?.id ?? flow.nodes?.[0]?.id ?? null);
-  const [showPreview, setShowPreview] = useState(false);
-  const [testRecipient, setTestRecipient] = useState("");
-  const [sendingTest, setSendingTest] = useState(false);
+  const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>(
+    (flow.nodes ?? []) as unknown as CanvasNode[],
+  );
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(
+    ((flow.edges ?? []) as unknown as Edge[]).map((e) => ({
+      ...e,
+      animated: true,
+      style: {
+        stroke: e.sourceHandle === "false" ? "var(--destructive)" : "var(--primary)",
+        strokeWidth: 2,
+      },
+    })),
+  );
+  const [selectedId, setSelectedId] = useState<string>(flow.nodes?.[0]?.id ?? "");
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string>("");
   const [dirty, setDirty] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [expanded, setExpanded] = useState(false);
+  const [edgeNotice, setEdgeNotice] = useState("");
   const [bodyStudioOpen, setBodyStudioOpen] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [directTestTo, setDirectTestTo] = useState("");
+  const [sendingDirectTest, setSendingDirectTest] = useState(false);
   const [previewContactName, setPreviewContactName] = useState("Maria Silva");
   const [previewSampleJson, setPreviewSampleJson] = useState(() =>
     JSON.stringify(
@@ -286,28 +288,53 @@ function InnerMailFlowCanvas({
       2,
     ),
   );
+
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const insertTargetRef = useRef<"subject" | "body">("body");
-  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
 
-  // Sync when switching selected flow
+  // Sync on flow switch
   useEffect(() => {
     setName(flow.name);
     setDescription(flow.description || "");
     setActive(flow.active);
-    setNodes((flow.nodes ?? []) as unknown as Node[]);
-    setEdges((flow.edges ?? []) as unknown as Edge[]);
-    setSelectedNodeId(flow.nodes?.[1]?.id ?? flow.nodes?.[0]?.id ?? null);
+    setNodes((flow.nodes ?? []) as unknown as CanvasNode[]);
+    setEdges(
+      ((flow.edges ?? []) as unknown as Edge[]).map((e) => ({
+        ...e,
+        animated: true,
+        style: {
+          stroke: e.sourceHandle === "false" ? "var(--destructive)" : "var(--primary)",
+          strokeWidth: 2,
+        },
+      })),
+    );
+    setSelectedId(flow.nodes?.[1]?.id ?? flow.nodes?.[0]?.id ?? "");
+    setSelectedEdgeId("");
     setDirty(false);
-    setShowPreview(false);
+    setEdgeNotice("");
     setBodyStudioOpen(false);
-    requestAnimationFrame(() => void fitView({ padding: 0.22, maxZoom: 1 }));
-  }, [flow.id, setNodes, setEdges]);
+    requestAnimationFrame(() => void fitView({ padding: 0.25, maxZoom: 1.15 }));
+  }, [flow.id, setNodes, setEdges, fitView]);
+
+  const numberedNodes = useMemo(
+    () =>
+      nodes.map((node, index) => ({
+        ...node,
+        deletable: node.type !== "trigger",
+        data: { ...node.data, displayNumber: index + 1 },
+      })),
+    [nodes],
+  );
 
   const selectedNode = useMemo(
-    () => nodes.find((n) => n.id === selectedNodeId) ?? null,
-    [nodes, selectedNodeId],
+    () => nodes.find((n) => n.id === selectedId) ?? null,
+    [nodes, selectedId],
+  );
+  const selectedEdge = useMemo(
+    () => edges.find((e) => e.id === selectedEdgeId) ?? null,
+    [edges, selectedEdgeId],
   );
 
   const customVariables = useMemo<FlowCustomVariable[]>(() => {
@@ -367,6 +394,14 @@ function InnerMailFlowCanvas({
     };
   }, [previewContactName, previewSampleJson]);
 
+  const updateSelectedData = (patch: Record<string, unknown>) => {
+    if (!selectedId) return;
+    setNodes((nds) =>
+      nds.map((n) => (n.id === selectedId ? { ...n, data: { ...n.data, ...patch } } : n)),
+    );
+    setDirty(true);
+  };
+
   const insertVariableAtCursor = (token: string) => {
     if (!selectedNode || selectedNode.type !== "email") return;
     const field = insertTargetRef.current;
@@ -382,83 +417,53 @@ function InnerMailFlowCanvas({
     });
   };
 
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      const label =
-        connection.sourceHandle === "true"
-          ? "Sim"
-          : connection.sourceHandle === "false"
-          ? "Não"
-          : undefined;
-      setEdges((eds) =>
-        addEdge(
-          {
-            ...connection,
-            id: `e-${Date.now().toString(36)}`,
-            animated: true,
-            label,
-            style: { stroke: connection.sourceHandle === "false" ? "var(--destructive)" : "var(--primary)", strokeWidth: 2 },
-          },
-          eds,
-        ),
-      );
-      setDirty(true);
-    },
-    [setEdges],
-  );
-
-  const updateSelectedData = (patch: Record<string, unknown>) => {
-    if (!selectedNodeId) return;
-    setNodes((nds) =>
-      nds.map((n) => (n.id === selectedNodeId ? { ...n, data: { ...n.data, ...patch } } : n)),
-    );
-    setDirty(true);
+  const createDefaultData = (kind: Exclude<MailNodeKind, "trigger">): Record<string, unknown> => {
+    if (kind === "delay") {
+      return { label: "", amount: 30, unit: "minutes" as DelayUnit };
+    }
+    if (kind === "email") {
+      return {
+        label: "",
+        subject: "Olá, {{nome|tudo bem}}!",
+        preheader: "",
+        bodyMode: "visual",
+        body: "Oi {{nome|tudo bem}}!\n\nEscreva sua mensagem aqui.",
+        ctaLabel: "",
+        ctaUrl: "",
+      };
+    }
+    if (kind === "split") {
+      return { label: "" };
+    }
+    return { label: "", variable: "valor", operator: "gt" as ConditionOperator, value: "100" };
   };
 
-  const addBlock = (kind: "email" | "delay" | "condition") => {
+  const addNode = (kind: Exclude<MailNodeKind, "trigger">, position?: { x: number; y: number }) => {
     const id = `n-${kind}-${Date.now().toString(36)}`;
-    // Find lowest node or selected node to attach below
     const anchor = selectedNode ?? nodes[nodes.length - 1];
-    const x = anchor ? anchor.position.x : 240;
-    const y = anchor ? anchor.position.y + 185 : 160;
+    const pos = position ?? {
+      x: anchor ? anchor.position.x : 220,
+      y: anchor ? anchor.position.y + 165 : 180,
+    };
 
-    const data: Record<string, unknown> =
-      kind === "email"
-        ? {
-            label: `E-mail ${nodes.filter((n) => n.type === "email").length + 1}`,
-            subject: "Olá, {{nome|tudo bem}}!",
-            preheader: "",
-            bodyMode: "visual",
-            body: "Oi {{nome|tudo bem}}!\n\nEscreva sua mensagem aqui.",
-            ctaLabel: "",
-            ctaUrl: "",
-          }
-        : kind === "delay"
-        ? {
-            label: "Aguardar",
-            amount: 1,
-            unit: "days" as DelayUnit,
-          }
-        : {
-            label: "Condição",
-            variable: "valor",
-            operator: "gt" as ConditionOperator,
-            value: "100",
-          };
+    const newNode: CanvasNode = {
+      id,
+      type: kind,
+      position: pos,
+      data: createDefaultData(kind),
+    };
+    setNodes((prev) => [...prev, newNode]);
 
-    const newNode: Node = { id, type: kind, position: { x, y }, data };
-    setNodes((nds) => [...nds, newNode]);
-
-    // Auto-connect from anchor if anchor is not already connected (and not condition without handle)
-    if (anchor && anchor.type !== "condition") {
-      const hasOutgoing = edges.some((e) => e.source === anchor.id);
-      if (!hasOutgoing) {
-        setEdges((eds) => [
-          ...eds,
+    // If clicked directly (no drop position) and anchor has free output, auto-connect smoothly
+    if (!position && anchor && anchor.type !== "split" && anchor.type !== "condition") {
+      if (!edges.some((e) => e.source === anchor.id)) {
+        setEdges((prev) => [
+          ...prev,
           {
             id: `e-${anchor.id}-${id}`,
             source: anchor.id,
             target: id,
+            sourceHandle: "out",
             animated: true,
             style: { stroke: "var(--primary)", strokeWidth: 2 },
           },
@@ -466,296 +471,469 @@ function InnerMailFlowCanvas({
       }
     }
 
-    setSelectedNodeId(id);
+    setSelectedEdgeId("");
+    setSelectedId(id);
+    setEdgeNotice("");
     setDirty(true);
   };
 
-  const deleteSelectedNode = () => {
-    if (!selectedNode || selectedNode.type === "trigger") return;
-    const idToRemove = selectedNode.id;
-    setNodes((nds) => nds.filter((n) => n.id !== idToRemove));
-    setEdges((eds) => eds.filter((e) => e.source !== idToRemove && e.target !== idToRemove));
-    setSelectedNodeId(nodes[0]?.id ?? null);
+  const removeNode = (id: string) => {
+    if (id === "trigger" || nodes.find((n) => n.id === id)?.type === "trigger") return;
+    setNodes((prev) => prev.filter((n) => n.id !== id));
+    setEdges((prev) => prev.filter((e) => e.source !== id && e.target !== id));
+    setSelectedEdgeId("");
+    if (selectedId === id) {
+      setSelectedId(nodes.find((n) => n.type === "trigger")?.id ?? "");
+    }
+    setEdgeNotice("");
     setDirty(true);
+  };
+
+  const removeEdge = (id: string) => {
+    setEdges((prev) => prev.filter((e) => e.id !== id));
+    setSelectedEdgeId("");
+    setEdgeNotice("");
+    setDirty(true);
+  };
+
+  useEffect(() => {
+    if (!selectedEdgeId) return;
+    const onDeleteKey = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      removeEdge(selectedEdgeId);
+    };
+    window.addEventListener("keydown", onDeleteKey, true);
+    return () => window.removeEventListener("keydown", onDeleteKey, true);
+  }, [selectedEdgeId]);
+
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      const source = nodes.find((n) => n.id === connection.source);
+      const target = nodes.find((n) => n.id === connection.target);
+      if (!source || !target || source.id === target.id || target.type === "trigger") return;
+
+      if (edges.some((e) => e.target === target.id)) {
+        setEdgeNotice("Cada bloco aceita uma entrada. Remova a conexão anterior primeiro.");
+        return;
+      }
+      if (source.type !== "split" && source.type !== "condition" && edges.some((e) => e.source === source.id)) {
+        setEdgeNotice("Este bloco já tem uma saída. Use Teste A/B ou Condição para dividir.");
+        return;
+      }
+      if (
+        (source.type === "split" || source.type === "condition") &&
+        edges.some((e) => e.source === source.id && e.sourceHandle === connection.sourceHandle)
+      ) {
+        setEdgeNotice("Esta saída já está conectada. Exclua a linha antes de refazer.");
+        return;
+      }
+
+      setEdgeNotice("");
+      const label =
+        connection.sourceHandle === "true"
+          ? "Sim"
+          : connection.sourceHandle === "false"
+          ? "Não"
+          : connection.sourceHandle === "a"
+          ? "Variante A"
+          : connection.sourceHandle === "b"
+          ? "Variante B"
+          : undefined;
+
+      setEdges((prev) =>
+        addEdge(
+          {
+            ...connection,
+            id: `e-${Date.now().toString(36)}`,
+            animated: true,
+            label,
+            style: {
+              stroke: connection.sourceHandle === "false" ? "var(--destructive)" : "var(--primary)",
+              strokeWidth: 2,
+            },
+          },
+          prev,
+        ),
+      );
+      setDirty(true);
+    },
+    [nodes, edges, setEdges],
+  );
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const kind = event.dataTransfer.getData("application/x-nebula-node") as Exclude<MailNodeKind, "trigger">;
+    if (!PALETTE_KINDS.includes(kind)) return;
+    addNode(kind, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
   };
 
   const autoLayout = () => {
-    // Simple topological vertical layout
-    const ordered: Node[] = [];
+    const ordered: CanvasNode[] = [];
     const visited = new Set<string>();
     const trigger = nodes.find((n) => n.type === "trigger") ?? nodes[0];
-    const queue: Array<{ id: string; depth: number; lane: number }> = trigger ? [{ id: trigger.id, depth: 0, lane: 0 }] : [];
+    const queue: Array<{ id: string; depth: number; lane: number }> = trigger
+      ? [{ id: trigger.id, depth: 0, lane: 0 }]
+      : [];
     const posMap = new Map<string, { x: number; y: number }>();
 
     while (queue.length > 0) {
-      const curr = queue.shift();
-      if (!curr) continue;
+      const curr = queue.shift()!;
       if (visited.has(curr.id)) continue;
       visited.add(curr.id);
       const node = nodes.find((n) => n.id === curr.id);
       if (!node) continue;
       ordered.push(node);
-      posMap.set(curr.id, { x: 240 + curr.lane * 290, y: 40 + curr.depth * 185 });
+      posMap.set(curr.id, { x: 240 + curr.lane * 280, y: 40 + curr.depth * 165 });
 
       const outs = edges.filter((e) => e.source === curr.id);
       outs.forEach((e, idx) => {
-        const laneOffset = outs.length > 1 ? (idx === 0 ? -0.6 : 0.6) : 0;
-        queue.push({ id: e.target, depth: curr.depth + 1, lane: curr.lane + laneOffset });
+        const offset = outs.length > 1 ? (idx === 0 ? -0.6 : 0.6) : 0;
+        queue.push({ id: e.target, depth: curr.depth + 1, lane: curr.lane + offset });
       });
     }
 
-    let orphanY = 40 + ordered.length * 185;
+    let orphanY = 40 + ordered.length * 165;
     nodes.forEach((n) => {
       if (!posMap.has(n.id)) {
-        posMap.set(n.id, { x: 560, y: orphanY });
-        orphanY += 185;
+        posMap.set(n.id, { x: 540, y: orphanY });
+        orphanY += 155;
       }
     });
 
-    setNodes((nds) => nds.map((n) => ({ ...n, position: posMap.get(n.id) ?? n.position })));
+    setNodes((prev) => prev.map((n) => ({ ...n, position: posMap.get(n.id) ?? n.position })));
     setDirty(true);
+    requestAnimationFrame(() => void fitView({ padding: 0.25, duration: 250, maxZoom: 1.15 }));
   };
 
   const handleSave = async () => {
     const triggerNode = nodes.find((n) => n.type === "trigger");
-    const triggerData = (triggerNode?.data ?? {}) as Partial<TriggerNodeData>;
+    const td = (triggerNode?.data ?? {}) as Partial<TriggerNodeData>;
     await onSave({
       id: flow.id,
       name: name.trim() || "Fluxo sem nome",
       description,
-      trigger_type: (triggerData.triggerType as MailTriggerType) || flow.trigger_type,
-      trigger_event: triggerData.triggerEvent || flow.trigger_event || "lead.created",
+      trigger_type: (td.triggerType as MailTriggerType) || flow.trigger_type,
+      trigger_event: td.triggerEvent || flow.trigger_event || "lead.created",
       active,
-      nodes: nodes as unknown as MailFlowNode[],
-      edges: edges as unknown as MailFlowEdge[],
+      nodes: nodes.map(({ deletable: _d, ...n }) => ({
+        id: n.id,
+        type: n.type as MailNodeKind,
+        position: { x: n.position.x, y: n.position.y },
+        data: { ...n.data },
+      })) as unknown as MailFlowNode[],
+      edges: edges.map((e) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle ?? null,
+        targetHandle: e.targetHandle ?? null,
+        label: typeof e.label === "string" ? e.label : undefined,
+      })),
     });
     setDirty(false);
   };
 
-  // Salvamento automático: nada se perde ao sair e voltar
-  const saveRef = React.useRef(handleSave);
+  // Auto-save debounce like Nebula MailMKT
+  const saveRef = useRef(handleSave);
   saveRef.current = handleSave;
-  const dirtyRef = React.useRef(dirty);
+  const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => void saveRef.current().catch(() => {}), 1000);
+    const t = setTimeout(() => void saveRef.current().catch(() => {}), 1400);
     return () => clearTimeout(t);
-  }, [dirty, nodes, edges, name, description]);
-  useEffect(() => () => { if (dirtyRef.current) void saveRef.current().catch(() => {}); }, [flow.id]);
+  }, [dirty, nodes, edges, name, description, active]);
+  useEffect(() => () => {
+    if (dirtyRef.current) void saveRef.current().catch(() => {});
+  }, [flow.id]);
 
-  const emailPreview = useMemo(() => {
-    if (!selectedNode || selectedNode.type !== "email") return null;
-    const d = selectedNode.data as EmailNodeData;
-    const demoVars = {
-      nome: "Maria Silva",
-      produto: "Produto Premium",
-      valor: "197,00",
-      checkout_url: "https://seusite.com/checkout",
-      cupom: "VOLTA10",
-    };
-    return {
-      subject: interpolateTemplate(d.subject || "", demoVars),
-      ...renderEmailHtml({
-        body: d.body || "",
-        bodyMode: d.bodyMode,
-        preheader: d.preheader,
-        ctaLabel: d.ctaLabel,
-        ctaUrl: d.ctaUrl,
-        vars: demoVars,
-      }),
-    };
-  }, [selectedNode]);
+  return (
+    <div className="nebula-canvas-editor">
+      {/* Top Toolbar */}
+      <div className="nebula-canvas-toolbar">
+        <button type="button" className="nebula-canvas-back" onClick={onBack}>
+          <ArrowLeft size={16} /> Automações
+        </button>
 
-  const editor = (
-    <div className={`mail-flow-editor ${expanded ? "is-expanded" : ""}`}>
-      {/* Top Action Bar */}
-      <div className="mail-flow-toolbar border-b border-border bg-card px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-          <Input
+        <div className="nebula-canvas-name">
+          <label htmlFor="nebula-flow-name">NOME DO FLUXO</label>
+          <input
+            id="nebula-flow-name"
             value={name}
             onChange={(e) => {
               setName(e.target.value);
               setDirty(true);
             }}
-            placeholder="Nome do fluxo"
-            className="h-8 text-sm font-semibold max-w-[260px] bg-background/50"
+            placeholder="Ex.: Recuperação de carrinho"
           />
-          <label className="flex items-center gap-2 text-xs px-2.5 py-1 rounded-lg border border-border bg-background/40 cursor-pointer">
-            <Switch
-              checked={active}
-              onCheckedChange={(v) => {
-                setActive(v);
-                setDirty(true);
-              }}
-            />
-            <span className={active ? "text-primary font-medium" : "text-muted-foreground"}>
-              {active ? "Ativo" : "Pausado"}
-            </span>
-          </label>
-          {dirty && (
-            <Badge variant="outline" className="text-[10px] border-warning/40 text-warning">
-              Salvando…
-            </Badge>
-          )}
         </div>
 
+        <label className="nebula-canvas-active">
+          <Switch
+            checked={active}
+            onCheckedChange={(v) => {
+              setActive(v);
+              setDirty(true);
+            }}
+          />
+          <span>{active ? "Ativo" : "Rascunho"}</span>
+        </label>
+
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => addBlock("email")}>
-            <Plus className="h-3.5 w-3.5 text-primary" /> E-mail
-          </Button>
-          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => addBlock("delay")}>
-            <Clock className="h-3.5 w-3.5 text-warning" /> Espera
-          </Button>
-          <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={() => addBlock("condition")}>
-            <GitBranch className="h-3.5 w-3.5 text-primary" /> Condição
-          </Button>
+          {onOpenPrompt && (
+            <Button type="button" variant="outline" size="sm" onClick={onOpenPrompt} className="h-9 text-xs gap-1.5">
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Prompt IA
+            </Button>
+          )}
+          {onOpenFlowTest && (
+            <Button type="button" variant="outline" size="sm" onClick={onOpenFlowTest} className="h-9 text-xs gap-1.5">
+              <Play className="h-3.5 w-3.5 text-primary" /> Testar fluxo
+            </Button>
+          )}
           <Button
+            type="button"
             size="sm"
             onClick={handleSave}
             disabled={isSaving}
-            className="h-8 text-xs gap-1.5 bg-primary text-primary-foreground"
+            className="h-9 text-xs gap-1.5 bg-primary text-primary-foreground"
           >
-            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-            Salvar Fluxo
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8" title={inspectorOpen ? "Recolher edição" : "Abrir edição"} aria-label={inspectorOpen ? "Recolher edição" : "Abrir edição"} onClick={() => setInspectorOpen((v) => !v)}>
-            {inspectorOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8" title={expanded ? "Sair da tela cheia" : "Tela cheia"} aria-label={expanded ? "Sair da tela cheia" : "Tela cheia"} onClick={() => setExpanded((v) => !v)}>
-            {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            {isSaving ? "Salvando..." : dirty ? "Salvar alterações" : "Salvo"}
           </Button>
         </div>
       </div>
 
-      {/* Main Split: Visual Flow Canvas + Inspector */}
-      <div className={`mail-flow-split ${inspectorOpen ? "" : "inspector-hidden"}`}>
-        {/* Canvas */}
-        <div className="mail-flow-surface relative overflow-hidden" aria-label="Canvas do fluxo">
-          <div className="absolute top-4 left-4 z-10 flex items-center gap-2 pointer-events-none text-xs text-muted-foreground"><WorkflowMark /> <span className="font-semibold text-primary">NEBULA</span><span className="border-l border-border pl-2">{nodes.length} etapas</span></div>
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={(changes) => {
-              onNodesChange(changes);
-              if (changes.some((c) => c.type === "position" && c.dragging === false)) setDirty(true);
-            }}
-            onEdgesChange={(changes) => {
-              onEdgesChange(changes);
-              if (changes.some((c) => c.type === "remove")) setDirty(true);
-            }}
-            onConnect={onConnect}
-            onNodeClick={(_e, node) => { setSelectedNodeId(node.id); setShowPreview(false); setInspectorOpen(true); }}
-            onMove={(_event, viewport) => setZoom(viewport.zoom)}
-            nodeTypes={nodeTypes}
-            fitView
-            fitViewOptions={{ padding: 0.22, maxZoom: 1 }}
-            minZoom={0.25}
-            maxZoom={1.75}
-            colorMode="dark"
-            defaultEdgeOptions={{ type: "smoothstep", style: { stroke: "var(--primary)", strokeWidth: 2 } }}
-            proOptions={{ hideAttribution: true }}
-            deleteKeyCode={["Backspace", "Delete"]}
-          >
-            <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--mail-grid)" />
+      {edgeNotice && <div className="nebula-canvas-notice">{edgeNotice}</div>}
 
-          </ReactFlow>
-
-          <div className="mail-canvas-navigation absolute bottom-4 right-4 z-10 flex items-center gap-3">
-            <span className="text-[10px] font-mono text-muted-foreground tabular-nums">{Math.round(zoom * 100)}%</span>
-            <CanvasDock label="Navegação do fluxo" className="mail-canvas-dock">
-              <Button variant="ghost" size="icon" title="Diminuir zoom" aria-label="Diminuir zoom" onClick={() => void zoomOut()}><ZoomOut className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" title="Ajustar à tela" aria-label="Ajustar à tela" onClick={() => void fitView({ padding: 0.22, maxZoom: 1, duration: 200 })}><Scan className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" title="Aumentar zoom" aria-label="Aumentar zoom" onClick={() => void zoomIn()}><ZoomIn className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" title="Organizar blocos" aria-label="Organizar blocos" onClick={() => { autoLayout(); requestAnimationFrame(() => void fitView({ padding: 0.22, maxZoom: 1, duration: 200 })); }}><LayoutGrid className="h-4 w-4" /></Button>
-            </CanvasDock>
+      {/* 3-Column Layout */}
+      <div className="nebula-canvas-layout">
+        {/* Left Palette */}
+        <aside className="nebula-canvas-palette">
+          <div className="nebula-palette-head">
+            <strong>Blocos</strong>
+            <small>Arraste ou toque para adicionar</small>
           </div>
-          {/* Quick test flow bar floating bottom left */}
-          <div className="mail-flow-test absolute bottom-4 left-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-            <div className="pointer-events-auto flex items-center gap-1.5 bg-card/90 backdrop-blur-md border border-border rounded-lg px-2.5 py-1.5 shadow-lg">
-              <Input
-                value={testRecipient}
-                onChange={(e) => setTestRecipient(e.target.value)}
-                placeholder="email@teste.com para testar fluxo..."
-                className="h-7 w-52 text-[11px] bg-background/60"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={sendingTest || !testRecipient.trim()}
-                className="h-7 text-[11px] gap-1"
-                onClick={async () => {
-                  setSendingTest(true);
-                  try {
-                    if (dirty) await handleSave();
-                    await onRunFlowTest({ flowId: flow.id, email: testRecipient.trim(), name: "Teste MailMKT" });
-                    toast.success("Fluxo disparado para o e-mail de teste!");
-                  } catch (e) {
-                    toast.error(e instanceof Error ? e.message : "Erro ao testar fluxo.");
-                  } finally {
-                    setSendingTest(false);
-                  }
+
+          {PALETTE_KINDS.map((kind) => {
+            const Icon = NODE_ICONS[kind];
+            return (
+              <button
+                key={kind}
+                type="button"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/x-nebula-node", kind);
+                  e.dataTransfer.effectAllowed = "copy";
                 }}
+                onClick={() => addNode(kind)}
+                className="nebula-palette-item"
               >
-                {sendingTest ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3 text-primary" />}
-                Testar Fluxo
-              </Button>
-            </div>
+                <span className={`nebula-palette-icon nebula-palette-icon-${kind}`}>
+                  <Icon size={16} />
+                </span>
+                <span>
+                  <strong>{NODE_LABELS[kind]}</strong>
+                  <small>{NODE_DESCRIPTIONS[kind]}</small>
+                </span>
+                <Plus size={14} className="ml-auto shrink-0 text-muted-foreground" />
+              </button>
+            );
+          })}
+
+          <div className="nebula-palette-tip">
+            <strong>Como montar</strong>
+            <p>Arraste os blocos e conecte os pontos. O A/B envia cada contato por uma única variante.</p>
+          </div>
+        </aside>
+
+        {/* Center Canvas */}
+        <div
+          className="nebula-canvas-stage"
+          onDrop={onDrop}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+          }}
+        >
+          <RemoveNodeContext.Provider value={removeNode}>
+            <ReactFlow
+              nodes={numberedNodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={(changes) => {
+                onNodesChange(changes);
+                if (changes.some((c) => c.type === "position" && c.dragging === false)) setDirty(true);
+              }}
+              onEdgesChange={(changes) => {
+                onEdgesChange(changes);
+                if (changes.some((c) => c.type === "remove")) setDirty(true);
+              }}
+              onNodesDelete={(removed) => {
+                if (removed.some((n) => n.id === selectedId)) {
+                  setSelectedId(nodes.find((n) => n.type === "trigger")?.id ?? "");
+                }
+                setSelectedEdgeId("");
+                setDirty(true);
+              }}
+              onEdgesDelete={() => {
+                setSelectedEdgeId("");
+                setDirty(true);
+              }}
+              onConnect={onConnect}
+              onNodeClick={(_e, node) => {
+                setSelectedEdgeId("");
+                setSelectedId(node.id);
+              }}
+              onEdgeClick={(_e, edge) => {
+                setSelectedId("");
+                setSelectedEdgeId(edge.id);
+              }}
+              onPaneClick={() => {
+                setSelectedId("");
+                setSelectedEdgeId("");
+              }}
+              fitView
+              fitViewOptions={{ padding: 0.25, maxZoom: 1.15 }}
+              colorMode="dark"
+              defaultEdgeOptions={{
+                animated: true,
+                interactionWidth: 32,
+                style: { stroke: "var(--primary)", strokeWidth: 2 },
+              }}
+              proOptions={{ hideAttribution: true }}
+              deleteKeyCode={["Backspace", "Delete"]}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--mail-grid)" />
+              <Controls />
+              <MiniMap
+                pannable
+                zoomable
+                nodeColor={(node) =>
+                  ({
+                    trigger: "#7ad3d8",
+                    delay: "#eab308",
+                    email: "#38bdf8",
+                    split: "#a78bfa",
+                    condition: "#f472b6",
+                  })[node.type || "email"] || "#7ad3d8"
+                }
+              />
+            </ReactFlow>
+          </RemoveNodeContext.Provider>
+
+          <div className="nebula-canvas-floating">
+            <button type="button" onClick={autoLayout} title="Organizar blocos">
+              <LayoutGrid size={13} /> Organizar
+            </button>
+            <button
+              type="button"
+              onClick={() => void fitView({ padding: 0.25, duration: 250, maxZoom: 1.15 })}
+            >
+              Centralizar
+            </button>
           </div>
         </div>
 
-        {/* Inspector Panel */}
-        <div className="mail-flow-inspector bg-card p-4 overflow-y-auto space-y-4" hidden={!inspectorOpen}>
-          {!selectedNode ? (
-            <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground">
-              <Mail className="h-8 w-8 mb-2 opacity-40" />
-              <p className="text-xs">Clique em qualquer bloco no mapa ao lado para editar suas configurações.</p>
-            </div>
+        {/* Right Inspector */}
+        <aside className="nebula-canvas-inspector">
+          {selectedEdge ? (
+            <>
+              <div className="nebula-inspector-heading">
+                <div>
+                  <small>CONEXÃO</small>
+                  <h2>Ligação entre blocos</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeEdge(selectedEdge.id)}
+                  title="Excluir conexão"
+                  aria-label="Excluir conexão"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <p className="nebula-inspector-muted">
+                Esta linha liga dois blocos do fluxo. Exclua a conexão para refazer o caminho.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => removeEdge(selectedEdge.id)}
+                className="w-full gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+              >
+                <Trash2 size={14} /> Excluir conexão
+              </Button>
+              <p className="nebula-inspector-muted mt-3">
+                Com a linha selecionada, pressione Delete ou Backspace. Depois, arraste entre os pontos dos blocos e salve.
+              </p>
+            </>
+          ) : !selectedNode ? (
+            <>
+              <div className="nebula-inspector-heading">
+                <div>
+                  <small>CONFIGURAÇÃO</small>
+                  <h2>Selecione um bloco</h2>
+                </div>
+              </div>
+              <p className="nebula-inspector-muted">Clique em um bloco ou conexão no mapa ao lado para editar.</p>
+            </>
           ) : (
             <>
-              <div className="flex items-center justify-between pb-2.5 border-b border-border/60">
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="text-[10px] uppercase">
-                    {selectedNode.type === "trigger"
-                      ? "Gatilho"
-                      : selectedNode.type === "email"
-                      ? "E-mail"
-                      : selectedNode.type === "delay"
-                      ? "Espera"
-                      : "Condição"}
-                  </Badge>
-                  <span className="text-xs font-semibold text-foreground truncate max-w-[170px]">{String(selectedNode.data["label"] || "Etapa")}</span>
+              <div className="nebula-inspector-heading">
+                <div>
+                  <small>CONFIGURAÇÃO</small>
+                  <h2>{NODE_LABELS[(selectedNode.type as MailNodeKind) || "email"]}</h2>
                 </div>
                 {selectedNode.type !== "trigger" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={deleteSelectedNode}
-                    className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 gap-1"
+                  <button
+                    type="button"
+                    onClick={() => removeNode(selectedNode.id)}
+                    title="Excluir bloco"
+                    aria-label="Excluir bloco"
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Remover
-                  </Button>
+                    <Trash2 size={16} />
+                  </button>
                 )}
               </div>
 
+              <label className="nebula-insp-field">
+                <span>Nome do bloco</span>
+                <input
+                  maxLength={60}
+                  value={String(selectedNode.data.label || "")}
+                  onChange={(e) => updateSelectedData({ label: e.target.value })}
+                  placeholder={`Ex.: ${
+                    selectedNode.type === "email"
+                      ? "Boas-vindas"
+                      : selectedNode.type === "delay"
+                      ? "Esperar antes do lembrete"
+                      : selectedNode.type === "split"
+                      ? "Dividir ofertas"
+                      : selectedNode.type === "condition"
+                      ? "Filtrar VIPs"
+                      : "Início da jornada"
+                  }`}
+                />
+              </label>
+              <p className="nebula-inspector-hint">
+                Identificação interna do canvas; não altera o assunto nem a execução.
+              </p>
+
+              {/* TRIGGER */}
               {selectedNode.type === "trigger" && (() => {
-                const d = selectedNode.data as TriggerNodeData;
+                const td = selectedNode.data as TriggerNodeData;
                 return (
                   <div className="space-y-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Nome do Gatilho</Label>
-                      <Input
-                        value={d.label || ""}
-                        onChange={(e) => updateSelectedData({ label: e.target.value })}
-                        className="h-8 text-xs bg-background/50"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Tipo de Entrada</Label>
+                    <label className="nebula-insp-field">
+                      <span>Tipo de entrada</span>
                       <select
-                        value={d.triggerType || "webhook"}
+                        value={td.triggerType || "webhook"}
                         onChange={(e) => updateSelectedData({ triggerType: e.target.value })}
-                        className="w-full h-8 rounded-md border border-border bg-background/50 px-2 text-xs"
                       >
                         {(Object.keys(TRIGGER_LABELS) as MailTriggerType[]).map((k) => (
                           <option key={k} value={k}>
@@ -763,29 +941,71 @@ function InnerMailFlowCanvas({
                           </option>
                         ))}
                       </select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Identificador do Evento (Event Slug)</Label>
-                      <Input
-                        value={d.triggerEvent || ""}
+                    </label>
+
+                    <label className="nebula-insp-field">
+                      <span>Evento que inicia</span>
+                      <input
+                        value={td.triggerEvent || ""}
                         onChange={(e) => updateSelectedData({ triggerEvent: e.target.value })}
-                        placeholder="Ex: cart.abandoned, purchase.approved"
-                        className="h-8 text-xs font-mono bg-background/50"
+                        placeholder="Ex.: purchase_approved, cart_abandoned"
+                        className="font-mono"
                       />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Descrição do fluxo</Label>
-                      <Textarea
+                    </label>
+
+                    <label className="nebula-insp-field">
+                      <span>Descrição do fluxo</span>
+                      <textarea
+                        rows={2}
                         value={description}
                         onChange={(e) => {
                           setDescription(e.target.value);
                           setDirty(true);
                         }}
-                        rows={3}
                         placeholder="Para que serve este fluxo..."
-                        className="text-xs bg-background/50"
                       />
+                    </label>
+
+                    <div className="nebula-insp-sep" />
+                    <strong className="block text-xs font-semibold text-foreground">Condição opcional</strong>
+                    <p className="nebula-inspector-muted">
+                      Compare um campo recebido no evento, como <code className="text-primary">valor</code> ou{" "}
+                      <code className="text-primary">plano</code>.
+                    </p>
+
+                    <label className="nebula-insp-field">
+                      <span>Campo</span>
+                      <input
+                        value={td.conditionField || ""}
+                        onChange={(e) => updateSelectedData({ conditionField: e.target.value })}
+                        placeholder="Ex.: valor"
+                      />
+                    </label>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="nebula-insp-field">
+                        <span>Operador</span>
+                        <select
+                          value={td.conditionOperator || "equals"}
+                          onChange={(e) => updateSelectedData({ conditionOperator: e.target.value })}
+                        >
+                          {(Object.keys(CONDITION_OPERATOR_LABELS) as ConditionOperator[]).map((op) => (
+                            <option key={op} value={op}>
+                              {CONDITION_OPERATOR_LABELS[op]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="nebula-insp-field">
+                        <span>Valor</span>
+                        <input
+                          value={td.conditionValue || ""}
+                          onChange={(e) => updateSelectedData({ conditionValue: e.target.value })}
+                          placeholder="Ex.: 100"
+                        />
+                      </label>
                     </div>
+
                     <MailVariablePanel
                       customVariables={customVariables}
                       nodes={nodes as unknown as MailFlowNode[]}
@@ -797,39 +1017,29 @@ function InnerMailFlowCanvas({
                 );
               })()}
 
+              {/* DELAY */}
               {selectedNode.type === "delay" && (() => {
-                const d = selectedNode.data as DelayNodeData;
+                const dd = selectedNode.data as DelayNodeData;
                 return (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-2.5">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Quantidade</Label>
-                        <Input
+                      <label className="nebula-insp-field">
+                        <span>Tempo de espera</span>
+                        <input
                           type="number"
                           min={1}
-                          value={d.amount ?? 1}
+                          value={dd.amount ?? 1}
                           onChange={(e) => {
                             const amount = Math.max(1, Number(e.target.value) || 1);
-                            updateSelectedData({
-                              amount,
-                              label: `Aguardar ${formatDelaySummary(amount, d.unit || "hours")}`,
-                            });
+                            updateSelectedData({ amount });
                           }}
-                          className="h-8 text-xs font-mono bg-background/50"
                         />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Unidade</Label>
+                      </label>
+                      <label className="nebula-insp-field">
+                        <span>Unidade</span>
                         <select
-                          value={d.unit || "hours"}
-                          onChange={(e) => {
-                            const unit = e.target.value as DelayUnit;
-                            updateSelectedData({
-                              unit,
-                              label: `Aguardar ${formatDelaySummary(d.amount || 1, unit)}`,
-                            });
-                          }}
-                          className="w-full h-8 rounded-md border border-border bg-background/50 px-2 text-xs"
+                          value={dd.unit || "minutes"}
+                          onChange={(e) => updateSelectedData({ unit: e.target.value as DelayUnit })}
                         >
                           {(Object.keys(DELAY_UNIT_LABELS) as DelayUnit[]).map((u) => (
                             <option key={u} value={u}>
@@ -837,43 +1047,50 @@ function InnerMailFlowCanvas({
                             </option>
                           ))}
                         </select>
-                      </div>
+                      </label>
                     </div>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      Quando um contato chegar aqui, ele fica aguardando em fila no servidor e avança automaticamente assim que o tempo vencer.
+                    <p className="nebula-inspector-muted">
+                      A próxima etapa inicia quando essa espera terminar, mesmo com o navegador fechado.
                     </p>
                   </div>
                 );
               })()}
 
+              {/* SPLIT A/B */}
+              {selectedNode.type === "split" && (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-start gap-2.5">
+                    <Beaker size={18} className="text-primary shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="block text-xs font-semibold text-foreground">Divisão 50% / 50%</strong>
+                      <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
+                        Cada execução segue aleatoriamente pela Variante A ou Variante B. Conecte as duas saídas abaixo a e-mails ou caminhos diferentes.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* CONDITION */}
               {selectedNode.type === "condition" && (() => {
-                const d = selectedNode.data as ConditionNodeData;
+                const cd = selectedNode.data as ConditionNodeData;
                 return (
                   <div className="space-y-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Nome da Regra</Label>
-                      <Input
-                        value={d.label || ""}
-                        onChange={(e) => updateSelectedData({ label: e.target.value })}
-                        className="h-8 text-xs bg-background/50"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Variável do Contato / Webhook</Label>
-                      <Input
-                        value={d.variable || ""}
+                    <label className="nebula-insp-field">
+                      <span>Variável do contato / evento</span>
+                      <input
+                        value={cd.variable || ""}
                         onChange={(e) => updateSelectedData({ variable: e.target.value })}
-                        placeholder="Ex: valor, cupom, plano, tag"
-                        className="h-8 text-xs font-mono bg-background/50"
+                        placeholder="Ex.: valor, cupom, plano"
+                        className="font-mono"
                       />
-                    </div>
+                    </label>
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Operador</Label>
+                      <label className="nebula-insp-field">
+                        <span>Operador</span>
                         <select
-                          value={d.operator || "equals"}
+                          value={cd.operator || "equals"}
                           onChange={(e) => updateSelectedData({ operator: e.target.value })}
-                          className="w-full h-8 rounded-md border border-border bg-background/50 px-2 text-xs"
                         >
                           {(Object.keys(CONDITION_OPERATOR_LABELS) as ConditionOperator[]).map((op) => (
                             <option key={op} value={op}>
@@ -881,77 +1098,67 @@ function InnerMailFlowCanvas({
                             </option>
                           ))}
                         </select>
-                      </div>
-                      {d.operator !== "exists" && (
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Valor esperado</Label>
-                          <Input
-                            value={d.value || ""}
+                      </label>
+                      {cd.operator !== "exists" && (
+                        <label className="nebula-insp-field">
+                          <span>Valor esperado</span>
+                          <input
+                            value={cd.value || ""}
                             onChange={(e) => updateSelectedData({ value: e.target.value })}
-                            className="h-8 text-xs font-mono bg-background/50"
+                            className="font-mono"
                           />
-                        </div>
+                        </label>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Conecte a bolinha verde (<strong>SIM</strong>) ao caminho verdadeiro e a bolinha vermelha (<strong>NÃO</strong>) ao caminho alternativo.
+                    <p className="nebula-inspector-muted">
+                      Conecte a bolinha ciano (<strong>SIM</strong>) ao caminho verdadeiro e a vermelha (<strong>NÃO</strong>) ao alternativo.
                     </p>
                   </div>
                 );
               })()}
 
+              {/* EMAIL */}
               {selectedNode.type === "email" && (() => {
-                const d = selectedNode.data as EmailNodeData;
+                const ed = selectedNode.data as EmailNodeData;
                 return (
-                  <div className="space-y-3.5">
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Nome do bloco</Label>
-                      <Input
-                        value={d.label || ""}
-                        onChange={(e) => updateSelectedData({ label: e.target.value })}
-                        placeholder="Ex: Boas-vindas"
-                        className="h-8 text-xs bg-background/50"
-                      />
-                    </div>
-
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Assunto do e-mail</Label>
-                      <Input
+                  <div className="space-y-3">
+                    <label className="nebula-insp-field">
+                      <span>Assunto</span>
+                      <input
                         ref={subjectRef}
                         onFocus={() => {
                           insertTargetRef.current = "subject";
                         }}
-                        value={d.subject || ""}
+                        value={ed.subject || ""}
                         onChange={(e) => updateSelectedData({ subject: e.target.value })}
                         placeholder="Seu carrinho está esperando"
-                        className="h-8 text-xs bg-background/50"
                       />
-                    </div>
+                    </label>
 
                     <div className="space-y-1.5">
-                      <Label className="text-xs text-muted-foreground">Formato do corpo</Label>
-                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg border border-border bg-background/40">
+                      <span className="block text-[11px] font-semibold text-muted-foreground">Formato do corpo</span>
+                      <div className="grid grid-cols-2 gap-1 p-1 rounded-lg border border-border bg-background/60">
                         <button
                           type="button"
                           onClick={() => updateSelectedData({ bodyMode: "visual" })}
-                          className={`text-xs py-1.5 rounded-md flex items-center justify-center gap-1.5 transition-colors ${
-                            d.bodyMode !== "html"
-                              ? "bg-primary/15 text-primary font-semibold"
+                          className={`text-xs py-1.5 rounded-md flex items-center justify-center gap-1.5 font-medium transition-colors ${
+                            ed.bodyMode !== "html"
+                              ? "bg-primary/15 text-primary"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
-                          <FileText className="h-3.5 w-3.5" /> Texto
+                          <FileText size={13} /> Texto
                         </button>
                         <button
                           type="button"
                           onClick={() => updateSelectedData({ bodyMode: "html" })}
-                          className={`text-xs py-1.5 rounded-md flex items-center justify-center gap-1.5 transition-colors ${
-                            d.bodyMode === "html"
-                              ? "bg-primary/15 text-primary font-semibold"
+                          className={`text-xs py-1.5 rounded-md flex items-center justify-center gap-1.5 font-medium transition-colors ${
+                            ed.bodyMode === "html"
+                              ? "bg-primary/15 text-primary"
                               : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
-                          <Code2 className="h-3.5 w-3.5" /> HTML
+                          <Code2 size={13} /> HTML
                         </button>
                       </div>
                     </div>
@@ -963,54 +1170,49 @@ function InnerMailFlowCanvas({
                       onClick={() => setBodyStudioOpen(true)}
                     >
                       <span className="flex items-center gap-2">
-                        <Paintbrush className="h-4 w-4" />
-                        Abrir construtor visual / importar HTML
+                        <Paintbrush size={14} /> Abrir construtor visual / importar HTML
                       </span>
-                      <Maximize2 className="h-3.5 w-3.5" />
+                      <Maximize2 size={13} />
                     </Button>
 
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">
-                        {d.bodyMode === "html" ? "Código HTML do e-mail" : "Corpo do e-mail"}
-                      </Label>
-                      <Textarea
+                    <label className="nebula-insp-field">
+                      <span>{ed.bodyMode === "html" ? "HTML do e-mail" : "Corpo do e-mail"}</span>
+                      <textarea
                         ref={bodyRef}
                         onFocus={() => {
                           insertTargetRef.current = "body";
                         }}
-                        aria-label={d.bodyMode === "html" ? "Código HTML do e-mail" : "Corpo do e-mail"}
-                        value={d.body || ""}
+                        rows={8}
+                        value={ed.body || ""}
                         onChange={(e) => updateSelectedData({ body: e.target.value })}
-                        rows={d.bodyMode === "html" ? 8 : 6}
+                        className={ed.bodyMode === "html" ? "font-mono text-[11px]" : ""}
                         placeholder={
-                          d.bodyMode === "html"
-                            ? "<h1>Olá, {{nome|cliente}}!</h1>\n<p>Escreva seu HTML ou use o construtor visual acima.</p>"
+                          ed.bodyMode === "html"
+                            ? "<h1>Olá, {{nome|cliente}}!</h1>\n<p>Escreva seu HTML ou abra o construtor visual...</p>"
                             : "Olá {{nome|tudo bem}}!\n\nEscreva sua mensagem aqui."
                         }
-                        className={`text-xs bg-background/50 ${d.bodyMode === "html" ? "font-mono leading-relaxed" : ""}`}
                       />
-                    </div>
+                    </label>
 
-                    {d.bodyMode !== "html" && (
+                    {ed.bodyMode !== "html" && (
                       <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Botão CTA (opcional)</Label>
-                          <Input
-                            value={d.ctaLabel || ""}
+                        <label className="nebula-insp-field">
+                          <span>Botão CTA (opcional)</span>
+                          <input
+                            value={ed.ctaLabel || ""}
                             onChange={(e) => updateSelectedData({ ctaLabel: e.target.value })}
-                            placeholder="Ex: Finalizar compra"
-                            className="h-8 text-xs bg-background/50"
+                            placeholder="Finalizar compra"
                           />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">Link do Botão</Label>
-                          <Input
-                            value={d.ctaUrl || ""}
+                        </label>
+                        <label className="nebula-insp-field">
+                          <span>Link do botão</span>
+                          <input
+                            value={ed.ctaUrl || ""}
                             onChange={(e) => updateSelectedData({ ctaUrl: e.target.value })}
-                            placeholder="{{checkout_url|https://...}}"
-                            className="h-8 text-xs font-mono bg-background/50"
+                            placeholder="{{checkout_url}}"
+                            className="font-mono"
                           />
-                        </div>
+                        </label>
                       </div>
                     )}
 
@@ -1023,87 +1225,117 @@ function InnerMailFlowCanvas({
                       onInsertToken={insertVariableAtCursor}
                     />
 
-                    <details className="rounded-lg border border-border/60 bg-background/30 p-2.5">
+                    <details className="rounded-lg border border-border/60 bg-background/40 p-2.5">
                       <summary className="cursor-pointer text-[11px] font-semibold text-foreground/90 select-none">
-                        Dados de exemplo para prévia (JSON)
+                        Dados para prévia e teste
                       </summary>
                       <div className="space-y-2 pt-2.5">
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Nome do contato</Label>
-                          <Input
+                        <label className="nebula-insp-field">
+                          <span>Nome do contato de teste</span>
+                          <input
                             value={previewContactName}
                             onChange={(e) => setPreviewContactName(e.target.value)}
-                            className="h-7 text-xs bg-background/60"
                           />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Variáveis em JSON</Label>
-                          <Textarea
+                        </label>
+                        <label className="nebula-insp-field">
+                          <span>Dados do evento (JSON)</span>
+                          <textarea
+                            rows={6}
                             value={previewSampleJson}
                             onChange={(e) => setPreviewSampleJson(e.target.value)}
-                            rows={6}
-                            className="text-[11px] font-mono bg-background/60"
+                            className="font-mono text-[10px]"
                           />
-                        </div>
-                        <p className="text-[10px] text-muted-foreground">
-                          Usado apenas para simular as variáveis na prévia ao vivo abaixo.
-                        </p>
+                        </label>
                       </div>
                     </details>
 
                     <MailEmailPreview
-                      subject={d.subject || ""}
-                      body={d.body || ""}
-                      bodyMode={d.bodyMode === "html" ? "html" : "visual"}
-                      preheader={d.preheader}
-                      ctaLabel={d.ctaLabel}
-                      ctaUrl={d.ctaUrl}
+                      subject={ed.subject || ""}
+                      body={ed.body || ""}
+                      bodyMode={ed.bodyMode === "html" ? "html" : "visual"}
+                      preheader={ed.preheader}
+                      ctaLabel={ed.ctaLabel}
+                      ctaUrl={ed.ctaUrl}
                       previewVars={previewVars}
                     />
 
-                    <details className="rounded-lg border border-border/60 bg-background/30 p-2.5">
+                    <details className="rounded-lg border border-border/60 bg-background/40 p-2.5">
                       <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground select-none">
-                        Opções avançadas de remetente
+                        Opções avançadas & teste direto
                       </summary>
-                      <div className="space-y-2.5 pt-2.5">
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Preheader</Label>
-                          <Input
-                            value={d.preheader || ""}
+                      <div className="space-y-2 pt-2.5">
+                        <label className="nebula-insp-field">
+                          <span>Preheader</span>
+                          <input
+                            value={ed.preheader || ""}
                             onChange={(e) => updateSelectedData({ preheader: e.target.value })}
                             placeholder="Subtítulo na caixa de entrada"
-                            className="h-8 text-xs bg-background/60"
                           />
-                        </div>
+                        </label>
                         <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1">
-                            <Label className="text-[11px] text-muted-foreground">Nome remetente</Label>
-                            <Input
-                              value={d.fromName || ""}
+                          <label className="nebula-insp-field">
+                            <span>Nome remetente</span>
+                            <input
+                              value={ed.fromName || ""}
                               onChange={(e) => updateSelectedData({ fromName: e.target.value })}
-                              placeholder="Ex: Equipe Nebula"
-                              className="h-8 text-xs bg-background/60"
+                              placeholder="Equipe Nebula"
                             />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-[11px] text-muted-foreground">E-mail remetente</Label>
-                            <Input
-                              value={d.fromEmail || ""}
+                          </label>
+                          <label className="nebula-insp-field">
+                            <span>E-mail remetente</span>
+                            <input
+                              value={ed.fromEmail || ""}
                               onChange={(e) => updateSelectedData({ fromEmail: e.target.value })}
                               placeholder="contato@dominio.com"
-                              className="h-8 text-xs font-mono bg-background/60"
+                              className="font-mono"
                             />
+                          </label>
+                        </div>
+
+                        {onSendTestEmail && (
+                          <div className="flex items-center gap-1.5 pt-1">
+                            <input
+                              type="email"
+                              value={directTestTo}
+                              onChange={(e) => setDirectTestTo(e.target.value)}
+                              placeholder="seu@email.com para teste"
+                              className="flex-1 h-8 rounded-md border border-border bg-background px-2 text-xs"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={sendingDirectTest || !directTestTo.trim() || !ed.subject || !ed.body}
+                              onClick={async () => {
+                                setSendingDirectTest(true);
+                                try {
+                                  await onSendTestEmail({
+                                    to: directTestTo.trim(),
+                                    subject: ed.subject || "Teste MailMKT",
+                                    body: ed.body || "Teste",
+                                    bodyMode: ed.bodyMode === "html" ? "html" : "visual",
+                                    preheader: ed.preheader,
+                                    ctaLabel: ed.ctaLabel,
+                                    ctaUrl: ed.ctaUrl,
+                                    fromName: ed.fromName,
+                                    fromEmail: ed.fromEmail,
+                                    replyTo: ed.replyTo,
+                                    flowId: flow.id,
+                                  });
+                                  toast.success("E-mail de teste aceito pelo Resend!");
+                                } catch (err) {
+                                  toast.error(err instanceof Error ? err.message : "Erro ao enviar teste.");
+                                } finally {
+                                  setSendingDirectTest(false);
+                                }
+                              }}
+                              className="h-8 text-xs gap-1 shrink-0"
+                            >
+                              {sendingDirectTest ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
+                              Enviar teste
+                            </Button>
                           </div>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-[11px] text-muted-foreground">Reply-To</Label>
-                          <Input
-                            value={d.replyTo || ""}
-                            onChange={(e) => updateSelectedData({ replyTo: e.target.value })}
-                            placeholder="suporte@dominio.com"
-                            className="h-8 text-xs font-mono bg-background/60"
-                          />
-                        </div>
+                        )}
                       </div>
                     </details>
                   </div>
@@ -1111,8 +1343,9 @@ function InnerMailFlowCanvas({
               })()}
             </>
           )}
-        </div>
+        </aside>
       </div>
+
       {bodyStudioOpen && selectedNode?.type === "email" && (
         <EmailBodyStudio
           data={selectedNode.data as EmailNodeData}
@@ -1129,7 +1362,6 @@ function InnerMailFlowCanvas({
       )}
     </div>
   );
-  return expanded ? createPortal(editor, document.body) : editor;
 }
 
 export function MailFlowCanvas(props: MailFlowCanvasProps) {
