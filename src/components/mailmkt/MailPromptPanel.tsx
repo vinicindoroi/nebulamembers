@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BookOpen, Copy, Link2, Mail, ShieldCheck } from "lucide-react";
+import { BookOpen, Check, Copy, Link2, Mail, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +28,11 @@ export function MailPromptPanel({
   const [target, setTarget] = useState<MailPromptTarget>("worker-checkout");
   const prompt = useMemo(() => (flow ? buildFlowImplementationPrompt(flow, notes, target) : ""), [flow, notes, target]);
 
+  const stats = useMemo(() => {
+    const c = { email: 0, delay: 0, condition: 0, split: 0 } as Record<string, number>;
+    for (const node of flow?.nodes ?? []) if (node.type && node.type in c) c[node.type]++;
+    return c as { email: number; delay: number; condition: number; split: number };
+  }, [flow]);
   const [showPrompt, setShowPrompt] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const copy = () => {
@@ -54,7 +59,8 @@ export function MailPromptPanel({
           Crie um fluxo na aba <strong>Automações</strong> primeiro para gerar o prompt de implementação.
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-card p-5 space-y-5 max-w-3xl">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start">
+        <div className="rounded-xl border border-border bg-card p-5 space-y-5">
           <div>
             <h2 className="text-base font-semibold">Colocar o fluxo pra funcionar</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -111,13 +117,46 @@ export function MailPromptPanel({
               rows={2}
               className="text-xs"
             />
-            {showPrompt && (
-              <pre className="max-h-[46vh] overflow-auto rounded-xl border border-border bg-background/70 p-4 text-xs whitespace-pre-wrap leading-relaxed">
-                {prompt}
-              </pre>
-            )}
           </Step>
         </div>
+        <aside className="space-y-4">
+          <div className="rounded-xl border border-border bg-card p-5">
+            <span className="block text-[10px] font-semibold tracking-wider text-primary uppercase">Resumo do fluxo</span>
+            <strong className="block text-sm mt-0.5 truncate">{flow.name}</strong>
+            <div className="grid grid-cols-3 gap-2 mt-3">
+              {([
+                ["E-mails", stats.email],
+                ["Esperas", stats.delay],
+                ["Condições", stats.condition + stats.split],
+              ] as const).map(([l, v]) => (
+                <div key={l} className="rounded-lg border border-border/70 bg-background/50 p-3">
+                  <span className="block text-xl font-bold text-primary">{v}</span>
+                  <span className="block text-[11px] text-muted-foreground">{l}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-5 space-y-2.5">
+            <span className="block text-[10px] font-semibold tracking-wider text-primary uppercase">O que a IA vai criar</span>
+            {[
+              "Os e-mails com o visual que você montou",
+              "As esperas entre um e-mail e outro",
+              "As condições (se sim / se não)",
+              "O disparo quando o pagamento for aprovado",
+              "Envio pela sua conta Resend, sem custo extra aqui",
+            ].map((t) => (
+              <div key={t} className="flex items-start gap-2 text-xs">
+                <Check className="h-4 w-4 text-primary shrink-0" /> <span>{t}</span>
+              </div>
+            ))}
+          </div>
+        </aside>
+        </div>
+      )}
+      {flow && showPrompt && (
+        <pre className="max-h-[60vh] overflow-auto rounded-xl border border-border bg-card p-4 text-xs whitespace-pre-wrap leading-relaxed">
+          {prompt}
+        </pre>
       )}
 
       <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4">
