@@ -155,7 +155,7 @@ export function MailAiImplementPanel({
 
   const handleGenerateAiFlow = async () => {
     if (objective.trim().length < 4) {
-      return toast.error("Descreva o objetivo do fluxo (ex: recuperar carrinho de lingerie).");
+      return toast.error("Descreva o objetivo do fluxo (ex: recuperar carrinho abandonado).");
     }
     setGeneratingAi(true);
     try {
@@ -261,7 +261,7 @@ export function MailAiImplementPanel({
             <Input
               value={productName}
               onChange={(e) => setProductName(e.target.value)}
-              placeholder="Ex: BelaDonna Lingerie"
+              placeholder="Ex: Sua marca ou produto"
               className="h-9 text-xs bg-background/60"
             />
           </div>

@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { escapeHtml, renderEmailHtml, interpolateTemplate, type EmailNodeData } from "@/lib/mailmkt/core";
 
-const previewVars = { nome: "Maria Silva", produto: "Produto Premium", valor: "197,00", checkout_url: "https://nebulamembers.online", cupom: "NEBULA" };
+const previewVars = { nome: "Maria Silva", produto: "Produto Premium", valor: "197,00", checkout_url: "https://seusite.com/checkout", cupom: "VOLTA10" };
 
 export function EmailBodyStudio({ data, onApply, onClose }: {
   data: EmailNodeData;
