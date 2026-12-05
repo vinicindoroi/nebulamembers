@@ -46,4 +46,4 @@
 - Beta tabs (PRIVATE_BY_DEFAULT_TABS: /campaigns,/automation) stay admin-only until app_settings "tab_visibility" marks them public; enforced in AppShell and server functions.
 - Dashboard/history/campaigns reuse the server-only Stripe range snapshot for five minutes, scoped by approved owner and connection version; reject incomplete coverage and slice ranges to avoid extra provider reads.
 
-- MailMKT integration guidance follows src/components/mailmkt/AGENTS.md.
+- MailMKT: see src/components/mailmkt/AGENTS.md.

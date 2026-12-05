@@ -67,11 +67,9 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AppCoursesCourseIdRouteImport } from './routes/_app.courses.$courseId'
 import { Route as ApiPublicJobsClosePastCallsRouteImport } from './routes/api/public/jobs/close-past-calls'
 import { Route as ApiPublicJobsGurufuckerRouteImport } from './routes/api/public/jobs/gurufucker'
-import { Route as ApiPublicJobsMailmktRouteImport } from './routes/api/public/jobs/mailmkt'
 import { Route as ApiPublicJobsMetaAutomationRouteImport } from './routes/api/public/jobs/meta-automation'
 import { Route as ApiPublicJobsStripeMonitorRouteImport } from './routes/api/public/jobs/stripe-monitor'
 import { Route as ApiPublicJobsUptimeCheckRouteImport } from './routes/api/public/jobs/uptime-check'
-import { Route as ApiPublicMailmktFlowIdRouteImport } from './routes/api/public/mailmkt.$flowId'
 import { Route as ApiPublicMetaCallbackRouteImport } from './routes/api/public/meta/callback'
 import { Route as ApiPublicTrackerEventWorkspaceIdRouteImport } from './routes/api/public/tracker-event.$workspaceId'
 
@@ -365,11 +363,6 @@ const ApiPublicJobsGurufuckerRoute = ApiPublicJobsGurufuckerRouteImport.update({
   path: '/api/public/jobs/gurufucker',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicJobsMailmktRoute = ApiPublicJobsMailmktRouteImport.update({
-  id: '/api/public/jobs/mailmkt',
-  path: '/api/public/jobs/mailmkt',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicJobsMetaAutomationRoute =
   ApiPublicJobsMetaAutomationRouteImport.update({
     id: '/api/public/jobs/meta-automation',
@@ -388,11 +381,6 @@ const ApiPublicJobsUptimeCheckRoute =
     path: '/api/public/jobs/uptime-check',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicMailmktFlowIdRoute = ApiPublicMailmktFlowIdRouteImport.update({
-  id: '/api/public/mailmkt/$flowId',
-  path: '/api/public/mailmkt/$flowId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicMetaCallbackRoute = ApiPublicMetaCallbackRouteImport.update({
   id: '/api/public/meta/callback',
   path: '/api/public/meta/callback',
@@ -463,11 +451,9 @@ export interface FileRoutesByFullPath {
   '/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
-  '/api/public/jobs/mailmkt': typeof ApiPublicJobsMailmktRoute
   '/api/public/jobs/meta-automation': typeof ApiPublicJobsMetaAutomationRoute
   '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
-  '/api/public/mailmkt/$flowId': typeof ApiPublicMailmktFlowIdRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/tracker-event/$workspaceId': typeof ApiPublicTrackerEventWorkspaceIdRoute
 }
@@ -529,11 +515,9 @@ export interface FileRoutesByTo {
   '/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
-  '/api/public/jobs/mailmkt': typeof ApiPublicJobsMailmktRoute
   '/api/public/jobs/meta-automation': typeof ApiPublicJobsMetaAutomationRoute
   '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
-  '/api/public/mailmkt/$flowId': typeof ApiPublicMailmktFlowIdRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/tracker-event/$workspaceId': typeof ApiPublicTrackerEventWorkspaceIdRoute
 }
@@ -597,11 +581,9 @@ export interface FileRoutesById {
   '/_app/courses/$courseId': typeof AppCoursesCourseIdRoute
   '/api/public/jobs/close-past-calls': typeof ApiPublicJobsClosePastCallsRoute
   '/api/public/jobs/gurufucker': typeof ApiPublicJobsGurufuckerRoute
-  '/api/public/jobs/mailmkt': typeof ApiPublicJobsMailmktRoute
   '/api/public/jobs/meta-automation': typeof ApiPublicJobsMetaAutomationRoute
   '/api/public/jobs/stripe-monitor': typeof ApiPublicJobsStripeMonitorRoute
   '/api/public/jobs/uptime-check': typeof ApiPublicJobsUptimeCheckRoute
-  '/api/public/mailmkt/$flowId': typeof ApiPublicMailmktFlowIdRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
   '/api/public/tracker-event/$workspaceId': typeof ApiPublicTrackerEventWorkspaceIdRoute
 }
@@ -665,11 +647,9 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
-    | '/api/public/jobs/mailmkt'
     | '/api/public/jobs/meta-automation'
     | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
-    | '/api/public/mailmkt/$flowId'
     | '/api/public/meta/callback'
     | '/api/public/tracker-event/$workspaceId'
   fileRoutesByTo: FileRoutesByTo
@@ -731,11 +711,9 @@ export interface FileRouteTypes {
     | '/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
-    | '/api/public/jobs/mailmkt'
     | '/api/public/jobs/meta-automation'
     | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
-    | '/api/public/mailmkt/$flowId'
     | '/api/public/meta/callback'
     | '/api/public/tracker-event/$workspaceId'
   id:
@@ -798,11 +776,9 @@ export interface FileRouteTypes {
     | '/_app/courses/$courseId'
     | '/api/public/jobs/close-past-calls'
     | '/api/public/jobs/gurufucker'
-    | '/api/public/jobs/mailmkt'
     | '/api/public/jobs/meta-automation'
     | '/api/public/jobs/stripe-monitor'
     | '/api/public/jobs/uptime-check'
-    | '/api/public/mailmkt/$flowId'
     | '/api/public/meta/callback'
     | '/api/public/tracker-event/$workspaceId'
   fileRoutesById: FileRoutesById
@@ -824,11 +800,9 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   ApiPublicJobsClosePastCallsRoute: typeof ApiPublicJobsClosePastCallsRoute
   ApiPublicJobsGurufuckerRoute: typeof ApiPublicJobsGurufuckerRoute
-  ApiPublicJobsMailmktRoute: typeof ApiPublicJobsMailmktRoute
   ApiPublicJobsMetaAutomationRoute: typeof ApiPublicJobsMetaAutomationRoute
   ApiPublicJobsStripeMonitorRoute: typeof ApiPublicJobsStripeMonitorRoute
   ApiPublicJobsUptimeCheckRoute: typeof ApiPublicJobsUptimeCheckRoute
-  ApiPublicMailmktFlowIdRoute: typeof ApiPublicMailmktFlowIdRoute
   ApiPublicMetaCallbackRoute: typeof ApiPublicMetaCallbackRoute
   ApiPublicTrackerEventWorkspaceIdRoute: typeof ApiPublicTrackerEventWorkspaceIdRoute
 }
@@ -1241,13 +1215,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsGurufuckerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/jobs/mailmkt': {
-      id: '/api/public/jobs/mailmkt'
-      path: '/api/public/jobs/mailmkt'
-      fullPath: '/api/public/jobs/mailmkt'
-      preLoaderRoute: typeof ApiPublicJobsMailmktRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/jobs/meta-automation': {
       id: '/api/public/jobs/meta-automation'
       path: '/api/public/jobs/meta-automation'
@@ -1267,13 +1234,6 @@ declare module '@tanstack/react-router' {
       path: '/api/public/jobs/uptime-check'
       fullPath: '/api/public/jobs/uptime-check'
       preLoaderRoute: typeof ApiPublicJobsUptimeCheckRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/mailmkt/$flowId': {
-      id: '/api/public/mailmkt/$flowId'
-      path: '/api/public/mailmkt/$flowId'
-      fullPath: '/api/public/mailmkt/$flowId'
-      preLoaderRoute: typeof ApiPublicMailmktFlowIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/meta/callback': {
@@ -1420,11 +1380,9 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   ApiPublicJobsClosePastCallsRoute: ApiPublicJobsClosePastCallsRoute,
   ApiPublicJobsGurufuckerRoute: ApiPublicJobsGurufuckerRoute,
-  ApiPublicJobsMailmktRoute: ApiPublicJobsMailmktRoute,
   ApiPublicJobsMetaAutomationRoute: ApiPublicJobsMetaAutomationRoute,
   ApiPublicJobsStripeMonitorRoute: ApiPublicJobsStripeMonitorRoute,
   ApiPublicJobsUptimeCheckRoute: ApiPublicJobsUptimeCheckRoute,
-  ApiPublicMailmktFlowIdRoute: ApiPublicMailmktFlowIdRoute,
   ApiPublicMetaCallbackRoute: ApiPublicMetaCallbackRoute,
   ApiPublicTrackerEventWorkspaceIdRoute: ApiPublicTrackerEventWorkspaceIdRoute,
 }

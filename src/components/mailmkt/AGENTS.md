@@ -1,1 +1,1 @@
-- MailMKT integration prompts and code samples reference a server-side secret by name, never interpolate its value; use the stable published app origin so external callers do not target preview.
+- MailMKT only designs flows and exports a copy-paste implementation prompt (bodies, delays, conditions); no webhook, cron or email sending runs in Nebula, so we bear no sending cost.

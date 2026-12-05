@@ -668,3 +668,63 @@ ${JSON.stringify(sample, null, 2)}
 - Retorne um log claro no servidor caso o status HTTP seja diferente de \`2xx\`.
 - Após implementar, me mostre exatamente em quais arquivos você conectou o disparo e como testar.`;
 }
+
+/**
+ * Prompt autocontido para a IA do projeto do aluno implementar o fluxo inteiro
+ * (corpo dos e-mails, atrasos e condições) no próprio código, com a conta de
+ * e-mail do próprio projeto. Nada passa pelo Nebula.
+ */
+export function buildFlowImplementationPrompt(flow: Pick<MailFlowRecord, "name" | "trigger_event" | "nodes" | "edges">, extraNotes?: string): string {
+  const nodes = flow.nodes ?? [];
+  const edges = flow.edges ?? [];
+  const steps: string[] = [];
+  const seen = new Set<string>();
+  let n = 0;
+  const walk = (id: string | null, indent: string) => {
+    while (id && !seen.has(id)) {
+      seen.add(id);
+      const node = nodes.find((x) => x.id === id);
+      if (!node) return;
+      if (node.type === "email") {
+        const d = node.data as EmailNodeData;
+        n++;
+        const body = d.bodyMode === "html" ? d.body : renderEmailHtml({ body: d.body, bodyMode: "visual", preheader: d.preheader, ctaLabel: d.ctaLabel, ctaUrl: d.ctaUrl, vars: {} }).html;
+        steps.push(`${indent}- **E-mail ${n} — ${d.label}**\n${indent}  - Assunto: \`${d.subject}\`${d.preheader ? `\n${indent}  - Pré-cabeçalho: \`${d.preheader}\`` : ""}${d.fromName || d.fromEmail ? `\n${indent}  - Remetente: ${d.fromName ?? ""} <${d.fromEmail ?? "definir"}>` : ""}${d.replyTo ? `\n${indent}  - Responder para: ${d.replyTo}` : ""}\n${indent}  - Corpo HTML:\n\n\`\`\`html\n${body}\n\`\`\`\n`);
+      } else if (node.type === "delay") {
+        const d = node.data as DelayNodeData;
+        steps.push(`${indent}- **Aguardar ${formatDelaySummary(d.amount, d.unit)}** (${delayToMs(d.amount, d.unit)} ms)`);
+      } else if (node.type === "condition") {
+        const d = node.data as ConditionNodeData;
+        steps.push(`${indent}- **Condição:** \`${d.variable}\` ${CONDITION_OPERATOR_LABELS[d.operator]} \`${d.value}\``);
+        for (const e of edges.filter((x) => x.source === node.id)) {
+          const yes = e.sourceHandle === "true" || /sim|yes|true/i.test(e.label ?? "");
+          steps.push(`${indent}  - Se ${yes ? "SIM" : "NÃO"}:`);
+          walk(e.target, indent + "    ");
+        }
+        return;
+      }
+      id = edges.find((e) => e.source === id)?.target ?? null;
+    }
+  };
+  walk(findStartNodeId(nodes, edges), "");
+  const vars = extractTemplateVariables(nodes);
+
+  return `Implemente neste projeto a sequência de e-mails "${flow.name}". Ela começa quando acontecer o evento \`${flow.trigger_event}\`.
+
+### Etapas (em ordem)
+${steps.join("\n") || "- (fluxo vazio)"}
+
+### Variáveis usadas
+${vars.length ? vars.map((v) => `- \`{{${v}}}\``).join("\n") : "- nenhuma"}
+Formato \`{{variavel|padrão}}\`: substitua pelo dado do cliente ou use o padrão; escape HTML nos valores inseridos.
+
+### Como implementar
+- Tudo roda no servidor deste projeto, com o provedor de e-mail deste projeto (ex.: Resend). Peça a chave pelo formulário de segredos, nunca no chat nem no código.
+- Ao ocorrer o evento, salve o contato numa tabela de fila com a etapa atual e a data da próxima execução.
+- Os atrasos devem ser agendados no código (job/cron periódico que processa a fila), nunca com setTimeout na requisição.
+- Avalie as condições com os dados do contato no momento da etapa.
+- Evite envio duplicado (um contato por sequência), registre falhas no servidor e permita descadastro.
+- Não use IA para enviar os e-mails.${extraNotes?.trim() ? `\n\nObservação: ${extraNotes.trim()}` : ""}
+
+Ao terminar, mostre onde conectou o evento e como testar.`;
+}

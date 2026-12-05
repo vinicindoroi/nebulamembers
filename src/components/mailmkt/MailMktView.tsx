@@ -44,9 +44,7 @@ import {
   upsertMailMktFlow,
 } from "@/lib/mailmkt.functions";
 import { MailFlowCanvas } from "./MailFlowCanvas";
-import { MailResendPanel } from "./MailResendPanel";
-import { MailAiImplementPanel } from "./MailAiImplementPanel";
-import { MailLogsPanel } from "./MailLogsPanel";
+import { MailPromptPanel } from "./MailPromptPanel";
 
 type SubTab = "flows" | "connect" | "resend" | "logs";
 
@@ -70,8 +68,7 @@ export function MailMktView() {
     queryKey: ["mailmkt-state", user?.id],
     queryFn: () => getStateFn(),
     enabled: !!user?.id,
-    refetchInterval: 20_000,
-  });
+      });
 
   const [activeTab, setActiveTab] = useState<SubTab>("flows");
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
@@ -187,16 +184,7 @@ export function MailMktView() {
             <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-mono">
               BETA
             </Badge>
-            <Badge
-              variant="outline"
-              className={
-                config.hasApiKey
-                  ? "border-primary/40 text-primary text-[10px]"
-                  : "border-warning/40 text-warning text-[10px]"
-              }
-            >
-              {config.hasApiKey ? "Resend Conectado" : "Resend Pendente"}
-            </Badge>
+            
           </div>
 
         </div>
@@ -212,52 +200,12 @@ export function MailMktView() {
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="mailmkt-metrics grid grid-cols-2 lg:grid-cols-4 gap-3 border-y border-border py-3">
-        <div className="px-3">
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Workflow className="h-3.5 w-3.5 text-primary" /> Fluxos Ativos
-          </div>
-          <div className="text-lg font-semibold mt-1 tabular-nums">
-            {activeCount} <span className="text-xs font-normal text-muted-foreground">/ {flows.length}</span>
-          </div>
-        </div>
-
-        <div className="px-3">
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Activity className="h-3.5 w-3.5 text-warning" /> Contatos na Fila
-          </div>
-          <div className="text-lg font-semibold mt-1 tabular-nums text-warning">{waitingCount}</div>
-        </div>
-
-        <div className="px-3">
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> E-mails Entregues
-          </div>
-          <div className="text-lg font-semibold mt-1 tabular-nums text-primary">{sentSuccessCount}</div>
-        </div>
-
-        <div
-          onClick={() => setActiveTab("resend")}
-          className="px-3 cursor-pointer transition-colors hover:text-primary"
-        >
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <KeyRound className="h-3.5 w-3.5 text-primary" /> Integração Resend
-          </div>
-          <div className="text-sm font-semibold mt-2 truncate">
-            {config.hasApiKey ? config.defaultFromEmail || config.maskedApiKey : "Clique para conectar API Key →"}
-          </div>
-        </div>
-      </div>
-
       {/* Sub-navigation Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5">
         {(
           [
             { id: "flows", label: "Fluxos de E-mail", icon: Workflow },
-            { id: "connect", label: "Conectar ao site", icon: Webhook },
-            { id: "resend", label: "Conexão Resend", icon: KeyRound },
-            { id: "logs", label: "Fila & Logs", icon: Mail },
+            { id: "connect", label: "Prompt de implementação", icon: Mail },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -428,56 +376,7 @@ export function MailMktView() {
       )}
 
       {activeTab === "connect" && (
-        <MailAiImplementPanel
-          flows={flows}
-          selectedFlowId={selectedFlow?.id ?? null}
-          onSelectFlow={(id) => setSelectedFlowId(id)}
-          webhookSecret={config.webhookSecret}
-          onRegenerateSecret={async () => {
-            await regenSecretFn();
-            await refresh();
-            toast.success("Nova webhook secret gerada!");
-          }}
-          onToggleFlowActive={async (id, nextActive) => {
-            await toggleFlowFn({ data: { id, active: nextActive } });
-            await refresh();
-            toast.success(nextActive ? "Fluxo ativado!" : "Fluxo pausado.");
-          }}
-          onRefreshLogs={() => refresh()}
-        />
-      )}
-
-      {activeTab === "resend" && (
-        <MailResendPanel
-          config={config}
-          onSaveConfig={async (cfg) => {
-            await saveConfigFn({ data: cfg });
-            await refresh();
-          }}
-          onTestConnection={(apiKey) => testResendFn({ data: { apiKey } })}
-          onSendTestEmail={async (params) => {
-            await sendTestFn({ data: params });
-            refresh();
-          }}
-        />
-      )}
-
-      {activeTab === "logs" && (
-        <MailLogsPanel
-          logs={logs}
-          enrollments={enrollments}
-          flowsById={flowsById}
-          onClearLogs={async () => {
-            await clearLogsFn();
-            await refresh();
-            toast.success("Logs limpos.");
-          }}
-          onProcessDue={async () => {
-            const res = await processDueFn();
-            await refresh();
-            return res;
-          }}
-        />
+        <MailPromptPanel flows={flows} selectedFlowId={selectedFlow?.id ?? null} onSelectFlow={(id) => setSelectedFlowId(id)} />
       )}
 
       {/* New Flow Template Modal */}
