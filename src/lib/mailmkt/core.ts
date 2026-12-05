@@ -1,0 +1,663 @@
+export type MailTriggerType = "webhook" | "manual" | "stripe_paid" | "stripe_abandoned" | "form_submit";
+export type MailNodeKind = "trigger" | "email" | "delay" | "condition";
+export type DelayUnit = "minutes" | "hours" | "days";
+export type ConditionOperator = "equals" | "not_equals" | "contains" | "gt" | "lt" | "exists";
+export type IntegrationContext = "landing" | "checkout" | "abandoned_cart" | "saas_onboarding" | "n8n_generic";
+
+export interface TriggerNodeData {
+  label: string;
+  triggerType: MailTriggerType;
+  triggerEvent: string;
+  [key: string]: unknown;
+}
+
+export interface EmailNodeData {
+  label: string;
+  subject: string;
+  preheader?: string;
+  bodyMode: "visual" | "html";
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  fromName?: string;
+  fromEmail?: string;
+  replyTo?: string;
+  [key: string]: unknown;
+}
+
+export interface DelayNodeData {
+  label: string;
+  amount: number;
+  unit: DelayUnit;
+  [key: string]: unknown;
+}
+
+export interface ConditionNodeData {
+  label: string;
+  variable: string;
+  operator: ConditionOperator;
+  value: string;
+  [key: string]: unknown;
+}
+
+export type MailNodeData = TriggerNodeData | EmailNodeData | DelayNodeData | ConditionNodeData;
+
+export interface MailFlowNode {
+  id: string;
+  type: MailNodeKind;
+  position: { x: number; y: number };
+  data: MailNodeData;
+}
+
+export interface MailFlowEdge {
+  id: string;
+  source: string;
+  target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
+  label?: string;
+}
+
+export interface MailFlowRecord {
+  id: string;
+  user_id?: string;
+  name: string;
+  description: string;
+  trigger_type: MailTriggerType;
+  trigger_event: string;
+  active: boolean;
+  nodes: MailFlowNode[];
+  edges: MailFlowEdge[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export const TRIGGER_LABELS: Record<MailTriggerType, string> = {
+  webhook: "Webhook / API Externa",
+  form_submit: "Formulário / Captura de Lead",
+  stripe_abandoned: "Carrinho / Checkout Abandonado",
+  stripe_paid: "Compra Aprovada",
+  manual: "Disparo Manual / Lista",
+};
+
+export const DELAY_UNIT_LABELS: Record<DelayUnit, string> = {
+  minutes: "Minuto(s)",
+  hours: "Hora(s)",
+  days: "Dia(s)",
+};
+
+export const CONDITION_OPERATOR_LABELS: Record<ConditionOperator, string> = {
+  equals: "é igual a",
+  not_equals: "é diferente de",
+  contains: "contém",
+  gt: "maior que (>)",
+  lt: "menor que (<)",
+  exists: "está preenchido",
+};
+
+export function delayToMs(amount: number, unit: DelayUnit): number {
+  const safe = Math.max(1, Math.min(Number(amount) || 1, 90 * 24 * 60));
+  if (unit === "minutes") return Math.min(safe, 43200) * 60_000;
+  if (unit === "hours") return Math.min(safe, 2160) * 3_600_000;
+  return Math.min(safe, 90) * 86_400_000;
+}
+
+export function formatDelaySummary(amount: number, unit: DelayUnit): string {
+  const n = Math.max(1, Math.round(Number(amount) || 1));
+  if (unit === "minutes") return n === 1 ? "1 minuto" : `${n} minutos`;
+  if (unit === "hours") return n === 1 ? "1 hora" : `${n} horas`;
+  return n === 1 ? "1 dia" : `${n} dias`;
+}
+
+export function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Interpolates {{key}} or {{key|fallback}} variables.
+ */
+export function interpolateTemplate(
+  template: string,
+  vars: Record<string, unknown>,
+  options?: { htmlEscape?: boolean },
+): string {
+  if (!template) return "";
+  return template.replace(/\{\{\s*([a-zA-Z0-9_.-]+)(?:\s*\|\s*([^}]*))?\s*\}\}/g, (_match, rawKey: string, fallback?: string) => {
+    const key = rawKey.trim();
+    const val = vars[key] ?? vars[key.toLowerCase()];
+    const resolved =
+      val !== undefined && val !== null && String(val).trim() !== ""
+        ? String(val)
+        : fallback !== undefined
+        ? fallback.trim()
+        : "";
+    return options?.htmlEscape ? escapeHtml(resolved) : resolved;
+  });
+}
+
+export function renderEmailHtml(params: {
+  body: string;
+  bodyMode?: "visual" | "html";
+  preheader?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+  vars: Record<string, unknown>;
+}): { html: string; text: string } {
+  const mode = params.bodyMode ?? "visual";
+  const vars = params.vars ?? {};
+  const preheaderText = interpolateTemplate(params.preheader ?? "", vars);
+
+  if (mode === "html") {
+    const html = interpolateTemplate(params.body, vars, { htmlEscape: false });
+    const text = html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return { html, text };
+  }
+
+  const plainBody = interpolateTemplate(params.body, vars, { htmlEscape: false });
+  const escapedParagraphs = plainBody
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#1f2937;">${escapeHtml(p).replace(
+          /\n/g,
+          "<br/>",
+        )}</p>`,
+    )
+    .join("\n");
+
+  const ctaLabel = interpolateTemplate(params.ctaLabel ?? "", vars).trim();
+  const ctaUrl = interpolateTemplate(params.ctaUrl ?? "", vars).trim();
+  const safeHref = /^https?:\/\//i.test(ctaUrl) ? escapeHtml(ctaUrl) : "";
+
+  const ctaBlock =
+    ctaLabel && safeHref
+      ? `<div style="margin:26px 0 8px 0;">
+          <a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 24px;border-radius:8px;">
+            ${escapeHtml(ctaLabel)}
+          </a>
+        </div>`
+      : "";
+
+  const preheaderHtml = preheaderText
+    ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheaderText)}</div>`
+    : "";
+
+  const html = `<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background-color:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  ${preheaderHtml}
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f5f7;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#ffffff;border-radius:12px;border:1px solid #e5e7eb;padding:32px;">
+          <tr>
+            <td>
+              ${escapedParagraphs || '<p style="margin:0;color:#1f2937;">Olá!</p>'}
+              ${ctaBlock}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = ctaLabel && safeHref ? `${plainBody}\n\n${ctaLabel}: ${ctaUrl}` : plainBody;
+  return { html, text };
+}
+
+export function extractTemplateVariables(nodes: MailFlowNode[]): string[] {
+  const found = new Set<string>();
+  const regex = /\{\{\s*([a-zA-Z0-9_.-]+)(?:\s*\|[^}]*)?\s*\}\}/g;
+  for (const node of nodes) {
+    if (node.type === "email") {
+      const d = node.data as EmailNodeData;
+      for (const field of [d.subject, d.preheader, d.body, d.ctaLabel, d.ctaUrl]) {
+        if (!field) continue;
+        let m: RegExpExecArray | null;
+        regex.lastIndex = 0;
+        while ((m = regex.exec(field)) !== null) {
+          found.add(m[1].trim());
+        }
+      }
+    } else if (node.type === "condition") {
+      const d = node.data as ConditionNodeData;
+      if (d.variable?.trim()) found.add(d.variable.trim());
+    }
+  }
+  return Array.from(found);
+}
+
+export function evaluateCondition(data: ConditionNodeData, vars: Record<string, unknown>): boolean {
+  const key = (data.variable ?? "").trim();
+  const raw = vars[key] ?? vars[key.toLowerCase()];
+  const strVal = raw === undefined || raw === null ? "" : String(raw).trim();
+  const target = (data.value ?? "").trim();
+
+  switch (data.operator) {
+    case "exists":
+      return strVal.length > 0;
+    case "equals":
+      return strVal.toLowerCase() === target.toLowerCase();
+    case "not_equals":
+      return strVal.toLowerCase() !== target.toLowerCase();
+    case "contains":
+      return strVal.toLowerCase().includes(target.toLowerCase());
+    case "gt": {
+      const a = Number(strVal.replace(",", "."));
+      const b = Number(target.replace(",", "."));
+      return Number.isFinite(a) && Number.isFinite(b) && a > b;
+    }
+    case "lt": {
+      const a = Number(strVal.replace(",", "."));
+      const b = Number(target.replace(",", "."));
+      return Number.isFinite(a) && Number.isFinite(b) && a < b;
+    }
+    default:
+      return false;
+  }
+}
+
+export function findStartNodeId(nodes: MailFlowNode[], edges: MailFlowEdge[]): string | null {
+  const trigger = nodes.find((n) => n.type === "trigger");
+  if (trigger) return trigger.id;
+  const targets = new Set(edges.map((e) => e.target));
+  const root = nodes.find((n) => !targets.has(n.id));
+  return root?.id ?? nodes[0]?.id ?? null;
+}
+
+export function resolveNextNodeId(
+  currentNodeId: string,
+  nodes: MailFlowNode[],
+  edges: MailFlowEdge[],
+  vars: Record<string, unknown>,
+): string | null {
+  const current = nodes.find((n) => n.id === currentNodeId);
+  if (!current) return null;
+
+  const outgoing = edges.filter((e) => e.source === currentNodeId);
+  if (outgoing.length === 0) return null;
+
+  if (current.type === "condition") {
+    const passed = evaluateCondition(current.data as ConditionNodeData, vars);
+    const want = passed ? "true" : "false";
+    const matchedEdge =
+      outgoing.find((e) => (e.sourceHandle ?? "").toLowerCase() === want) ??
+      outgoing.find((e) => (e.label ?? "").toLowerCase() === (passed ? "sim" : "não")) ??
+      (passed ? outgoing[0] : null);
+    return matchedEdge?.target ?? null;
+  }
+
+  return outgoing[0]?.target ?? null;
+}
+
+/**
+ * Extracts email, name and flat variables from arbitrary JSON webhooks (Stripe, Yampi, Kiwify, forms, custom).
+ */
+export function extractContactFromPayload(payload: Record<string, unknown>): {
+  email: string;
+  name: string;
+  variables: Record<string, unknown>;
+} {
+  const dataObj = (payload.data && typeof payload.data === "object" ? payload.data : {}) as Record<string, unknown>;
+  const nestedObj = (dataObj.object && typeof dataObj.object === "object" ? dataObj.object : {}) as Record<string, unknown>;
+  const customerObj = (payload.customer && typeof payload.customer === "object" ? payload.customer : {}) as Record<string, unknown>;
+  const customerDetails = (
+    nestedObj.customer_details && typeof nestedObj.customer_details === "object" ? nestedObj.customer_details : {}
+  ) as Record<string, unknown>;
+  const varsObj = (
+    payload.variables && typeof payload.variables === "object" ? payload.variables : {}
+  ) as Record<string, unknown>;
+
+  const rawEmail =
+    payload.email ??
+    payload.to ??
+    customerObj.email ??
+    customerDetails.email ??
+    nestedObj.receipt_email ??
+    nestedObj.customer_email ??
+    dataObj.email ??
+    varsObj.email ??
+    "";
+
+  const rawName =
+    payload.name ??
+    payload.nome ??
+    payload.first_name ??
+    customerObj.name ??
+    customerDetails.name ??
+    dataObj.name ??
+    dataObj.nome ??
+    varsObj.nome ??
+    varsObj.name ??
+    "";
+
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  const name = typeof rawName === "string" ? rawName.trim() : "";
+
+  const flatVars: Record<string, unknown> = {
+    ...varsObj,
+  };
+
+  for (const [k, v] of Object.entries(payload)) {
+    if (v !== null && v !== undefined && typeof v !== "object") {
+      flatVars[k] = v;
+    }
+  }
+  for (const [k, v] of Object.entries(customerObj)) {
+    if (v !== null && v !== undefined && typeof v !== "object" && !(k in flatVars)) {
+      flatVars[k] = v;
+    }
+  }
+
+  const firstName = name ? name.split(/\s+/)[0] : "";
+  if (email) flatVars.email = email;
+  if (name) {
+    flatVars.name = flatVars.name ?? name;
+    flatVars.nome = flatVars.nome ?? name;
+  }
+  if (firstName) {
+    flatVars.primeiro_nome = flatVars.primeiro_nome ?? firstName;
+    flatVars.first_name = flatVars.first_name ?? firstName;
+  }
+
+  return { email, name, variables: flatVars };
+}
+
+export interface FlowTemplate {
+  id: string;
+  name: string;
+  description: string;
+  triggerType: MailTriggerType;
+  triggerEvent: string;
+  nodes: MailFlowNode[];
+  edges: MailFlowEdge[];
+}
+
+export const FLOW_TEMPLATES: FlowTemplate[] = [
+  {
+    id: "abandoned-cart",
+    name: "Recuperação de Carrinho",
+    description: "Sequência de 2 e-mails automáticos para recuperar checkouts abandonados.",
+    triggerType: "stripe_abandoned",
+    triggerEvent: "cart.abandoned",
+    nodes: [
+      {
+        id: "n-trigger",
+        type: "trigger",
+        position: { x: 240, y: 40 },
+        data: { label: "Checkout Abandonado", triggerType: "stripe_abandoned", triggerEvent: "cart.abandoned" },
+      },
+      {
+        id: "n-delay-1",
+        type: "delay",
+        position: { x: 240, y: 170 },
+        data: { label: "Aguardar 15 minutos", amount: 15, unit: "minutes" },
+      },
+      {
+        id: "n-email-1",
+        type: "email",
+        position: { x: 240, y: 300 },
+        data: {
+          label: "Email 1 — Lembrete",
+          subject: "{{nome|Ei}}, você esqueceu {{produto|seu pedido}} no carrinho",
+          preheader: "Seu link de pagamento ainda está reservado por algumas horas.",
+          bodyMode: "visual",
+          body: "Oi {{nome|tudo bem}}!\n\nNotamos que você começou a garantir {{produto|seu acesso}}, mas não chegou a finalizar o pagamento.\n\nDeixamos o seu carrinho separado caso tenha tido algum imprevisto na hora de pagar.",
+          ctaLabel: "Finalizar minha compra agora",
+          ctaUrl: "{{checkout_url|https://seusite.com/checkout}}",
+        },
+      },
+      {
+        id: "n-delay-2",
+        type: "delay",
+        position: { x: 240, y: 440 },
+        data: { label: "Aguardar 24 horas", amount: 24, unit: "hours" },
+      },
+      {
+        id: "n-email-2",
+        type: "email",
+        position: { x: 240, y: 570 },
+        data: {
+          label: "Email 2 — Última Chance",
+          subject: "Últimas horas: condição especial para {{produto|você}}",
+          preheader: "Use o cupom {{cupom|VOLTA10}} antes que expire.",
+          bodyMode: "visual",
+          body: "Oi {{nome|tudo bem}}?\n\nSeu carrinho ainda está aqui, mas vamos liberar sua vaga em breve.\n\nPara facilitar sua decisão hoje, liberamos o cupom {{cupom|VOLTA10}} no checkout abaixo.",
+          ctaLabel: "Resgatar com desconto",
+          ctaUrl: "{{checkout_url|https://seusite.com/checkout}}",
+        },
+      },
+    ],
+    edges: [
+      { id: "e-1", source: "n-trigger", target: "n-delay-1" },
+      { id: "e-2", source: "n-delay-1", target: "n-email-1" },
+      { id: "e-3", source: "n-email-1", target: "n-delay-2" },
+      { id: "e-4", source: "n-delay-2", target: "n-email-2" },
+    ],
+  },
+  {
+    id: "post-purchase",
+    name: "Onboarding Pós-Compra",
+    description: "Boas-vindas imediatas, guia de primeiros passos e oferta complementar.",
+    triggerType: "stripe_paid",
+    triggerEvent: "purchase.approved",
+    nodes: [
+      {
+        id: "n-trigger",
+        type: "trigger",
+        position: { x: 240, y: 40 },
+        data: { label: "Compra Aprovada", triggerType: "stripe_paid", triggerEvent: "purchase.approved" },
+      },
+      {
+        id: "n-email-1",
+        type: "email",
+        position: { x: 240, y: 170 },
+        data: {
+          label: "Email 1 — Acesso Liberado",
+          subject: "Bem-vindo(a), {{nome|parabéns}}! Seu acesso a {{produto|plataforma}} chegou",
+          preheader: "Aqui estão seus próximos passos para começar agora.",
+          bodyMode: "visual",
+          body: "Olá {{nome|tudo bem}}!\n\nSua compra de {{produto|nosso produto}} foi confirmada com sucesso.\n\nClique no botão abaixo para acessar seu conteúdo agora mesmo.",
+          ctaLabel: "Acessar meu produto",
+          ctaUrl: "{{access_url|https://seusite.com/acesso}}",
+        },
+      },
+      {
+        id: "n-delay-1",
+        type: "delay",
+        position: { x: 240, y: 310 },
+        data: { label: "Aguardar 2 dias", amount: 2, unit: "days" },
+      },
+      {
+        id: "n-email-2",
+        type: "email",
+        position: { x: 240, y: 440 },
+        data: {
+          label: "Email 2 — Check-in + Upsell",
+          subject: "{{nome|Oi}}, como estão sendo os primeiros dias?",
+          preheader: "Dica rápida para acelerar seus resultados.",
+          bodyMode: "visual",
+          body: "Oi {{nome|por aqui}}!\n\nPassando só para saber se já conseguiu explorar tudo dentro de {{produto|sua área de membros}}.\n\nSe precisar de qualquer ajuda, basta responder este e-mail.",
+          ctaLabel: "Continuar de onde parei",
+          ctaUrl: "{{access_url|https://seusite.com/acesso}}",
+        },
+      },
+    ],
+    edges: [
+      { id: "e-1", source: "n-trigger", target: "n-email-1" },
+      { id: "e-2", source: "n-email-1", target: "n-delay-1" },
+      { id: "e-3", source: "n-delay-1", target: "n-email-2" },
+    ],
+  },
+  {
+    id: "lead-magnet",
+    name: "Captura de Lead / Boas-vindas",
+    description: "Entrega imediata para novos leads vindos de landing pages ou formulários.",
+    triggerType: "form_submit",
+    triggerEvent: "lead.created",
+    nodes: [
+      {
+        id: "n-trigger",
+        type: "trigger",
+        position: { x: 240, y: 40 },
+        data: { label: "Novo Lead Capturado", triggerType: "form_submit", triggerEvent: "lead.created" },
+      },
+      {
+        id: "n-email-1",
+        type: "email",
+        position: { x: 240, y: 170 },
+        data: {
+          label: "Email 1 — Entrega",
+          subject: "{{nome|Aqui está}} o que você solicitou",
+          preheader: "Seu acesso já está liberado neste e-mail.",
+          bodyMode: "visual",
+          body: "Oi {{nome|tudo bem}}!\n\nObrigado por se cadastrar. Conforme combinado, aqui está o link direto para acessar seu material.",
+          ctaLabel: "Abrir material agora",
+          ctaUrl: "{{link|https://seusite.com}}",
+        },
+      },
+    ],
+    edges: [{ id: "e-1", source: "n-trigger", target: "n-email-1" }],
+  },
+  {
+    id: "blank",
+    name: "Fluxo em Branco",
+    description: "Comece do zero com um gatilho e um e-mail inicial.",
+    triggerType: "webhook",
+    triggerEvent: "custom.event",
+    nodes: [
+      {
+        id: "n-trigger",
+        type: "trigger",
+        position: { x: 240, y: 40 },
+        data: { label: "Webhook de Entrada", triggerType: "webhook", triggerEvent: "custom.event" },
+      },
+      {
+        id: "n-email-1",
+        type: "email",
+        position: { x: 240, y: 180 },
+        data: {
+          label: "Primeiro E-mail",
+          subject: "Olá, {{nome|visitante}}!",
+          preheader: "",
+          bodyMode: "visual",
+          body: "Oi {{nome|tudo bem}}!\n\nEscreva aqui a mensagem do seu primeiro e-mail.",
+        },
+      },
+    ],
+    edges: [{ id: "e-1", source: "n-trigger", target: "n-email-1" }],
+  },
+];
+
+export function buildSamplePayload(variables: string[]): Record<string, string> {
+  const sample: Record<string, string> = {
+    email: "cliente@exemplo.com",
+    nome: "Maria Silva",
+  };
+  for (const v of variables) {
+    if (v === "email" || v === "nome" || v === "name") continue;
+    if (v.includes("url") || v.includes("link")) sample[v] = "https://seusite.com/checkout";
+    else if (v.includes("valor") || v.includes("price") || v.includes("amount")) sample[v] = "197.00";
+    else if (v.includes("cupom") || v.includes("coupon")) sample[v] = "VOLTA10";
+    else if (v.includes("produto") || v.includes("product")) sample[v] = "Produto Premium";
+    else sample[v] = `valor_${v}`;
+  }
+  return sample;
+}
+
+export function buildCodeSnippets(params: {
+  webhookUrl: string;
+  webhookSecret: string;
+  variables: string[];
+}) {
+  const sample = buildSamplePayload(params.variables);
+  const bodyPretty = JSON.stringify(sample, null, 2);
+
+  const fetchSnippet = `// Dispare este fluxo MailMKT de qualquer frontend, API ou Edge Function
+await fetch("${params.webhookUrl}", {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/json",
+    "x-mailmkt-secret": "${params.webhookSecret}"
+  },
+  body: JSON.stringify(${bodyPretty.replace(/\n/g, "\n  ")})
+});`;
+
+  const curlSnippet = `curl -X POST "${params.webhookUrl}" \\
+  -H "Content-Type: application/json" \\
+  -H "x-mailmkt-secret: ${params.webhookSecret}" \\
+  -d '${JSON.stringify(sample)}'`;
+
+  const workerSnippet = `// Exemplo para Cloudflare Worker / Next.js Route / Backend Node
+export async function triggerMailMktFlow(customer: { email: string; nome?: string; [k: string]: unknown }) {
+  const res = await fetch("${params.webhookUrl}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-mailmkt-secret": process.env.MAILMKT_WEBHOOK_SECRET || "${params.webhookSecret}",
+    },
+    body: JSON.stringify(customer),
+  });
+  if (!res.ok) throw new Error(\`MailMKT webhook falhou: \${res.status}\`);
+  return res.json();
+}`;
+
+  return { fetchSnippet, curlSnippet, workerSnippet, sample };
+}
+
+export function buildAiImplementationPrompt(params: {
+  flowName: string;
+  triggerEvent: string;
+  webhookUrl: string;
+  webhookSecret: string;
+  variables: string[];
+  context: IntegrationContext;
+  extraNotes?: string;
+}): string {
+  const sample = buildSamplePayload(params.variables);
+  const contextInstructions: Record<IntegrationContext, string> = {
+    landing:
+      "Conecte no evento de envio do formulário de captura de lead (input de e-mail/nome). Ao usuário submeter o formulário com sucesso, dispare um POST em segundo plano (ou via backend/API route para não expor a chave secreta no client, usando `MAILMKT_WEBHOOK_SECRET` no .env) enviando o e-mail e nome preenchidos.",
+    checkout:
+      "Conecte logo após a confirmação de pagamento aprovado (ex: webhook `checkout.session.completed` da Stripe ou callback de aprovação do gateway). Extraia `email`, `nome`, `produto` e `valor` do pedido e envie o POST autenticado.",
+    abandoned_cart:
+      "Conecte assim que o usuário preencher o e-mail no passo 1 do checkout (ou quando `checkout.session.expired` ocorrer). Envie `email`, `nome`, `produto` e `checkout_url` para que o fluxo de recuperação dispare na hora programada.",
+    saas_onboarding:
+      "Conecte no hook/evento de criação de nova conta (signup). Assim que o usuário confirmar o cadastro, dispare o POST para iniciar a sequência de onboarding.",
+    n8n_generic:
+      "Configure um nó HTTP Request (ou webhook de saída) apontando para o endpoint abaixo com método POST e o header de autenticação.",
+  };
+
+  return `Você precisa integrar este projeto ao meu fluxo de e-mail marketing "${params.flowName}" (evento: \`${params.triggerEvent}\`) do Nebula MailMKT.
+
+### 1. Onde conectar
+${contextInstructions[params.context]}${params.extraNotes?.trim() ? `\nObservação adicional do usuário: ${params.extraNotes.trim()}` : ""}
+
+### 2. Endpoint e Autenticação
+- **Método:** \`POST\`
+- **URL:** \`${params.webhookUrl}\`
+- **Headers:**
+  - \`Content-Type: application/json\`
+  - \`x-mailmkt-secret: ${params.webhookSecret}\` (se este código rodar no frontend público e houver backend disponível, prefira guardar o secret na variável de ambiente \`MAILMKT_WEBHOOK_SECRET\` no servidor e fazer proxy por uma rota interna; se for site estático/webhook server-to-server, envie direto).
+
+### 3. Payload JSON esperado
+\`\`\`json
+${JSON.stringify(sample, null, 2)}
+\`\`\`
+
+### 4. Regras de implementação
+- Nunca bloqueie a navegação/UI do usuário caso o webhook demore ou falhe: faça a chamada de forma assíncrona com \`try/catch\` tratando falhas silenciosamente com log.
+- Garanta que \`email\` seja válido e em minúsculo antes de enviar.
+- Retorne um log claro no servidor caso o status HTTP seja diferente de \`2xx\`.
+- Após implementar, me mostre exatamente em quais arquivos você conectou o disparo e como testar.`;
+}

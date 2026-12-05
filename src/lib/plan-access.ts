@@ -28,6 +28,7 @@ export const MEMBER_TABS: MemberTab[] = [
   { path: "/stripe-health", label: "Stripe Health" },
   { path: "/pixel-feeder", label: "Pixel Feeder" },
   { path: "/gurufucker", label: "Gurufucker" },
+  { path: "/mailmkt", label: "MailMKT" },
   { path: "/transcript", label: "Transcrição" },
 ];
 

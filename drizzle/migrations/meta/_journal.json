@@ -337,6 +337,13 @@
       "when": 1796258394463,
       "tag": "0047_create_meta_automation_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796510400000,
+      "tag": "0048_mailmkt",
+      "breakpoints": true
     }
   ]
 }
