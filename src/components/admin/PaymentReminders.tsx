@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { waLink } from "@/lib/whatsapp";
 import {
-  isBlocking, pendingRevenue, pendingRevenueByMember,
+  isBlocking, groupedPendingRevenue,
   adminDueReminders, buildInstallments, dueLabel, formatBRL, formatDue, reminderStatus, ymd,
   ADMIN_NOTICE_DAYS, type PaymentReminder,
 } from "@/lib/payment-reminders";
@@ -18,7 +18,7 @@ const db = supabase as any;
 const pendingRevenueKey = ["admin-pending-revenue"];
 
 /** Members overview: count all open installments, not just the dashboard notice window. */
-export function PendingRevenuePanel({ members }: { members: { id: string; full_name: string | null; email?: string | null }[] }) {
+export function PendingRevenuePanel({ members, groups, groupOf, groupsLoading }: { members: { id: string; full_name: string | null; email?: string | null }[]; groups: { id: string; name: string }[]; groupOf: Record<string, string>; groupsLoading: boolean }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const query = useQuery({
     queryKey: pendingRevenueKey,
@@ -26,7 +26,7 @@ export function PendingRevenuePanel({ members }: { members: { id: string; full_n
       const rows: PaymentReminder[] = [];
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await db.from("payment_reminders")
-          .select("id,user_id,amount,paid_at,due_date").is("paid_at", null)
+          .select("id,user_id,label,amount,paid_at,due_date").is("paid_at", null)
           .order("id").range(offset, offset + 999);
         if (error) throw new Error(error.message);
         const page = (data ?? []) as PaymentReminder[];
@@ -37,8 +37,8 @@ export function PendingRevenuePanel({ members }: { members: { id: string; full_n
     },
     refetchInterval: 60_000,
   });
-  const summary = pendingRevenue(query.data ?? [], ymd(new Date()));
-  const details = pendingRevenueByMember(query.data ?? [], ymd(new Date()));
+  const { summary, details } = groupedPendingRevenue(query.data ?? [], ymd(new Date()), groupOf);
+  const loading = query.isPending || groupsLoading;
   const profiles = new Map(members.map((member) => [member.id, member]));
   return (
     <section aria-label="Faturamento pendente" className="flex flex-wrap items-center gap-x-10 gap-y-4 border-y border-border py-5">
@@ -49,19 +49,20 @@ export function PendingRevenuePanel({ members }: { members: { id: string; full_n
         <div>
           <h2 className="text-sm text-muted-foreground">Faturamento pendente</h2>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">
-            {query.isPending ? "Carregando…" : query.isError ? "Indisponível" : formatBRL(summary.total)}
+            {loading ? "Carregando…" : query.isError ? "Indisponível" : formatBRL(summary.total)}
           </p>
         </div>
       </button>
       </HoverCardTrigger>
       <HoverCardContent align="start" sideOffset={12} className="w-[min(420px,calc(100vw-32px))] rounded-2xl p-0">
-        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold">Pendências por membro</h3><p className="mt-1 text-xs text-muted-foreground">Valor restante e parcelas ainda não pagas</p></div>
+        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold">Pendências por membro ou grupo</h3><p className="mt-1 text-xs text-muted-foreground">Dívida compartilhada contada uma única vez</p></div>
         <div className="max-h-80 overflow-y-auto p-2">
-          {query.isPending ? <p className="p-2 text-sm text-muted-foreground">Carregando…</p> : query.isError ? <p className="p-2 text-sm text-muted-foreground">Não foi possível carregar as parcelas.</p> : details.length === 0 ? <p className="p-2 text-sm text-muted-foreground">Nenhuma parcela pendente.</p> : <ul className="divide-y divide-border">
+          {loading ? <p className="p-2 text-sm text-muted-foreground">Carregando…</p> : query.isError ? <p className="p-2 text-sm text-muted-foreground">Não foi possível carregar as parcelas.</p> : details.length === 0 ? <p className="p-2 text-sm text-muted-foreground">Nenhuma parcela pendente.</p> : <ul className="divide-y divide-border">
             {details.map((detail) => {
-              const profile = profiles.get(detail.userId);
-              return <li key={detail.userId} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-2 py-3">
-                <div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.full_name || profile?.email || "Membro"}</p><p className="mt-1 text-xs text-muted-foreground">{detail.installments} {detail.installments === 1 ? "parcela restante" : "parcelas restantes"}</p>{detail.missingAmounts > 0 && <p className="mt-1 text-xs text-muted-foreground">{detail.missingAmounts} sem valor informado</p>}</div>
+              const names = detail.memberIds.map((id) => { const profile = profiles.get(id); return profile?.full_name || profile?.email || "Membro"; });
+              const name = detail.groupId ? groups.find((group) => group.id === detail.groupId)?.name || "Grupo" : names[0];
+              return <li key={detail.key} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-2 py-3">
+                <div className="min-w-0"><p className="truncate text-sm font-medium">{name}</p>{detail.groupId && <p className="mt-1 text-xs text-muted-foreground">{names.join(" · ")}</p>}<p className="mt-1 text-xs text-muted-foreground">{detail.installments} {detail.installments === 1 ? "parcela restante" : "parcelas restantes"}</p>{detail.missingAmounts > 0 && <p className="mt-1 text-xs text-muted-foreground">{detail.missingAmounts} sem valor informado</p>}</div>
                 <p className="text-sm font-semibold tabular-nums text-primary">{detail.missingAmounts === detail.installments ? "Sem valor" : formatBRL(detail.total)}</p>
               </li>;
             })}
@@ -69,8 +70,8 @@ export function PendingRevenuePanel({ members }: { members: { id: string; full_n
         </div>
       </HoverCardContent>
       </HoverCard>
-      {!query.isPending && !query.isError && <>
-        <div className="text-sm"><p className="font-medium tabular-nums">{summary.installments} {summary.installments === 1 ? "parcela em aberto" : "parcelas em aberto"}</p><p className="mt-1 text-muted-foreground">{summary.members} {summary.members === 1 ? "membro" : "membros"} · Todos os vencimentos</p></div>
+      {!loading && !query.isError && <>
+        <div className="text-sm"><p className="font-medium tabular-nums">{summary.installments} {summary.installments === 1 ? "parcela em aberto" : "parcelas em aberto"}</p><p className="mt-1 text-muted-foreground">{details.length} {details.length === 1 ? "cobrança" : "cobranças"} · Grupos sem duplicação</p></div>
         <div className="text-sm"><p className="text-muted-foreground">Já vencido</p><p className={`mt-1 font-medium tabular-nums ${summary.overdue > 0 ? "text-destructive" : "text-foreground"}`}>{formatBRL(summary.overdue)}</p></div>
         {summary.missingAmounts > 0 && <p className="text-xs text-muted-foreground">{summary.missingAmounts} {summary.missingAmounts === 1 ? "parcela sem valor informado" : "parcelas sem valor informado"}</p>}
       </>}

@@ -306,7 +306,7 @@ function Page() {
         </div>
       </div>
 
-      <PendingRevenuePanel members={rows} />
+      <PendingRevenuePanel members={rows} groups={memberGroups.groups} groupOf={memberGroups.groupOf} groupsLoading={memberGroups.loading} />
 
       <div className="glass rounded-2xl p-3 flex items-center gap-2 flex-wrap">
         <div className="relative min-w-[220px] flex-1">

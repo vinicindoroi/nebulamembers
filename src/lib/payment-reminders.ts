@@ -136,3 +136,30 @@ export function pendingRevenueByMember(list: Pick<PaymentReminder, "user_id" | "
   return Array.from(groups, ([userId, rows]) => ({ userId, ...pendingRevenue(rows, today) }))
     .sort((a, b) => b.total - a.total || a.userId.localeCompare(b.userId));
 }
+
+/** Group members share installments by label/value; dates may differ between copied schedules. */
+export function groupedPendingRevenue(list: PaymentReminder[], today: string, groupOf: Record<string, string>) {
+  const buckets = new Map<string, { groupId: string | null; memberIds: Set<string>; rows: Map<string, PaymentReminder> }>();
+  const occurrences = new Map<string, number>();
+  for (const r of list) {
+    if (r.paid_at) continue;
+    const groupId = groupOf[r.user_id] || null;
+    const key = groupId ? `group:${groupId}` : `member:${r.user_id}`;
+    const bucket = buckets.get(key) ?? { groupId, memberIds: new Set<string>(), rows: new Map<string, PaymentReminder>() };
+    bucket.memberIds.add(r.user_id);
+    const signature = JSON.stringify([r.label.trim().toLowerCase(), r.amount == null ? null : Math.round(r.amount * 100)]);
+    const occurrenceKey = JSON.stringify([r.user_id, signature]);
+    const occurrence = occurrences.get(occurrenceKey) ?? 0;
+    occurrences.set(occurrenceKey, occurrence + 1);
+    const installmentKey = groupId ? `${signature}:${occurrence}` : r.id;
+    const existing = bucket.rows.get(installmentKey);
+    if (!existing || r.due_date < existing.due_date) bucket.rows.set(installmentKey, r);
+    buckets.set(key, bucket);
+  }
+  const details = Array.from(buckets, ([key, bucket]) => ({
+    key, groupId: bucket.groupId, memberIds: Array.from(bucket.memberIds),
+    ...pendingRevenue(Array.from(bucket.rows.values()), today),
+  })).sort((a, b) => b.total - a.total || a.key.localeCompare(b.key));
+  const rows = Array.from(buckets.values()).flatMap((bucket) => Array.from(bucket.rows.values()));
+  return { summary: pendingRevenue(rows, today), details };
+}

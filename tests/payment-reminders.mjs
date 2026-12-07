@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import fs from "node:fs";
-import { pendingRevenueByMember, pendingRevenue, isBlocking, addMonths, buildInstallments, reminderStatus, studentVisibleReminders, adminDueReminders, daysUntil } from "../src/lib/payment-reminders.ts";
+import { groupedPendingRevenue, pendingRevenueByMember, pendingRevenue, isBlocking, addMonths, buildInstallments, reminderStatus, studentVisibleReminders, adminDueReminders, daysUntil } from "../src/lib/payment-reminders.ts";
 
 // Monthly installments keep the due day and clamp to month end.
 assert.equal(addMonths("2026-01-31", 1), "2026-02-28");
@@ -54,6 +54,21 @@ assert.deepEqual(pendingRevenueByMember(revenueRows, today), [
   { userId: "v", total: 0, overdue: 0, installments: 1, members: 1, missingAmounts: 1 },
 ]);
 assert.deepEqual(pendingRevenueByMember(revenueRows.map((r) => ({ ...r, paid_at: "paid" })), today), []);
+
+// Shared group debt: two members owing 2,000 each represent one 2,000 debt, even with differing dates.
+const shared = [
+  { ...mk("a2", "2027-01-01"), user_id: "a", label: "Parcela 2/3", amount: 1000 },
+  { ...mk("a3", "2027-02-01"), user_id: "a", label: "Parcela 3/3", amount: 1000 },
+  { ...mk("b2", "2027-01-04"), user_id: "b", label: "Parcela 2/3", amount: 1000 },
+  { ...mk("b3", "2027-02-04"), user_id: "b", label: "Parcela 3/3", amount: 1000 },
+];
+const grouped = groupedPendingRevenue(shared, today, { a: "g", b: "g" });
+assert.equal(grouped.summary.total, 2000);
+assert.equal(grouped.summary.installments, 2);
+assert.equal(grouped.details.length, 1);
+assert.equal(grouped.details[0].total, 2000);
+assert.equal(groupedPendingRevenue(shared, today, {}).summary.total, 4000);
+assert.equal(groupedPendingRevenue(shared.map((r) => ({ ...r, paid_at: "paid" })), today, { a: "g", b: "g" }).summary.total, 0);
 
 // RLS: admin manages everything; member reads only own, cannot write; pending member reads nothing.
 const db = new PGlite();
