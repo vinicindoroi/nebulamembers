@@ -18,7 +18,7 @@ import { CALL_FILTERS, callsOf, callsOfGroup, formatCalls, matchesCallCount } fr
 import { groupMembers, matchesMemberGroup } from "@/lib/member-groups";
 import { MemberGroupSelect, MemberGroupsDialog } from "@/components/admin/MemberGroups";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PaymentRemindersModal } from "@/components/admin/PaymentReminders";
+import { PaymentRemindersModal, PendingRevenuePanel } from "@/components/admin/PaymentReminders";
 
 const filterSelectClass =
   "h-9 shrink-0 cursor-pointer rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none transition hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50";
@@ -305,6 +305,8 @@ function Page() {
           <button type="button" onClick={() => setAdding(true)} className="gradient-primary text-primary-foreground px-3.5 py-2 rounded-xl text-sm flex items-center gap-2"><Plus className="h-4 w-4" />Adicionar</button>
         </div>
       </div>
+
+      <PendingRevenuePanel />
 
       <div className="glass rounded-2xl p-3 flex items-center gap-2 flex-wrap">
         <div className="relative min-w-[220px] flex-1">

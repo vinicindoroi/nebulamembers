@@ -105,3 +105,22 @@ export function isBlocking(r: Pick<PaymentReminder, "due_date" | "paid_at" | "un
 export function blockingReminders<T extends Pick<PaymentReminder, "due_date" | "paid_at" | "unblocked_at">>(list: T[], today: string) {
   return list.filter((r) => isBlocking(r, today));
 }
+
+/** All unpaid installments, including future dues and administratively unblocked members. */
+export function pendingRevenue(list: Pick<PaymentReminder, "user_id" | "amount" | "paid_at" | "due_date">[], today: string) {
+  let cents = 0;
+  let overdueCents = 0;
+  let installments = 0;
+  let missingAmounts = 0;
+  const members = new Set<string>();
+  for (const r of list) {
+    if (r.paid_at) continue;
+    installments++;
+    members.add(r.user_id);
+    if (r.amount == null || !Number.isFinite(r.amount)) { missingAmounts++; continue; }
+    const amount = Math.round(r.amount * 100);
+    cents += amount;
+    if (daysUntil(r.due_date, today) < 0) overdueCents += amount;
+  }
+  return { total: cents / 100, overdue: overdueCents / 100, installments, members: members.size, missingAmounts };
+}

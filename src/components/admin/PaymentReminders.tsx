@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Trash2, Undo2, Wallet, MessageCircle, Plus, ArrowRight, Unlock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -7,12 +8,54 @@ import { Modal, Field, inputClass } from "@/components/admin/Modal";
 import { Button } from "@/components/ui/button";
 import { waLink } from "@/lib/whatsapp";
 import {
-  isBlocking,
+  isBlocking, pendingRevenue,
   adminDueReminders, buildInstallments, dueLabel, formatBRL, formatDue, reminderStatus, ymd,
   ADMIN_NOTICE_DAYS, type PaymentReminder,
 } from "@/lib/payment-reminders";
 
 const db = supabase as any;
+const pendingRevenueKey = ["admin-pending-revenue"];
+
+/** Members overview: count all open installments, not just the dashboard notice window. */
+export function PendingRevenuePanel() {
+  const query = useQuery({
+    queryKey: pendingRevenueKey,
+    queryFn: async () => {
+      const rows: PaymentReminder[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await db.from("payment_reminders")
+          .select("id,user_id,amount,paid_at,due_date").is("paid_at", null)
+          .order("id").range(offset, offset + 999);
+        if (error) throw new Error(error.message);
+        const page = (data ?? []) as PaymentReminder[];
+        rows.push(...page);
+        if (page.length < 1000) break;
+      }
+      return rows;
+    },
+    refetchInterval: 60_000,
+  });
+  const summary = pendingRevenue(query.data ?? [], ymd(new Date()));
+  return (
+    <section aria-label="Faturamento pendente" className="flex flex-wrap items-center gap-x-10 gap-y-4 border-y border-border py-5">
+      <div className="flex items-center gap-3">
+        <Wallet className="h-5 w-5 shrink-0 text-primary" />
+        <div>
+          <h2 className="text-sm text-muted-foreground">Faturamento pendente</h2>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">
+            {query.isPending ? "Carregando…" : query.isError ? "Indisponível" : formatBRL(summary.total)}
+          </p>
+        </div>
+      </div>
+      {!query.isPending && !query.isError && <>
+        <div className="text-sm"><p className="font-medium tabular-nums">{summary.installments} {summary.installments === 1 ? "parcela em aberto" : "parcelas em aberto"}</p><p className="mt-1 text-muted-foreground">{summary.members} {summary.members === 1 ? "membro" : "membros"} · Todos os vencimentos</p></div>
+        <div className="text-sm"><p className="text-muted-foreground">Já vencido</p><p className={`mt-1 font-medium tabular-nums ${summary.overdue > 0 ? "text-destructive" : "text-foreground"}`}>{formatBRL(summary.overdue)}</p></div>
+        {summary.missingAmounts > 0 && <p className="text-xs text-muted-foreground">{summary.missingAmounts} {summary.missingAmounts === 1 ? "parcela sem valor informado" : "parcelas sem valor informado"}</p>}
+      </>}
+      {query.isError && <div className="text-sm text-muted-foreground"><p>Não foi possível carregar as parcelas.</p><Button variant="outline" size="sm" className="mt-2" onClick={() => query.refetch()}>Tentar novamente</Button></div>}
+    </section>
+  );
+}
 
 function statusClass(r: PaymentReminder, today: string) {
   const s = reminderStatus(r, today, ADMIN_NOTICE_DAYS);
@@ -38,6 +81,7 @@ async function setPaid(id: string, paid: boolean) {
 
 /** Admin: list and create payment reminders for one member. */
 export function PaymentRemindersModal({ member, onClose }: { member: { id: string; full_name: string | null; email?: string | null }; onClose: () => void }) {
+  const queryClient = useQueryClient();
   const today = ymd(new Date());
   const [list, setList] = useState<PaymentReminder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,6 +95,7 @@ export function PaymentRemindersModal({ member, onClose }: { member: { id: strin
     setList((data ?? []) as PaymentReminder[]);
     setLoading(false);
     if (!data?.length) setAdding(true);
+    void queryClient.invalidateQueries({ queryKey: pendingRevenueKey });
   }
   useEffect(() => { load(); }, [member.id]);
 

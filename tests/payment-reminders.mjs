@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import fs from "node:fs";
-import { isBlocking, addMonths, buildInstallments, reminderStatus, studentVisibleReminders, adminDueReminders, daysUntil } from "../src/lib/payment-reminders.ts";
+import { pendingRevenue, isBlocking, addMonths, buildInstallments, reminderStatus, studentVisibleReminders, adminDueReminders, daysUntil } from "../src/lib/payment-reminders.ts";
 
 // Monthly installments keep the due day and clamp to month end.
 assert.equal(addMonths("2026-01-31", 1), "2026-02-28");
@@ -38,6 +38,17 @@ assert.equal(isBlocking({ due_date: "2026-11-01", paid_at: null }, today), true)
 assert.equal(isBlocking({ due_date: "2026-11-13", paid_at: null }, today), false);
 assert.equal(isBlocking({ due_date: "2026-11-01", paid_at: "x" }, today), false);
 assert.equal(isBlocking({ due_date: "2026-11-01", paid_at: null, unblocked_at: "x" }, today), false);
+
+// Pending revenue includes every unpaid installment, even future or unblocked ones, never paid ones.
+const revenueRows = [
+  { ...mk("late", "2026-11-01"), amount: 500, unblocked_at: "x" },
+  { ...mk("future", "2027-04-01"), amount: 250.50 },
+  { ...mk("paid", "2026-11-01", "x"), amount: 900 },
+  { ...mk("unknown", "2026-11-12"), user_id: "v", amount: null },
+];
+assert.deepEqual(pendingRevenue(revenueRows, today), { total: 750.5, overdue: 500, installments: 3, members: 2, missingAmounts: 1 });
+assert.equal(pendingRevenue(revenueRows.map((r) => ({ ...r, paid_at: "paid" })), today).total, 0);
+assert.equal(pendingRevenue([{ ...mk("a", today), amount: 0.1 }, { ...mk("b", today), amount: 0.2 }], today).total, 0.3);
 
 // RLS: admin manages everything; member reads only own, cannot write; pending member reads nothing.
 const db = new PGlite();
