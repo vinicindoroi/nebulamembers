@@ -124,3 +124,15 @@ export function pendingRevenue(list: Pick<PaymentReminder, "user_id" | "amount" 
   }
   return { total: cents / 100, overdue: overdueCents / 100, installments, members: members.size, missingAmounts };
 }
+
+export function pendingRevenueByMember(list: Pick<PaymentReminder, "user_id" | "amount" | "paid_at" | "due_date">[], today: string) {
+  const groups = new Map<string, typeof list>();
+  for (const r of list) {
+    if (r.paid_at) continue;
+    const group = groups.get(r.user_id) ?? [];
+    group.push(r);
+    groups.set(r.user_id, group);
+  }
+  return Array.from(groups, ([userId, rows]) => ({ userId, ...pendingRevenue(rows, today) }))
+    .sort((a, b) => b.total - a.total || a.userId.localeCompare(b.userId));
+}

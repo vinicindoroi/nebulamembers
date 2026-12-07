@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import fs from "node:fs";
-import { pendingRevenue, isBlocking, addMonths, buildInstallments, reminderStatus, studentVisibleReminders, adminDueReminders, daysUntil } from "../src/lib/payment-reminders.ts";
+import { pendingRevenueByMember, pendingRevenue, isBlocking, addMonths, buildInstallments, reminderStatus, studentVisibleReminders, adminDueReminders, daysUntil } from "../src/lib/payment-reminders.ts";
 
 // Monthly installments keep the due day and clamp to month end.
 assert.equal(addMonths("2026-01-31", 1), "2026-02-28");
@@ -49,6 +49,11 @@ const revenueRows = [
 assert.deepEqual(pendingRevenue(revenueRows, today), { total: 750.5, overdue: 500, installments: 3, members: 2, missingAmounts: 1 });
 assert.equal(pendingRevenue(revenueRows.map((r) => ({ ...r, paid_at: "paid" })), today).total, 0);
 assert.equal(pendingRevenue([{ ...mk("a", today), amount: 0.1 }, { ...mk("b", today), amount: 0.2 }], today).total, 0.3);
+assert.deepEqual(pendingRevenueByMember(revenueRows, today), [
+  { userId: "u", total: 750.5, overdue: 500, installments: 2, members: 1, missingAmounts: 0 },
+  { userId: "v", total: 0, overdue: 0, installments: 1, members: 1, missingAmounts: 1 },
+]);
+assert.deepEqual(pendingRevenueByMember(revenueRows.map((r) => ({ ...r, paid_at: "paid" })), today), []);
 
 // RLS: admin manages everything; member reads only own, cannot write; pending member reads nothing.
 const db = new PGlite();

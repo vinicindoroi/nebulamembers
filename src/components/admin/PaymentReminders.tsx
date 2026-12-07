@@ -6,9 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Modal, Field, inputClass } from "@/components/admin/Modal";
 import { Button } from "@/components/ui/button";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { waLink } from "@/lib/whatsapp";
 import {
-  isBlocking, pendingRevenue,
+  isBlocking, pendingRevenue, pendingRevenueByMember,
   adminDueReminders, buildInstallments, dueLabel, formatBRL, formatDue, reminderStatus, ymd,
   ADMIN_NOTICE_DAYS, type PaymentReminder,
 } from "@/lib/payment-reminders";
@@ -17,7 +18,8 @@ const db = supabase as any;
 const pendingRevenueKey = ["admin-pending-revenue"];
 
 /** Members overview: count all open installments, not just the dashboard notice window. */
-export function PendingRevenuePanel() {
+export function PendingRevenuePanel({ members }: { members: { id: string; full_name: string | null; email?: string | null }[] }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const query = useQuery({
     queryKey: pendingRevenueKey,
     queryFn: async () => {
@@ -36,9 +38,13 @@ export function PendingRevenuePanel() {
     refetchInterval: 60_000,
   });
   const summary = pendingRevenue(query.data ?? [], ymd(new Date()));
+  const details = pendingRevenueByMember(query.data ?? [], ymd(new Date()));
+  const profiles = new Map(members.map((member) => [member.id, member]));
   return (
     <section aria-label="Faturamento pendente" className="flex flex-wrap items-center gap-x-10 gap-y-4 border-y border-border py-5">
-      <div className="flex items-center gap-3">
+      <HoverCard open={detailsOpen} onOpenChange={setDetailsOpen} openDelay={150}>
+      <HoverCardTrigger asChild>
+      <button type="button" aria-label="Ver pendências por membro" onClick={() => setDetailsOpen(true)} onFocus={() => setDetailsOpen(true)} className="flex items-center gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
         <Wallet className="h-5 w-5 shrink-0 text-primary" />
         <div>
           <h2 className="text-sm text-muted-foreground">Faturamento pendente</h2>
@@ -46,7 +52,23 @@ export function PendingRevenuePanel() {
             {query.isPending ? "Carregando…" : query.isError ? "Indisponível" : formatBRL(summary.total)}
           </p>
         </div>
-      </div>
+      </button>
+      </HoverCardTrigger>
+      <HoverCardContent align="start" sideOffset={12} className="w-[min(420px,calc(100vw-32px))] rounded-2xl p-0">
+        <div className="border-b border-border px-4 py-3"><h3 className="text-sm font-semibold">Pendências por membro</h3><p className="mt-1 text-xs text-muted-foreground">Valor restante e parcelas ainda não pagas</p></div>
+        <div className="max-h-80 overflow-y-auto p-2">
+          {query.isPending ? <p className="p-2 text-sm text-muted-foreground">Carregando…</p> : query.isError ? <p className="p-2 text-sm text-muted-foreground">Não foi possível carregar as parcelas.</p> : details.length === 0 ? <p className="p-2 text-sm text-muted-foreground">Nenhuma parcela pendente.</p> : <ul className="divide-y divide-border">
+            {details.map((detail) => {
+              const profile = profiles.get(detail.userId);
+              return <li key={detail.userId} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-2 py-3">
+                <div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.full_name || profile?.email || "Membro"}</p><p className="mt-1 text-xs text-muted-foreground">{detail.installments} {detail.installments === 1 ? "parcela restante" : "parcelas restantes"}</p>{detail.missingAmounts > 0 && <p className="mt-1 text-xs text-muted-foreground">{detail.missingAmounts} sem valor informado</p>}</div>
+                <p className="text-sm font-semibold tabular-nums text-primary">{detail.missingAmounts === detail.installments ? "Sem valor" : formatBRL(detail.total)}</p>
+              </li>;
+            })}
+          </ul>}
+        </div>
+      </HoverCardContent>
+      </HoverCard>
       {!query.isPending && !query.isError && <>
         <div className="text-sm"><p className="font-medium tabular-nums">{summary.installments} {summary.installments === 1 ? "parcela em aberto" : "parcelas em aberto"}</p><p className="mt-1 text-muted-foreground">{summary.members} {summary.members === 1 ? "membro" : "membros"} · Todos os vencimentos</p></div>
         <div className="text-sm"><p className="text-muted-foreground">Já vencido</p><p className={`mt-1 font-medium tabular-nums ${summary.overdue > 0 ? "text-destructive" : "text-foreground"}`}>{formatBRL(summary.overdue)}</p></div>
