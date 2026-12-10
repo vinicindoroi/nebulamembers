@@ -956,9 +956,9 @@
   left: 30%;
   top: -60px;
   border-radius: 9999px;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 14%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 22%, transparent), transparent);
   filter: blur(40px);
-  z-index: -1;
+  z-index: 0;
   animation: ambient-drift-x 20s ease-in-out infinite;
   pointer-events: none;
 }
@@ -968,9 +968,10 @@
   66% { translate: -30px -10px; }
 }
 
-/* --- Staggered cascade reveal for grid children --- */
+/* --- Staggered cascade reveal for grid children (CSS animation, no JS needed) --- */
 .dash .dash-cascade > * {
   --ci: 0;
+  animation: cascade-in 0.7s var(--ease-fluid) calc(var(--ci) * 80ms) backwards;
 }
 .dash .dash-cascade > *:nth-child(1) { --ci: 0; }
 .dash .dash-cascade > *:nth-child(2) { --ci: 1; }
@@ -978,19 +979,9 @@
 .dash .dash-cascade > *:nth-child(4) { --ci: 3; }
 .dash .dash-cascade > *:nth-child(5) { --ci: 4; }
 .dash .dash-cascade > *:nth-child(6) { --ci: 5; }
-.dash[data-reveal-armed] .dash-cascade > [data-reveal]:not([data-revealed]) {
-  opacity: 0;
-  filter: blur(10px);
-  translate: 0 20px;
-  scale: 0.97;
-}
-.dash[data-reveal-armed] .dash-cascade > [data-reveal][data-revealed] {
-  transition:
-    opacity 0.8s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
-    filter 0.8s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
-    translate 1s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
-    scale 1s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
-    border-color 0.5s ease, transform 0.6s var(--ease-fluid), box-shadow 0.6s ease;
+@keyframes cascade-in {
+  from { opacity: 0; filter: blur(8px); translate: 0 18px; scale: 0.97; }
+  to { opacity: 1; filter: blur(0); translate: 0 0; scale: 1; }
 }
 
 /* --- Enhanced card hover with animated border gradient --- */
@@ -1014,23 +1005,21 @@
   animation: stat-glow-in 1.2s var(--ease-fluid) forwards;
 }
 @keyframes stat-glow-in {
-  0% { text-shadow: 0 0 0 transparent; }
-  40% { text-shadow: 0 0 20px color-mix(in oklab, var(--primary) 50%, transparent); }
-  100% { text-shadow: 0 0 0 transparent; }
+  0% { text-shadow: 0 0 0 transparent; opacity: 0.4; }
+  40% { text-shadow: 0 0 24px var(--primary), 0 0 48px color-mix(in oklab, var(--primary) 40%, transparent); opacity: 1; }
+  100% { text-shadow: 0 0 0 transparent; opacity: 1; }
 }
 
 /* --- Floating particles layer --- */
 .dash-particles {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   overflow: hidden;
   pointer-events: none;
 }
 .dash-particle {
   position: absolute;
-  width: 2px;
-  height: 2px;
   border-radius: 9999px;
   background: var(--primary);
   opacity: 0;
@@ -1038,18 +1027,20 @@
 }
 @keyframes particle-float {
   0% { opacity: 0; translate: 0 0; }
-  10% { opacity: 0.5; }
-  50% { opacity: 0.3; translate: var(--dx, 30px) var(--dy, -80px); }
-  90% { opacity: 0.5; }
+  10% { opacity: 0.7; }
+  50% { opacity: 0.45; translate: var(--dx, 30px) var(--dy, -80px); }
+  90% { opacity: 0.7; }
   100% { opacity: 0; translate: calc(var(--dx, 30px) * 2) calc(var(--dy, -80px) * 2); }
 }
 
 /* --- Section divider with animated gradient --- */
 .dash-divider {
   position: relative;
-  height: 1px;
+  height: 2px;
   background: var(--border);
   overflow: hidden;
+  border-radius: 1px;
+  margin-block: 0.5rem;
 }
 .dash-divider::after {
   content: "";
@@ -1058,7 +1049,7 @@
   background: linear-gradient(90deg, transparent, var(--primary), transparent);
   translate: -100% 0;
   animation: divider-sweep 4s var(--ease-fluid) infinite;
-  opacity: 0.6;
+  opacity: 0.8;
 }
 @keyframes divider-sweep {
   0% { translate: -100% 0; }
@@ -1171,7 +1162,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0.03;
+  opacity: 0.06;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 128px;
   pointer-events: none;
@@ -1181,6 +1172,7 @@
 /* --- v4 reduced motion --- */
 @media (prefers-reduced-motion: reduce) {
   .dash-hero-orb-3, .dash-particles, .dash-particle { animation: none; display: none; }
+  .dash .dash-cascade > * { animation: none; }
   .dash-divider::after { animation: none; }
   .dash-live-indicator::before { animation: none; }
   .dash-stat-glow { animation: none; }
