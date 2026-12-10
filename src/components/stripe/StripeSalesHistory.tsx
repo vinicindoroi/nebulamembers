@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
@@ -200,20 +200,7 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
         <div className={`space-y-6 ${preview ? "select-none" : ""}`}>
           <Kpis h={h} />
           <RevenueChart series={h.series} hours={h.hours} currency={h.currency} />
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-            <CampaignBlock h={h} />
-            <TopList
-              icon={Globe2}
-              title="Top 5 países"
-              rows={h.countries.slice(0, 5)}
-              total={h.revenue}
-              cur={h.currency}
-              label={(k) => <span className="inline-flex items-center gap-2 min-w-0"><Flag code={k} /><span className="truncate">{countryName(k)}</span></span>}
-              empty="Nenhuma venda com país identificado."
-            />
-            <RecentSales sales={h.recent} preview={preview} className="md:col-span-2 xl:col-span-1" />
-          </div>
-          {h.declines && <Declines d={h.declines} />}
+          <HistoryTabs h={h} preview={preview} />
           {(h.withoutCampaign > 0 || h.truncated) && (
             <div className="space-y-1 text-[11px] text-muted-foreground">
               {h.withoutCampaign > 0 && <p>{h.withoutCampaign} {h.withoutCampaign === 1 ? "venda sem" : "vendas sem"} utm_campaign no período.</p>}
@@ -326,6 +313,66 @@ function RevenueChart({ series, hours, currency }: { series: DayPoint[]; hours: 
   );
 }
 
+type HistoryTab = "rankings" | "recent" | "declines";
+
+/** Below the chart: one tab at a time instead of every list (and the decline diagnosis) at once. */
+function HistoryTabs({ h, preview }: { h: History; preview: boolean }) {
+  const [tab, setTab] = useState<HistoryTab>("rankings");
+  const d = h.declines;
+  const tabs: { id: HistoryTab; label: string; badge?: string; alert?: boolean }[] = [
+    { id: "rankings", label: "Rankings" },
+    { id: "recent", label: "Últimas vendas", badge: h.recent.length ? String(h.recent.length) : undefined },
+    ...(d ? [{ id: "declines" as const, label: "Recusas", badge: d.count ? `${declineCountLabel(d.count, d.truncated)} · ${declineRateLabel(d.rate, d.truncated)}` : "0", alert: d.count > 0 && d.rate >= 10 }] : []),
+  ];
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = tabs.findIndex((t) => t.id === tab);
+    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+    if (next) { setTab(next.id); document.getElementById(`hist-tab-${next.id}`)?.focus(); }
+  };
+  return (
+    <div className="space-y-5">
+      <div role="tablist" aria-label="Detalhes do período" className="nb-tabs" onKeyDown={onKey}>
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            id={`hist-tab-${t.id}`}
+            role="tab"
+            type="button"
+            aria-selected={tab === t.id}
+            aria-controls={`hist-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => setTab(t.id)}
+            className="nb-tab"
+          >
+            {t.id === "declines" && <XCircle className={`h-3.5 w-3.5 ${t.alert ? "text-destructive" : ""}`} />}
+            {t.label}
+            {t.badge && <span className={`nb-tab-badge ${t.alert ? "is-alert" : ""}`}>{t.badge}</span>}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`hist-panel-${tab}`} aria-labelledby={`hist-tab-${tab}`} key={tab} className="nb-tabpanel">
+        {tab === "rankings" && (
+          <div className="grid gap-6 md:grid-cols-2">
+            <CampaignBlock h={h} />
+            <TopList
+              icon={Globe2}
+              title="Top 5 países"
+              rows={h.countries.slice(0, 5)}
+              total={h.revenue}
+              cur={h.currency}
+              label={(k) => <span className="inline-flex items-center gap-2 min-w-0"><Flag code={k} /><span className="truncate">{countryName(k)}</span></span>}
+              empty="Nenhuma venda com país identificado."
+            />
+          </div>
+        )}
+        {tab === "recent" && <RecentSales sales={h.recent} preview={preview} />}
+        {tab === "declines" && d && <Declines d={d} />}
+      </div>
+    </div>
+  );
+}
+
 function CampaignBlock({ h }: { h: History }) {
   const { copied, copy } = useCopy();
   return (
@@ -421,7 +468,7 @@ function RecentSales({ sales, preview, className = "" }: { sales: Sale[]; previe
 function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
   const max = d.reasons[0]?.count ?? 1;
   return (
-    <div className="border-t border-border pt-5 space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h3 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
           <XCircle className="h-3.5 w-3.5 text-destructive" /> Vendas recusadas
@@ -446,7 +493,7 @@ function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
                     <span className="tabular-nums text-muted-foreground shrink-0">{r.count}</span>
                   </div>
                   <div className="h-1 rounded-full bg-muted overflow-hidden">
-                    <div className="h-full rounded-full bg-destructive/70" style={{ width: `${(r.count / max) * 100}%` }} />
+                    <div className="h-full rounded-full bg-destructive/45" style={{ width: `${(r.count / max) * 100}%` }} />
                   </div>
                 </li>
               ))}

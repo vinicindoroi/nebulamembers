@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chargeToSale, extractCampaign, isRestrictedStripeKey, saleCountry, summarizeSales, toMajor, windowStartUnix } from "../src/lib/stripe-sales.ts";
+import { chargeToSale, extractCampaign, isRestrictedStripeKey, pctChange, previousTotals, previousWindow, saleCountry, salesBetween, summarizeSales, toMajor, windowStartUnix } from "../src/lib/stripe-sales.ts";
 
 // Só chave restrita (somente leitura) é aceita
 assert.equal(isRestrictedStripeKey("rk_live_51Abcdefghijklmnop"), true);
@@ -112,3 +112,35 @@ assert.equal(windowStartUnix("today", u("2026-02-05T01:00:00Z"), -180), u("2026-
 assert.equal(windowStartUnix("today", u("2026-02-05T23:00:00Z"), 540), u("2026-02-05T15:00:00Z"));
 // Nunca no futuro
 assert.equal(windowStartUnix("today", u("2026-02-05T03:00:00Z"), -180), u("2026-02-05T03:00:00Z"));
+
+// Comparação com o período anterior: mesma duração, recuada; hoje compara com ontem até a mesma hora
+{
+  const now = 1_700_000_000;
+  const since30 = windowStartUnix(30, now, 0);
+  assert.deepEqual(previousWindow(30, since30, now), [since30 - 30 * 86400, since30]);
+  const since7 = windowStartUnix(7, now, 0);
+  assert.deepEqual(previousWindow(7, since7, now), [since7 - 7 * 86400, since7]);
+  const today = windowStartUnix("today", now, -180);
+  assert.deepEqual(previousWindow("today", today, now), [today - 86400, now - 86400]);
+  assert.equal(previousWindow(90, windowStartUnix(90, now, 0), now), null);
+
+  // A janela anterior é [de, até) e nunca se sobrepõe à atual
+  const sales = [
+    { amount: 1000, currency: "usd", country: "US", campaign: null, created: since30 - 10 },
+    { amount: 3000, currency: "usd", country: "US", campaign: null, created: since30 - 20 * 86400 },
+    { amount: 9999, currency: "brl", country: "BR", campaign: null, created: since30 - 5 },
+    { amount: 500, currency: "usd", country: "US", campaign: null, created: since30 },
+  ];
+  const [a, b] = previousWindow(30, since30, now);
+  const prev = salesBetween(sales, a, b);
+  assert.equal(prev.length, 3);
+  // Só a moeda principal atual entra na comparação
+  assert.deepEqual(previousTotals(prev, "usd"), { currency: "usd", revenue: 4000, orders: 2, avgTicket: 2000 });
+  assert.deepEqual(previousTotals([], "usd"), { currency: "usd", revenue: 0, orders: 0, avgTicket: 0 });
+  assert.equal(previousTotals(prev, null), null);
+
+  assert.equal(pctChange(150, 100), 50);
+  assert.equal(pctChange(50, 100), -50);
+  assert.equal(pctChange(100, 0), null);
+  console.log("stripe-sales comparison: ok");
+}

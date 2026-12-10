@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { dailySeries, summarizeDeclines, summarizeSales, windowStartUnix, type DayPoint, type Decline, type DeclineSummary, type Sale, type SalesSummary, type SalesWindow } from "./stripe-sales";
+import { dailySeries, previousTotals, previousWindow, summarizeDeclines, summarizeSales, windowStartUnix, type DayPoint, type PeriodTotals, type Decline, type DeclineSummary, type Sale, type SalesSummary, type SalesWindow } from "./stripe-sales";
 
 // Deterministic fake sales for the dev-only "</>" toggle on the dashboard.
 // Same date always yields the same sales, so the globe and the history agree.
@@ -41,6 +41,14 @@ export function mockSalesForRange(fromUnix: number, toUnix: number): Sale[] {
     }
   }
   return sales;
+}
+
+/** Previous-window totals for the fictitious data, mirroring getStripeSales. */
+export function mockPrevious(period: SalesWindow, currency: string | null): PeriodTotals | null {
+  const to = Math.floor(Date.now() / 1000);
+  const from = windowStartUnix(period, to, -new Date().getTimezoneOffset());
+  const win = previousWindow(period, from, to);
+  return win ? previousTotals(mockSalesForRange(win[0], win[1] - 1), currency) : null;
 }
 
 export function mockSummary(period: SalesWindow): SalesSummary & { sparkline: { r: number; o: number }[] } {

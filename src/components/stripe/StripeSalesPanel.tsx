@@ -2,8 +2,8 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { ClientOnly, Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, Globe2, Megaphone, Receipt, Sparkles } from "lucide-react";
 import { useStripeSalesQuery } from "@/hooks/use-stripe-sales-query";
-import { mockSummary } from "@/lib/mock-sales";
-import type { SalesWindow } from "@/lib/stripe-sales";
+import { mockPrevious, mockSummary } from "@/lib/mock-sales";
+import type { PeriodTotals, SalesWindow } from "@/lib/stripe-sales";
 import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
@@ -202,6 +202,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   if (!summary) return null;
   const s = summary;
   const cur = s.currency;
+  const previous = mock ? mockPrevious(period, cur) : (("previous" in d ? (d as { previous?: PeriodTotals | null }).previous : null) ?? null);
   const sparkline = ("sparkline" in d ? (d as { sparkline?: { r: number; o: number }[] }).sparkline : undefined) ?? [];
 
   let meta: CommandMeta | null = null;
@@ -222,6 +223,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   return (
     <SalesCommandView
       summary={s}
+      previous={previous}
       sparkline={sparkline}
       period={period}
       onPeriodChange={setPeriod}

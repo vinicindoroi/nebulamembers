@@ -3,8 +3,8 @@
 // Campaign rankings live in the sales history section below; this panel owns the headline,
 // the KPIs and the globe with its country list.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Crosshair, Globe2, Radio, Receipt, RefreshCw, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
-import { SALES_WINDOWS, windowLabel, type SalesSummary, type SalesWindow } from "@/lib/stripe-sales";
+import { ArrowDownRight, ArrowUpRight, Crosshair, Globe2, Minus, Radio, Receipt, RefreshCw, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { pctChange, SALES_WINDOWS, windowLabel, type PeriodTotals, type SalesSummary, type SalesWindow } from "@/lib/stripe-sales";
 import { PeriodPill } from "@/components/dashboard/DashUI";
 import { countryName, money, moneyMajor } from "./format";
 import { Flag } from "./Flag";
@@ -27,6 +27,8 @@ export type CommandFunnels = {
 
 export type SalesCommandProps = {
   summary: SalesSummary;
+  /** Totals of the comparable previous window (same currency), or null when unavailable. */
+  previous: PeriodTotals | null;
   sparkline: { r: number; o: number }[];
   period: SalesWindow;
   onPeriodChange: (p: SalesWindow) => void;
@@ -83,12 +85,31 @@ function Sparkline({ data }: { data: number[] }) {
   );
 }
 
-function Kpi({ icon: Icon, label, value, tone, spark, delay, hint }: { icon: typeof ShoppingBag; label: string; value: ReactNode; tone?: "good" | "bad"; spark?: number[]; delay: number; hint?: string }) {
+const comparisonLabel = (p: SalesWindow) => (p === "today" ? "ontem até agora" : `${p} dias anteriores`);
+
+/** "↑ 12%" chip. Rises read in the brand colour, drops in the destructive tone, tiny moves as stable. */
+function Delta({ pct, title, size = "sm" }: { pct: number | null; title: string; size?: "sm" | "md" }) {
+  if (pct == null) return null;
+  const flat = Math.abs(pct) < 0.5;
+  const up = pct > 0;
+  const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight;
+  const text = flat ? "estável" : `${Math.abs(pct) >= 100 ? Math.round(Math.abs(pct)) : Math.abs(pct).toFixed(1).replace(".", ",")}%`;
+  return (
+    <span title={title} className={`cmd-delta ${flat ? "is-flat" : up ? "is-up" : "is-down"} ${size === "md" ? "is-md" : ""}`}>
+      <Icon className={size === "md" ? "h-3.5 w-3.5" : "h-3 w-3"} aria-hidden />
+      <span className="sr-only">{flat ? "Estável" : up ? "Alta de" : "Queda de"}</span>
+      {text}
+    </span>
+  );
+}
+
+function Kpi({ icon: Icon, label, value, tone, spark, delay, hint, delta }: { icon: typeof ShoppingBag; label: string; value: ReactNode; tone?: "good" | "bad"; spark?: number[]; delay: number; hint?: string; delta?: ReactNode }) {
   return (
     <div className="cmd-kpi" style={{ animationDelay: `${delay}ms` }} title={hint}>
       <div className="flex items-center gap-1.5 text-muted-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0" />
-        <span className="text-[11px] truncate">{label}</span>
+        <span className="flex-1 text-[11px] truncate">{label}</span>
+        {delta}
       </div>
       <div className="mt-2 flex items-end justify-between gap-2 min-w-0">
         <span className={`text-xl font-semibold tabular-nums tracking-tight truncate ${tone === "good" ? "text-primary" : tone === "bad" ? "text-destructive" : ""}`}>{value}</span>
@@ -166,6 +187,9 @@ export function SalesCommandView(p: SalesCommandProps) {
   const target = known(hoverCountry) ?? known(pinned);
   const f = p.funnels;
   const periodText = p.period === "today" ? "hoje" : `nos últimos ${p.period} dias`;
+  const prev = p.previous && p.previous.currency === cur ? p.previous : null;
+  const vs = comparisonLabel(p.period);
+  const was = (v: string) => `${vs}: ${v}`;
 
   return (
     <section className="cmd nb-panel relative overflow-hidden flex flex-col">
@@ -191,12 +215,21 @@ export function SalesCommandView(p: SalesCommandProps) {
           <p key={String(p.period)} className="cmd-revenue mt-1 text-[2.4rem] leading-tight sm:text-6xl font-semibold tracking-tight tabular-nums truncate" title={money(s.revenue, cur)}>
             {money(Math.round(revenue), cur)}
           </p>
+          {prev && (
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {pctChange(s.revenue, prev.revenue) == null
+                ? <span>Sem vendas nos {vs} para comparar.</span>
+                : <><Delta size="md" pct={pctChange(s.revenue, prev.revenue)} title={was(money(prev.revenue, cur))} /> <span>vs {vs} ({money(prev.revenue, cur)})</span></>}
+            </p>
+          )}
           {s.orders === 0 && <p className="mt-2 text-xs text-muted-foreground">Nenhuma venda {periodText}.</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Kpi icon={ShoppingBag} label="Vendas" hint="Pedidos pagos no período" value={Math.round(orders).toLocaleString("pt-BR")} spark={spark.map((x) => x.o)} delay={60} />
-          <Kpi icon={Receipt} label="Ticket médio" hint="Faturamento ÷ vendas" value={money(s.avgTicket, cur)} spark={spark.map((x) => (x.o > 0 ? x.r / x.o : 0))} delay={120} />
+          <Kpi icon={ShoppingBag} label="Vendas" hint="Pedidos pagos no período" value={Math.round(orders).toLocaleString("pt-BR")} spark={spark.map((x) => x.o)} delay={60}
+            delta={prev && <Delta pct={pctChange(s.orders, prev.orders)} title={was(prev.orders.toLocaleString("pt-BR"))} />} />
+          <Kpi icon={Receipt} label="Ticket médio" hint="Faturamento ÷ vendas" value={money(s.avgTicket, cur)} spark={spark.map((x) => (x.o > 0 ? x.r / x.o : 0))} delay={120}
+            delta={prev && <Delta pct={pctChange(s.avgTicket, prev.avgTicket)} title={was(money(prev.avgTicket, cur))} />} />
           {meta && (
             <>
               <Kpi icon={TrendingUp} label="ROAS" hint="Faturamento Stripe ÷ investimento Meta no período" value={meta.roas == null ? pending : `${meta.roas.toFixed(2)}x`} tone={roasTone} delay={180} />

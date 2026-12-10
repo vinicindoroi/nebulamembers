@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { bestDay, dailySeries, hourlySeries, isRestrictedStripeKey, keyLast4, recentSales, SALES_PERIODS, summarizeDeclines, summarizeSales, validateRange, windowStartUnix, type SalesWindow } from "@/lib/stripe-sales";
+import { bestDay, dailySeries, hourlySeries, isRestrictedStripeKey, keyLast4, previousTotals, previousWindow, recentSales, SALES_PERIODS, salesBetween, summarizeDeclines, summarizeSales, validateRange, windowStartUnix, type SalesWindow } from "@/lib/stripe-sales";
 import { lifetimeCacheIsFresh } from "@/lib/stripe-lifetime";
 
 const TABLE = "student_stripe_connections" as never;
@@ -167,8 +167,15 @@ export const getStripeSales = createServerFn({ method: "POST" })
     const since = windowStartUnix(data.period as SalesWindow, Math.floor(Date.now() / 1000), data.offset);
     try {
       const now = Math.floor(Date.now() / 1000);
-      const { sales, truncated, checkoutRead } = await cachedStripeSales(context.userId, r.updated_at, key, since, now);
+      // One read covering the current and the previous window feeds the comparison; the history
+      // reuses the same snapshot. A truncated combined read never replaces exact current numbers.
+      const prevWin = previousWindow(data.period as SalesWindow, since, now);
+      let read = prevWin ? await cachedStripeSales(context.userId, r.updated_at, key, prevWin[0], now) : null;
+      if (read?.truncated) read = null;
+      const current = read ? { ...read, sales: read.sales.filter((s) => s.created >= since && s.created <= now) } : await cachedStripeSales(context.userId, r.updated_at, key, since, now);
+      const { sales, truncated, checkoutRead } = current;
       const summary = summarizeSales(sales);
+      const previous = read && prevWin ? previousTotals(salesBetween(read.sales, prevWin[0], prevWin[1]), summary.currency) : null;
       const full = dailySeries(sales, summary.currency, since, now, data.offset);
       const spark = full.length <= 7 ? full : full.slice(-7);
       return {
@@ -178,6 +185,7 @@ export const getStripeSales = createServerFn({ method: "POST" })
         truncated,
         checkoutRead,
         summary,
+        previous,
         sparkline: spark.map((p) => ({ r: p.revenue, o: p.orders })),
       };
     } catch (e) {

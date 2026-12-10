@@ -359,3 +359,38 @@ export function diagnoseDeclines(reasons: { reason: string; count: number }[], r
   const main = total ? (Object.entries(share).sort((x, y) => y[1] - x[1])[0]![0] as DeclineSource) : null;
   return { main, share, findings };
 }
+
+// ---------- Period-over-period comparison ----------
+
+/** Totals of the window just before the current one, in the current main currency. */
+export type PeriodTotals = { currency: string; revenue: number; orders: number; avgTicket: number };
+
+/**
+ * The comparable previous window: the same span shifted back by the window length.
+ * "today" compares with yesterday up to the same time of day; 90d has no comparison
+ * (reading 180 days would be too heavy for one dashboard load).
+ */
+export function previousWindow(win: SalesWindow, sinceUnix: number, nowUnix: number): [number, number] | null {
+  if (win === 90) return null;
+  const span = win === "today" ? 86400 : win * 86400;
+  return [sinceUnix - span, nowUnix - span];
+}
+
+/** Sales in [from, to) — the previous window never overlaps the current one. */
+export function salesBetween(sales: Sale[], fromUnix: number, toUnix: number): Sale[] {
+  return sales.filter((s) => s.created >= fromUnix && s.created < toUnix);
+}
+
+/** Previous totals restricted to `currency`, so different currencies are never compared. */
+export function previousTotals(sales: Sale[], currency: string | null): PeriodTotals | null {
+  if (!currency) return null;
+  const same = sales.filter((s) => s.currency === currency);
+  const revenue = same.reduce((sum, s) => sum + s.amount, 0);
+  return { currency, revenue, orders: same.length, avgTicket: same.length ? Math.round(revenue / same.length) : 0 };
+}
+
+/** Percentage change; null when there is no base to compare against. */
+export function pctChange(current: number, previous: number): number | null {
+  if (!Number.isFinite(current) || !Number.isFinite(previous) || previous <= 0) return null;
+  return ((current - previous) / previous) * 100;
+}
