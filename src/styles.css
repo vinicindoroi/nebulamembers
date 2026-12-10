@@ -3055,15 +3055,20 @@
   inset: 0 -4% -2%;
   z-index: -1;
   pointer-events: none;
+  /* Ambient light the glass blocks refract: alternating cyan/violet pools down the whole page. */
   background:
-    radial-gradient(38% 22% at 88% 12%, color-mix(in oklab, var(--globe-limb) 9%, transparent), transparent 70%),
-    radial-gradient(30% 18% at 8% 34%, color-mix(in oklab, var(--globe-visit) 7%, transparent), transparent 70%),
-    radial-gradient(34% 20% at 70% 58%, color-mix(in oklab, var(--primary) 7%, transparent), transparent 70%),
-    radial-gradient(30% 18% at 18% 82%, color-mix(in oklab, var(--globe-limb) 6%, transparent), transparent 70%);
-  filter: blur(30px);
+    radial-gradient(40% 12% at 88% 6%, color-mix(in oklab, var(--globe-limb) 27%, transparent), transparent 70%),
+    radial-gradient(34% 11% at 10% 18%, color-mix(in oklab, var(--globe-visit) 23%, transparent), transparent 70%),
+    radial-gradient(38% 12% at 76% 32%, color-mix(in oklab, var(--primary) 23%, transparent), transparent 70%),
+    radial-gradient(36% 11% at 20% 46%, color-mix(in oklab, var(--globe-limb) 22%, transparent), transparent 70%),
+    radial-gradient(40% 12% at 84% 58%, color-mix(in oklab, var(--globe-visit) 20%, transparent), transparent 70%),
+    radial-gradient(36% 11% at 14% 72%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
+    radial-gradient(40% 12% at 80% 86%, color-mix(in oklab, var(--globe-limb) 20%, transparent), transparent 70%),
+    radial-gradient(34% 10% at 30% 97%, color-mix(in oklab, var(--globe-visit) 17%, transparent), transparent 70%);
+  filter: blur(40px);
 }
-.dash { --nb-glass: color-mix(in oklab, var(--nb-surface) 66%, transparent); }
-.light .dash { --nb-glass: color-mix(in oklab, var(--nb-surface) 72%, transparent); }
+.dash { --nb-glass: color-mix(in oklab, var(--nb-surface) 30%, transparent); }
+.light .dash { --nb-glass: color-mix(in oklab, var(--nb-surface) 48%, transparent); }
 
 .nb-panel,
 .dash .dash-card,
@@ -3074,19 +3079,21 @@
   border-bottom-color: color-mix(in oklab, var(--foreground) 5%, transparent);
   background:
     /* specular sheen along the top edge */
-    linear-gradient(180deg, color-mix(in oklab, var(--foreground) 5.5%, transparent) 0%, transparent 22%),
+    linear-gradient(180deg, color-mix(in oklab, var(--foreground) 6.5%, transparent) 0%, transparent 18%),
     /* soft light pooling in the top-left corner */
-    radial-gradient(90% 60% at 0% 0%, color-mix(in oklab, var(--foreground) 4%, transparent), transparent 55%),
+    radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 55%),
     /* faint caustic on the opposite corner */
     radial-gradient(60% 50% at 100% 100%, color-mix(in oklab, var(--globe-limb) 3.5%, transparent), transparent 60%),
     var(--nb-glass);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+  backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
   box-shadow:
-    inset 0 1px 0 color-mix(in oklab, var(--foreground) 9%, transparent),
-    inset 1px 0 0 color-mix(in oklab, var(--foreground) 3%, transparent),
-    inset 0 -1px 0 color-mix(in oklab, var(--foreground) 2%, transparent),
-    0 1px 0 color-mix(in oklab, var(--foreground) 2%, transparent),
+    /* refracted light: bright top-left edge, softer reflection bottom-right */
+    inset 1px 1px 0 color-mix(in oklab, var(--foreground) 14%, transparent),
+    inset -1px -1px 0 color-mix(in oklab, var(--foreground) 5%, transparent),
+    /* thickness: a soft glow just inside the edge */
+    inset 0 0 28px color-mix(in oklab, var(--foreground) 3.5%, transparent),
+    inset 0 18px 30px -24px color-mix(in oklab, var(--foreground) 8%, transparent),
     0 30px 60px -40px rgb(0 0 0 / 0.7);
 }
 .dash-hero.nb-panel {
