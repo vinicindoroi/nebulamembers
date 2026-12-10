@@ -3,7 +3,7 @@ import { TrendingUp, Clock, Award, Flame, Play, ArrowRight, BookOpen, Target, Tr
 import { useCourses } from "@/hooks/use-courses";
 import { useAuth } from "@/hooks/use-auth";
 import { useMemberProgress } from "@/hooks/use-member-progress";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAdmin } from "@/hooks/use-admin";
 import { PaymentReminderBanner } from "@/components/PaymentReminderBanner";
@@ -217,6 +217,55 @@ function Dashboard() {
     setShowMockToggle(!isProduction);
   }, []);
 
+  const heroCopy = (extra?: ReactNode, compact = false) => (
+    <div className="min-w-0 flex-1 space-y-4">
+      <span data-reveal style={revealDelay(0)} suppressHydrationWarning className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground">
+        <Sparkles className="h-3 w-3 text-primary" /> {today}
+      </span>
+      <div data-reveal style={revealDelay(1)} className="dash-greeting-enter">
+        <h1 className={`${compact ? "text-2xl md:text-[1.75rem]" : "text-3xl md:text-4xl"} font-semibold tracking-tight leading-tight`}>
+          {getGreeting()}, <span className="text-gradient-primary">{name}</span>
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2 max-w-lg">
+          {inProgress.length > 0
+            ? `Você tem ${inProgress.length} ${inProgress.length === 1 ? "curso em andamento" : "cursos em andamento"}. Bora manter o ritmo.`
+            : "Comece um curso e construa o hábito de aprender todo dia."}
+        </p>
+      </div>
+      <div data-reveal style={revealDelay(2)} className="flex flex-wrap items-center gap-3">
+        {continueCourse && (
+          <Link
+            to="/courses/$courseId"
+            params={{ courseId: continueCourse.id }}
+            className="sales-glow-cta dash-shine inline-flex items-center gap-2 pl-2 pr-5 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity max-w-full"
+          >
+            <span className="h-7 w-7 rounded-full bg-primary-foreground/15 flex items-center justify-center shrink-0">
+              <Play className="h-3.5 w-3.5" fill="currentColor" />
+            </span>
+            <span className="truncate max-w-[260px]">Continuar {continueCourse.label}</span>
+          </Link>
+        )}
+        {streak && streak.currentStreak > 0 && (
+          <span className="dash-live-indicator inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-3 py-1.5 text-xs">
+            <Flame className="h-3.5 w-3.5 text-primary" />
+            <span className="tabular-nums font-medium">{streak.currentStreak}</span>
+            <span className="text-muted-foreground">{streak.currentStreak === 1 ? "dia seguido" : "dias seguidos"}</span>
+          </span>
+        )}
+        {extra}
+      </div>
+    </div>
+  );
+  const levelChip = (
+    <span data-reveal style={revealDelay(3)} className="inline-flex items-center gap-2 rounded-full border border-border bg-background/40 pl-1 pr-3 py-1 text-xs" title={`${xpNeededPerLevel - xpInCurrentLevel} XP para o nível ${level + 1}`}>
+      <Ring pct={mounted ? xpProgressPct : 0} size={28} stroke={3}>
+        <span className="text-[11px] font-semibold tabular-nums leading-none">{level}</span>
+      </Ring>
+      <span className="font-medium">Nível {level}</span>
+      <span className="tabular-nums text-muted-foreground">{xpInCurrentLevel}/{xpNeededPerLevel} XP</span>
+    </span>
+  );
+
   return (
     <div ref={revealRef} className="dash space-y-5">
       {showMockToggle && isAdmin === true && createPortal(
@@ -235,68 +284,38 @@ function Dashboard() {
         </button>,
         document.body,
       )}
-      {/* Hero */}
-      <header className="dash-hero nb-panel p-6 sm:p-8">
-        <DashboardMotion />
-        <FloatingParticles />
-        <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
-        <div className="relative flex flex-col md:flex-row md:items-center gap-6">
-          <div className="min-w-0 flex-1 space-y-4">
-            <span data-reveal style={revealDelay(0)} suppressHydrationWarning className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground">
-              <Sparkles className="h-3 w-3 text-primary" /> {today}
-            </span>
-            <div data-reveal style={revealDelay(1)} className="dash-greeting-enter">
-              <h1 className="text-3xl md:text-4xl font-semibold tracking-tight leading-tight">
-                {getGreeting()}, <span className="text-gradient-primary">{name}</span>
-              </h1>
-              <p className="text-sm text-muted-foreground mt-2 max-w-lg">
-                {inProgress.length > 0
-                  ? `Você tem ${inProgress.length} ${inProgress.length === 1 ? "curso em andamento" : "cursos em andamento"}. Bora manter o ritmo.`
-                  : "Comece um curso e construa o hábito de aprender todo dia."}
-              </p>
-            </div>
-            <div data-reveal style={revealDelay(2)} className="flex flex-wrap items-center gap-3">
-              {continueCourse && (
-                <Link
-                  to="/courses/$courseId"
-                  params={{ courseId: continueCourse.id }}
-                  className="sales-glow-cta dash-shine inline-flex items-center gap-2 pl-2 pr-5 py-2 rounded-full bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity max-w-full"
-                >
-                  <span className="h-7 w-7 rounded-full bg-primary-foreground/15 flex items-center justify-center shrink-0">
-                    <Play className="h-3.5 w-3.5" fill="currentColor" />
-                  </span>
-                  <span className="truncate max-w-[260px]">Continuar {continueCourse.label}</span>
-                </Link>
-              )}
-              {streak && streak.currentStreak > 0 && (
-                <span className="dash-live-indicator inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-3 py-1.5 text-xs">
-                  <Flame className="h-3.5 w-3.5 text-primary" />
-                  <span className="tabular-nums font-medium">{streak.currentStreak}</span>
-                  <span className="text-muted-foreground">{streak.currentStreak === 1 ? "dia seguido" : "dias seguidos"}</span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Level ring */}
-          <div data-reveal style={revealDelay(2)} className="flex items-center gap-4 md:flex-col md:gap-2 shrink-0">
-            <Ring pct={mounted ? xpProgressPct : 0} size={112} stroke={7}>
-              <span className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Nível</span>
-              <span className="text-3xl font-semibold tabular-nums leading-none mt-0.5">{level}</span>
-            </Ring>
-            <div className="md:text-center">
-              <p className="text-xs tabular-nums"><span className="font-medium">{xpInCurrentLevel}</span><span className="text-muted-foreground"> / {xpNeededPerLevel} XP</span></p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">{xpNeededPerLevel - xpInCurrentLevel} XP para o nível {level + 1}</p>
-            </div>
-          </div>
-        </div>
-      </header>
-
       <PaymentReminderBanner />
       <StripeAlertsBanner />
 
+      {/* Hero greeting merged into the sales block (standalone when there are no sales to show) */}
       <div data-reveal>
-        <StripeSalesPanel mock={mockSales && isAdmin === true} period={salesPeriod} onPeriodChange={setSalesPeriod} />
+        <StripeSalesPanel
+          mock={mockSales && isAdmin === true}
+          period={salesPeriod}
+          onPeriodChange={setSalesPeriod}
+          intro={heroCopy(levelChip, true)}
+          introStandalone={
+            <header className="dash-hero nb-panel p-6 sm:p-8">
+              <DashboardMotion />
+              <FloatingParticles />
+              <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
+              <div className="relative flex flex-col md:flex-row md:items-center gap-6">
+                {heroCopy()}
+                  {/* Level ring */}
+                  <div data-reveal style={revealDelay(2)} className="flex items-center gap-4 md:flex-col md:gap-2 shrink-0">
+                    <Ring pct={mounted ? xpProgressPct : 0} size={112} stroke={7}>
+                      <span className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Nível</span>
+                      <span className="text-3xl font-semibold tabular-nums leading-none mt-0.5">{level}</span>
+                    </Ring>
+                    <div className="md:text-center">
+                      <p className="text-xs tabular-nums"><span className="font-medium">{xpInCurrentLevel}</span><span className="text-muted-foreground"> / {xpNeededPerLevel} XP</span></p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{xpNeededPerLevel - xpInCurrentLevel} XP para o nível {level + 1}</p>
+                    </div>
+                  </div>
+              </div>
+            </header>
+          }
+        />
       </div>
 
       <div data-reveal>

@@ -40,6 +40,8 @@ export type SalesCommandProps = {
   showVisitsLegend: boolean;
   meta: CommandMeta | null;
   funnels: CommandFunnels;
+  /** Optional dashboard greeting shown at the top of the copy column (hero merged into this block). */
+  intro?: ReactNode;
 };
 
 export const SALES_PERIOD_OPTIONS = SALES_WINDOWS.map((w) => ({ value: w, label: w === "today" ? "Hoje" : `${w}d` }));
@@ -201,7 +203,13 @@ export function SalesCommandView(p: SalesCommandProps) {
         {p.showVisitsLegend && <span className="inline-flex items-center gap-1.5"><span className="cmd-dot cmd-dot-visit" /> Acessos ao vivo</span>}
       </div>
 
-      <div className="relative z-20 flex flex-col gap-6 p-5 sm:p-8 lg:w-[min(600px,48%)] lg:min-h-[560px] lg:justify-center pointer-events-none [&>*]:pointer-events-auto">
+      <div className={`relative z-20 flex flex-col gap-6 p-5 sm:p-8 lg:w-[min(600px,48%)] ${p.intro ? "lg:min-h-[640px]" : "lg:min-h-[560px]"} lg:justify-center pointer-events-none [&>*]:pointer-events-auto`}>
+        {p.intro && (
+          <>
+            {p.intro}
+            <div className="cmd-intro-rule" aria-hidden />
+          </>
+        )}
         <header className="flex flex-wrap items-center gap-3">
           <span className="cmd-live inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
             <span className="cmd-live-dot" aria-hidden /> {p.modeLabel}

@@ -48,7 +48,15 @@ function GlobeStage({ points, focus, currency = null, period = 30, children }: {
   );
 }
 
-export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChange }: { mock?: boolean; period?: SalesWindow; onPeriodChange?: (p: SalesWindow) => void }) {
+export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChange, intro, introStandalone }: {
+  mock?: boolean;
+  period?: SalesWindow;
+  onPeriodChange?: (p: SalesWindow) => void;
+  /** Greeting merged into the top of the sales block when it shows sales (loading or connected). */
+  intro?: ReactNode;
+  /** Full hero rendered on its own above the panel in the other states (not connected, error). */
+  introStandalone?: ReactNode;
+}) {
   const [innerPeriod, setInnerPeriod] = useState<SalesWindow>(() => {
     try { const v = localStorage.getItem("nebula_sales_period"); if (v === "today" || v === "7" || v === "30" || v === "90") return v === "today" ? v : Number(v) as 7 | 30 | 90; } catch {}
     return 30;
@@ -86,6 +94,9 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
     [summary],
   );
 
+  // States that show no sales keep the greeting as its own hero above the panel.
+  const withHero = (node: ReactNode) => (introStandalone ? <div className="space-y-5">{introStandalone}{node}</div> : node);
+
   if (!mock && q.isLoading) {
     // Same layout as the loaded command panel, so nothing jumps when the numbers arrive.
     return (
@@ -94,7 +105,8 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
           <CommandGlobe points={[]} focus={PREVIEW_HUB} currency={null} period={period} target={null} />
         </div>
         <div className="cmd-scrim" aria-hidden />
-        <div className="relative z-20 flex flex-col gap-6 p-5 sm:p-8 lg:w-[min(600px,48%)] lg:min-h-[560px] lg:justify-center">
+        <div className={`relative z-20 flex flex-col gap-6 p-5 sm:p-8 lg:w-[min(600px,48%)] ${intro ? "lg:min-h-[640px]" : "lg:min-h-[560px]"} lg:justify-center`}>
+          {intro && <>{intro}<div className="cmd-intro-rule" aria-hidden /></>}
           <div className="flex flex-wrap items-center gap-3">
             <p className="flex-1 inline-flex items-center gap-2 text-xs text-muted-foreground"><LiveDot /> Buscando suas vendas na Stripe…</p>
             <div className="cmd-period opacity-60" aria-hidden>
@@ -120,7 +132,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   }
 
   if (!mock && q.isError) {
-    return (
+    return withHero(
       <section className="nb-panel p-5 flex items-center gap-3 text-sm text-muted-foreground">
         <AlertTriangle className="h-4 w-4 shrink-0" />
         <span className="flex-1">{(q.error as Error).message || "Não foi possível carregar suas vendas."}</span>
@@ -130,7 +142,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   }
 
   if (!d || !d.connected) {
-    return (
+    return withHero(
       <section className="relative nb-panel overflow-hidden grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-stretch">
         <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
         <GlobeStage points={PREVIEW_POINTS} focus={PREVIEW_HUB}>
@@ -169,7 +181,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   }
 
   if ("invalidKey" in d) {
-    return (
+    return withHero(
       <section className="nb-panel p-5 flex flex-col sm:flex-row sm:items-center gap-3">
         <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
         <p className="flex-1 text-sm text-muted-foreground">A Stripe não aceitou mais a sua chave. Ela pode ter sido apagada ou perdeu a permissão de leitura.</p>
@@ -178,7 +190,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
     );
   }
 
-  if (!summary) return null;
+  if (!summary) return introStandalone ?? null;
   const s = summary;
   const cur = s.currency;
   const previous = mock ? mockPrevious(period, cur) : (("previous" in d ? (d as { previous?: PeriodTotals | null }).previous : null) ?? null);
@@ -213,6 +225,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
       renderGlobe={(target) => <CommandGlobe points={points} focus={focus} currency={cur} period={period} target={target} />}
       meta={meta}
       funnels={{ hasFunnels: fl.hasFunnels, liveTotal: fl.liveTotal, topSales: fl.topSales ?? null, topVisitors: fl.topVisitors ?? null }}
+      intro={intro}
     />
   );
 }

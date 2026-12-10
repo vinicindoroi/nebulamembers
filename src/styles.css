@@ -610,7 +610,7 @@
 }
 /* Planet seen from orbit. --gcx/--gcy/--gr (sphere centre + radius, px) come from SalesGlobe. */
 .globe-scene { pointer-events: auto; }
-/* Nebula clouds glowing behind the horizon (brand cyan + violet) */
+/* Soft cyan glow behind the horizon */
 .globe-bloom {
   position: absolute;
   inset: 0;
@@ -618,8 +618,6 @@
   background:
     radial-gradient(calc(var(--gr, 300px) * 1.2) calc(var(--gr, 300px) * 0.4) at var(--gcx, 50%) calc(var(--gcy, 120%) - var(--gr, 300px)),
       color-mix(in oklab, var(--globe-limb) 30%, transparent), color-mix(in oklab, var(--globe-limb) 7%, transparent) 45%, transparent 75%),
-    radial-gradient(calc(var(--gr, 300px) * 0.7) calc(var(--gr, 300px) * 0.45) at calc(var(--gcx, 50%) - var(--gr, 300px) * 0.75) calc(var(--gcy, 120%) - var(--gr, 300px) * 0.95),
-      color-mix(in oklab, var(--globe-visit) 20%, transparent), transparent 70%),
     radial-gradient(calc(var(--gr, 300px) * 0.6) calc(var(--gr, 300px) * 0.35) at calc(var(--gcx, 50%) + var(--gr, 300px) * 0.7) calc(var(--gcy, 120%) - var(--gr, 300px) * 1.05),
       color-mix(in oklab, var(--globe-limb) 14%, transparent), transparent 70%);
   filter: blur(6px);
@@ -3083,4 +3081,11 @@
 .dash .dash-card-hover:hover { border-top-color: color-mix(in oklab, var(--primary) 35%, transparent); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .dash { --nb-glass: var(--nb-surface); }
+}
+
+/* Divider between the merged greeting and the sales headline */
+.cmd-intro-rule {
+  height: 1px;
+  margin-block: -0.25rem;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--foreground) 12%, transparent), color-mix(in oklab, var(--foreground) 4%, transparent) 70%, transparent);
 }
