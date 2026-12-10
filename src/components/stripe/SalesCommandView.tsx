@@ -108,9 +108,9 @@ function Delta({ pct, title, size = "sm" }: { pct: number | null; title: string;
 function Kpi({ icon: Icon, label, value, tone, spark, delay, hint, delta }: { icon: typeof ShoppingBag; label: string; value: ReactNode; tone?: "good" | "bad"; spark?: number[]; delay: number; hint?: string; delta?: ReactNode }) {
   return (
     <div className="cmd-kpi" style={{ animationDelay: `${delay}ms` }} title={hint}>
-      <div className="flex items-center gap-1.5 text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-muted-foreground">
         <Icon className="h-3.5 w-3.5 shrink-0" />
-        <span className="flex-1 text-[11px] truncate">{label}</span>
+        <span className="flex-1 text-xs whitespace-nowrap">{label}</span>
         {delta}
       </div>
       <div className="mt-2 flex items-end justify-between gap-2 min-w-0">
@@ -131,9 +131,9 @@ function CountryDock({ rows, total, cur, target, pinned, onHover, onPin }: { row
         <Globe2 className="h-3.5 w-3.5 text-primary" />
         <span className="flex-1 text-xs font-medium">Países</span>
         {pinned ? (
-          <button type="button" onClick={() => onPin(null)} className="text-[10px] text-muted-foreground hover:text-foreground">Soltar globo ✕</button>
+          <button type="button" onClick={() => onPin(null)} className="text-xs text-muted-foreground hover:text-foreground">Soltar globo ✕</button>
         ) : (
-          <span className="text-[10px] text-muted-foreground">Passe o mouse para ver no globo</span>
+          <span className="text-xs text-muted-foreground">Passe o mouse para ver no globo</span>
         )}
       </div>
       {rows.length === 0 ? (
@@ -154,10 +154,10 @@ function CountryDock({ rows, total, cur, target, pinned, onHover, onPin }: { row
                   className={`cmd-row w-full text-left rounded-lg px-2 py-1.5 ${target === r.key ? "cmd-row-on" : ""}`}
                 >
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="w-3 text-[10px] tabular-nums text-muted-foreground">{i + 1}</span>
+                    <span className="w-3 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
                     <Flag code={r.key} />
                     <span className="flex-1 truncate">{countryName(r.key)}</span>
-                    <span className="text-[10px] tabular-nums text-muted-foreground">{pct(share)}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{pct(share)}</span>
                     <span className="min-w-[5.5rem] text-right tabular-nums">{money(r.revenue, cur)}</span>
                     <Crosshair className={`h-3 w-3 shrink-0 transition ${pinned === r.key ? "text-primary opacity-100" : "opacity-0"}`} aria-hidden />
                   </div>
@@ -198,7 +198,7 @@ export function SalesCommandView(p: SalesCommandProps) {
       <div className="cmd-globe relative h-[300px] sm:h-[360px] lg:absolute lg:inset-0 lg:h-auto">{p.renderGlobe(target)}</div>
       <div className="cmd-scrim" aria-hidden />
 
-      <div className="absolute top-4 right-4 z-30 flex flex-col items-end gap-1.5 text-[10px] text-muted-foreground pointer-events-none">
+      <div className="absolute top-4 right-4 z-30 flex flex-col items-end gap-1.5 text-xs text-muted-foreground pointer-events-none">
         <span className="inline-flex items-center gap-1.5"><span className="cmd-dot cmd-dot-sale" /> Vendas</span>
         {p.showVisitsLegend && <span className="inline-flex items-center gap-1.5"><span className="cmd-dot cmd-dot-visit" /> Acessos ao vivo</span>}
       </div>
@@ -211,7 +211,7 @@ export function SalesCommandView(p: SalesCommandProps) {
           </>
         )}
         <header className="flex flex-wrap items-center gap-3">
-          <span className="cmd-live inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+          <span className="cmd-live inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
             <span className="cmd-live-dot" aria-hidden /> {p.modeLabel}
           </span>
           <span className="flex-1 min-w-0 text-xs text-muted-foreground truncate">{p.accountLabel}</span>
@@ -246,7 +246,7 @@ export function SalesCommandView(p: SalesCommandProps) {
           )}
         </div>
 
-        <div className="space-y-2 text-[11px] text-muted-foreground">
+        <div className="space-y-2 text-xs text-muted-foreground">
           {meta && (
             <div className="flex items-center justify-between gap-2">
               <span className="truncate">{meta.warning ?? meta.updatedLabel}</span>

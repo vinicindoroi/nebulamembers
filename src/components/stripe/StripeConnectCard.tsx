@@ -119,7 +119,7 @@ export function StripeConnectCard() {
           {looksSecret && <p className="text-xs text-destructive">Essa é a chave secreta completa. Por segurança, use uma chave restrita só de leitura.</p>}
         </>
       )}
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         A chave só lê suas vendas: não cria cobranças nem mexe no seu dinheiro. Ela fica guardada criptografada e ninguém da plataforma consegue vê-la. Para aparecer a campanha, suas vendas precisam ter <code className="font-mono">utm_campaign</code> nos metadados da Stripe.
       </p>
       {dialog}

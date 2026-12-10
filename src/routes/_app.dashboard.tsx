@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { TrendingUp, Clock, Award, Flame, Play, ArrowRight, BookOpen, Target, Trophy, Compass, Check, Sparkles, Plus } from "lucide-react";
+import { TrendingUp, Clock, Award, Flame, Play, ArrowRight, BookOpen, Target, Trophy, Compass, Check, Sparkles, Plus, GraduationCap, ListTodo } from "lucide-react";
+import { SectionHead as DashSectionHead } from "@/components/dashboard/DashUI";
 import { useCourses } from "@/hooks/use-courses";
 import { useAuth } from "@/hooks/use-auth";
 import { useMemberProgress } from "@/hooks/use-member-progress";
@@ -219,7 +220,7 @@ function Dashboard() {
 
   const heroCopy = (extra?: ReactNode, compact = false) => (
     <div className="min-w-0 flex-1 space-y-4">
-      <span data-reveal style={revealDelay(0)} suppressHydrationWarning className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground">
+      <span data-reveal style={revealDelay(0)} suppressHydrationWarning className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 backdrop-blur px-2.5 py-1 text-xs text-muted-foreground">
         <Sparkles className="h-3 w-3 text-primary" /> {today}
       </span>
       <div data-reveal style={revealDelay(1)} className="dash-greeting-enter">
@@ -259,7 +260,7 @@ function Dashboard() {
   const levelChip = (
     <span data-reveal style={revealDelay(3)} className="inline-flex items-center gap-2 rounded-full border border-border bg-background/40 pl-1 pr-3 py-1 text-xs" title={`${xpNeededPerLevel - xpInCurrentLevel} XP para o nível ${level + 1}`}>
       <Ring pct={mounted ? xpProgressPct : 0} size={28} stroke={3}>
-        <span className="text-[11px] font-semibold tabular-nums leading-none">{level}</span>
+        <span className="text-xs font-semibold tabular-nums leading-none">{level}</span>
       </Ring>
       <span className="font-medium">Nível {level}</span>
       <span className="tabular-nums text-muted-foreground">{xpInCurrentLevel}/{xpNeededPerLevel} XP</span>
@@ -280,7 +281,7 @@ function Dashboard() {
           }`}
         >
           {"</>"}
-          {mockSales && <span className="font-sans text-[10px] uppercase tracking-wide">fictício</span>}
+          {mockSales && <span className="font-sans text-xs uppercase tracking-wide">fictício</span>}
         </button>,
         document.body,
       )}
@@ -304,12 +305,12 @@ function Dashboard() {
                   {/* Level ring */}
                   <div data-reveal style={revealDelay(2)} className="flex items-center gap-4 md:flex-col md:gap-2 shrink-0">
                     <Ring pct={mounted ? xpProgressPct : 0} size={112} stroke={7}>
-                      <span className="text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Nível</span>
+                      <span className="text-xs uppercase tracking-[0.16em] text-muted-foreground">Nível</span>
                       <span className="text-3xl font-semibold tabular-nums leading-none mt-0.5">{level}</span>
                     </Ring>
                     <div className="md:text-center">
                       <p className="text-xs tabular-nums"><span className="font-medium">{xpInCurrentLevel}</span><span className="text-muted-foreground"> / {xpNeededPerLevel} XP</span></p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{xpNeededPerLevel - xpInCurrentLevel} XP para o nível {level + 1}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{xpNeededPerLevel - xpInCurrentLevel} XP para o nível {level + 1}</p>
                     </div>
                   </div>
               </div>
@@ -326,78 +327,96 @@ function Dashboard() {
         <MetaCampaignPanel period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
 
-      {/* Progress strip */}
-      <section data-reveal className="dash-card p-4 sm:p-5">
-        <div className="grid grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] gap-4 lg:gap-0 lg:divide-x lg:divide-border">
-          <div className="col-span-2 lg:col-span-1 lg:pr-6 flex items-center gap-4">
-            <span className="dash-icon-tile h-10 w-10 rounded-xl flex items-center justify-center shrink-0">
-              <TrendingUp className="h-4.5 w-4.5" />
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs text-muted-foreground">Progresso geral</span>
-                <span className="text-xs tabular-nums text-muted-foreground">{completedLessons} de {totalLessons} aulas</span>
-              </div>
-              <div className="flex items-center gap-3 mt-1.5">
-                <span className="text-2xl font-semibold tabular-nums leading-none dash-stat-glow"><CountUp value={overall} />%</span>
+      {/* Learning: progress and courses in one block */}
+      <section data-reveal className="nb-panel p-5 sm:p-7 space-y-6">
+        <DashSectionHead
+          icon={GraduationCap}
+          eyebrow="Aprendizado"
+          title="Seu progresso"
+          subtitle={totalLessons > 0 ? `${completedLessons} de ${totalLessons} aulas concluídas` : undefined}
+          actions={
+            <Link to="/courses" className="cmd-period-solo">
+              Ver todos os cursos <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          }
+        />
+
+        {completedLessons === 0 && inProgress.length === 0 ? (
+          <div className="learn-empty">
+            <span className="nb-head-icon" aria-hidden><Play className="h-4 w-4" fill="currentColor" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Seu progresso aparece aqui assim que você assistir à primeira aula.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Cada aula concluída conta para o seu nível, a sequência e as conquistas.</p>
+            </div>
+            {continueCourse && (
+              <Link
+                to="/courses/$courseId"
+                params={{ courseId: continueCourse.id }}
+                className="sales-glow-cta inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 transition-opacity max-w-full"
+              >
+                <span className="truncate max-w-[220px]">Começar {continueCourse.label}</span> <ArrowRight className="h-4 w-4 shrink-0" />
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="nb-tile col-span-2 lg:col-span-1">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><TrendingUp className="h-3.5 w-3.5" /> Progresso geral</div>
+              <div className="mt-2 flex items-center gap-3">
+                <span className="text-2xl font-semibold tabular-nums leading-none"><CountUp value={overall} />%</span>
                 <div className="dash-bar flex-1 h-1.5 rounded-full overflow-hidden">
                   <span style={{ width: mounted ? `${overall}%` : "0%" }} />
                 </div>
               </div>
             </div>
+            {[
+              { label: "Aulas concluídas", value: completedLessons, icon: Clock },
+              { label: "Em andamento", value: inProgress.length, icon: Flame },
+              { label: "Cursos completos", value: `${completed}/${courses.length}`, icon: Award },
+            ].map((m) => {
+              const Icon = m.icon;
+              return (
+                <div key={m.label} className="nb-tile min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon className="h-3.5 w-3.5" /> <span className="truncate">{m.label}</span></div>
+                  <div className="mt-2 text-2xl font-semibold tabular-nums leading-none">{typeof m.value === "number" ? <CountUp value={m.value} /> : m.value}</div>
+                </div>
+              );
+            })}
           </div>
-          {[
-            { label: "Aulas concluídas", value: completedLessons, icon: Clock },
-            { label: "Em andamento", value: inProgress.length, icon: Flame },
-            { label: "Cursos completos", value: `${completed}/${courses.length}`, icon: Award },
-          ].map((m) => {
-            const Icon = m.icon;
-            return (
-              <div key={m.label} className="lg:px-6 flex items-center gap-3 min-w-0">
-                <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xl font-semibold tabular-nums leading-none dash-stat-glow">{typeof m.value === "number" ? <CountUp value={m.value} /> : m.value}</div>
-                  <div className="text-[11px] text-muted-foreground mt-1 truncate">{m.label}</div>
+        )}
+
+        {isLoading ? (
+          <SkeletonGrid />
+        ) : (
+          <>
+            {inProgress.length > 0 && (
+              <div>
+                <SectionHead icon={Play} title="Continue de onde parou" to="/courses" linkLabel="Ver todos" />
+                <div className="dash-cascade grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {inProgress.slice(0, 3).map((c, i) => (
+                    <CourseProgressCard key={c.id} course={c} index={i} />
+                  ))}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            )}
+            {notStarted.length > 0 && (
+              <div>
+                <SectionHead
+                  icon={Compass}
+                  title={inProgress.length > 0 ? "Comece um novo curso" : "Escolha seu primeiro curso"}
+                  to="/courses"
+                  linkLabel="Ver todos"
+                />
+                <div className="dash-cascade grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {notStarted.slice(0, 4).map((c, i) => (
+                    <NewCourseCard key={c.id} course={c} index={i} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
       </section>
-
-      {/* Courses */}
-      {isLoading ? (
-        <SkeletonGrid />
-      ) : (
-        <>
-          {inProgress.length > 0 && (
-            <section>
-              <SectionHead icon={Play} title="Continue de onde parou" to="/courses" linkLabel="Ver todos" />
-              <div className="dash-cascade grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {inProgress.slice(0, 3).map((c, i) => (
-                  <CourseProgressCard key={c.id} course={c} index={i} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {notStarted.length > 0 && (
-            <section>
-              <SectionHead
-                icon={Compass}
-                title={inProgress.length > 0 ? "Comece um novo curso" : "Escolha seu primeiro curso"}
-                to="/courses"
-                linkLabel="Ver todos"
-              />
-              <div className="dash-cascade grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {notStarted.slice(0, 4).map((c, i) => (
-                  <NewCourseCard key={c.id} course={c} index={i} />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
 
       {/* Habits row: equal columns */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
@@ -411,15 +430,24 @@ function Dashboard() {
               <span className="text-3xl font-semibold tabular-nums leading-none">{streak.currentStreak}</span>
               <span className="text-xs text-muted-foreground pb-0.5">{streak.currentStreak === 1 ? "dia seguido" : "dias seguidos"}</span>
             </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">Conclua uma aula por dia para manter.</p>
+            {streak.currentStreak === 0 ? (
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Assista a uma aula hoje para começar sua sequência.{" "}
+                {continueCourse && (
+                  <Link to="/courses/$courseId" params={{ courseId: continueCourse.id }} className="text-primary hover:underline whitespace-nowrap">Começar agora →</Link>
+                )}
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground mt-1.5">Conclua uma aula por dia para manter.</p>
+            )}
             <div className="mt-auto pt-4 flex items-center justify-between gap-1">
               {streak.weekDays.map((day, idx) => {
                 const dateObj = new Date(day.date + "T12:00:00");
                 const isToday = idx === streak.weekDays.length - 1;
                 return (
                   <div key={day.date} className="flex-1 flex flex-col items-center gap-1.5" title={day.date.split("-").reverse().slice(0, 2).join("/")}>
-                    <span className={`text-[10px] ${isToday ? "text-primary font-medium" : "text-muted-foreground"}`}>{isToday ? "Hoje" : DAY_LABELS[dateObj.getDay()]}</span>
-                    <div className={`h-7 w-full max-w-9 rounded-md flex items-center justify-center text-[10px] tabular-nums ${day.active ? "dash-day-active" : "dash-bar text-muted-foreground"} ${isToday && !day.active ? "ring-1 ring-primary/50" : ""}`}>
+                    <span className={`text-xs ${isToday ? "text-primary font-medium" : "text-muted-foreground"}`}>{isToday ? "Hoje" : DAY_LABELS[dateObj.getDay()]}</span>
+                    <div className={`h-7 w-full max-w-9 rounded-md flex items-center justify-center text-xs tabular-nums ${day.active ? "dash-day-active" : "dash-bar text-muted-foreground"} ${isToday && !day.active ? "ring-1 ring-primary/50" : ""}`}>
                       {day.active ? <Check className="h-3 w-3" /> : dateObj.getDate()}
                     </div>
                   </div>
@@ -432,13 +460,16 @@ function Dashboard() {
         {/* Achievements */}
         {achievements.length > 0 && (
           <section data-reveal style={revealDelay(1, 90)} className="dash-card p-5 flex flex-col">
-            <SectionHead icon={Trophy} title="Conquistas" meta={`${unlockedCount} de ${achievements.length}`} />
+            <SectionHead icon={Trophy} title="Conquistas" meta={`${unlockedCount} de ${achievements.length} desbloqueadas`} />
+            {unlocked.length === 0 && (
+              <p className="-mt-1 mb-3 text-xs text-muted-foreground">Conclua aulas para desbloquear a primeira. As próximas:</p>
+            )}
             {unlocked.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mb-3">
                 {unlocked.map((a, aIdx) => {
                   const Icon = ACHIEVEMENT_ICONS[a.id] || Trophy;
                   return (
-                    <span key={a.id} title={a.description} className="dash-badge-on dash-badge-enter inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ animationDelay: `${aIdx * 80}ms` }}>
+                    <span key={a.id} title={a.description} className="dash-badge-on dash-badge-enter inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium" style={{ animationDelay: `${aIdx * 80}ms` }}>
                       <Icon className="h-3 w-3" /> {a.title}
                     </span>
                   );
@@ -458,7 +489,7 @@ function Dashboard() {
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="text-xs font-medium truncate">{a.title}</span>
                           {a.target !== undefined && (
-                            <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{a.current ?? 0}/{a.target}</span>
+                            <span className="text-xs text-muted-foreground tabular-nums shrink-0">{a.current ?? 0}/{a.target}</span>
                           )}
                         </div>
                         {a.progress !== undefined && (
@@ -476,7 +507,7 @@ function Dashboard() {
               <button
                 type="button"
                 onClick={() => setShowAllAchievements((v) => !v)}
-                className="mt-auto pt-3 self-start text-[11px] text-muted-foreground hover:text-primary transition-colors"
+                className="mt-auto pt-3 self-start text-xs text-muted-foreground hover:text-primary transition-colors"
               >
                 {showAllAchievements ? "Mostrar menos" : `Ver todas (${locked.length})`}
               </button>
@@ -489,7 +520,11 @@ function Dashboard() {
           <SectionHead icon={Target} title="Suas tarefas" to="/organizer" linkLabel="Abrir" />
           {dashboardPendingTasks.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center gap-3 py-4">
-              <p className="text-xs text-muted-foreground">Nenhuma tarefa pendente.</p>
+              <span className="nb-head-icon" aria-hidden><ListTodo className="h-4 w-4" /></span>
+              <div>
+                <p className="text-sm font-medium">Nada pendente por aqui</p>
+                <p className="mt-1 text-xs text-muted-foreground">Anote o que precisa fazer na semana e acompanhe daqui.</p>
+              </div>
               <Link to="/organizer" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:border-primary/40 hover:text-primary transition-colors">
                 <Plus className="h-3 w-3" /> Criar tarefa
               </Link>
@@ -598,7 +633,7 @@ function CourseProgressCard({ course, index = 0 }: { index?: number;  course: Re
           <div className="dash-bar flex-1 h-1 rounded-full overflow-hidden">
             <span style={{ width: `${c.progress}%` }} />
           </div>
-          <span className="text-[11px] text-primary tabular-nums w-8 text-right">{c.progress}%</span>
+          <span className="text-xs text-primary tabular-nums w-8 text-right">{c.progress}%</span>
         </div>
       </div>
     </Link>
@@ -615,7 +650,7 @@ function NewCourseCard({ course, index = 0 }: { index?: number;  course: ReturnT
           <img src={c.cover_url} alt={c.title} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
         )}
         <div className="dash-cover-shade absolute inset-0" />
-        <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-background/70 backdrop-blur px-2 py-0.5 text-[10px] text-muted-foreground">
+        <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-background/70 backdrop-blur px-2 py-0.5 text-xs text-muted-foreground">
           <BookOpen className="h-3 w-3" />
           {c.totalLessons} {c.totalLessons === 1 ? "aula" : "aulas"}
         </span>
@@ -623,7 +658,7 @@ function NewCourseCard({ course, index = 0 }: { index?: number;  course: ReturnT
       <div className="p-4">
         <div className="text-sm font-medium leading-tight truncate">{c.title}</div>
         {c.description && <div className="text-xs text-muted-foreground mt-1 line-clamp-2">{c.description}</div>}
-        <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+        <div className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
           Começar <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
         </div>
       </div>

@@ -70,7 +70,7 @@ export function CampaignName({ raw, className = "", lines = 1 }: { raw: string; 
   return (
     <span className={`min-w-0 ${className}`} title={raw}>
       <span className={lines === 2 ? "line-clamp-2 break-words" : "truncate block"}>{label}</span>
-      {id && <span className="block font-mono text-[10px] text-muted-foreground/70 truncate">ID {id}</span>}
+      {id && <span className="block font-mono text-xs text-muted-foreground/70 truncate">ID {id}</span>}
     </span>
   );
 }

@@ -424,13 +424,13 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
               <Flag code={hovered.country} className="!h-5 !w-7" />
               <div className="min-w-0">
                 <p className="text-sm font-semibold break-words">{countryName(hovered.country)}</p>
-                <p className="text-[10px] text-muted-foreground">{windowLabel(period)}</p>
+                <p className="text-xs text-muted-foreground">{windowLabel(period)}</p>
               </div>
             </div>
             <div className="mt-3 border-t border-border pt-2.5">
-              <p className="text-[10px] text-muted-foreground">Faturamento</p>
+              <p className="text-xs text-muted-foreground">Faturamento</p>
               <p className="mt-0.5 text-lg font-semibold tabular-nums text-primary">{money(hovered.revenue ?? 0, currency)}</p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground">{hovered.orders ?? 0} {(hovered.orders ?? 0) === 1 ? "venda" : "vendas"}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{hovered.orders ?? 0} {(hovered.orders ?? 0) === 1 ? "venda" : "vendas"}</p>
             </div>
           </div>
         )}

@@ -146,12 +146,12 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
       <section className="relative nb-panel overflow-hidden grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-stretch">
         <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
         <GlobeStage points={PREVIEW_POINTS} focus={PREVIEW_HUB}>
-          <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 backdrop-blur px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+          <span className="absolute top-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 backdrop-blur px-2.5 py-1 text-xs uppercase tracking-[0.14em] text-muted-foreground">
             <LiveDot /> Prévia
           </span>
         </GlobeStage>
         <div className="p-6 sm:p-10 flex flex-col justify-center gap-5">
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-[11px] font-medium">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-xs font-medium">
             <Sparkles className="h-3 w-3" /> Mapa de vendas
           </span>
           <div className="space-y-2">

@@ -69,8 +69,8 @@ export function MetaConnectCard() {
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{p.name}</span></div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">autorização válida até {new Date(p.expiresAt).toLocaleDateString("pt-BR")}</p>
-            {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />Autorização expirada — clique em Conectar outro perfil e entre com este perfil.</p>}
+            <p className="mt-0.5 text-xs text-muted-foreground">autorização válida até {new Date(p.expiresAt).toLocaleDateString("pt-BR")}</p>
+            {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />Autorização expirada — clique em Conectar outro perfil e entre com este perfil.</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant="outline" disabled={connection.isFetching} onClick={() => connection.refetch()}><RefreshCw className={connection.isFetching ? "animate-spin" : ""} /> Sincronizar</Button>
@@ -79,7 +79,7 @@ export function MetaConnectCard() {
         </div>
         <div className="mt-3 border-t border-border/60 pt-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Contas de anúncio {p.accounts.length > 0 && `· ${enabledCount}/${p.accounts.length} ativas`}</span>
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">Contas de anúncio {p.accounts.length > 0 && `· ${enabledCount}/${p.accounts.length} ativas`}</span>
             {p.accounts.length > 0 && <div className="flex gap-2">
               <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={toggle.isPending || enabledCount === p.accounts.length} onClick={() => toggle.mutate({ accountIds: p.accounts.map((a) => a.id), enabled: true })}>Ativar todas</Button>
               <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={toggle.isPending || enabledCount === 0} onClick={() => toggle.mutate({ accountIds: p.accounts.map((a) => a.id), enabled: false })}>Desativar todas</Button>
@@ -89,12 +89,12 @@ export function MetaConnectCard() {
             <ul className="space-y-1.5">{p.accounts.map((a) => { const st = STATUS[a.account_status ?? 0] ?? { label: "—", className: "text-muted-foreground" }; return <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-xs">
               <div className="min-w-0 truncate"><span className={`font-medium ${a.enabled ? "" : "text-muted-foreground"}`}>{a.name}</span><span className="ml-2 text-muted-foreground">{a.id.replace("act_", "")}</span></div>
               <div className="flex shrink-0 items-center gap-2">
-                <Badge variant="outline" className={`text-[10px] ${st.className}`}>{st.label}</Badge>
-                <Badge variant="outline" className="text-[10px]">{a.currency}</Badge>
+                <Badge variant="outline" className={`text-xs ${st.className}`}>{st.label}</Badge>
+                <Badge variant="outline" className="text-xs">{a.currency}</Badge>
                 <Switch aria-label={`Ativar ${a.name}`} checked={a.enabled} disabled={toggle.isPending} onCheckedChange={(c) => toggle.mutate({ accountIds: [a.id], enabled: c })} />
               </div>
             </li>; })}</ul>}
-          {p.partial && <p className="mt-2 text-[11px] text-muted-foreground">Algumas contas não puderam ser carregadas agora.</p>}
+          {p.partial && <p className="mt-2 text-xs text-muted-foreground">Algumas contas não puderam ser carregadas agora.</p>}
         </div>
       </div>;
     })}

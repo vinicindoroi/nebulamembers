@@ -139,7 +139,7 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
         icon={History}
         eyebrow="Stripe"
         title="Histórico de vendas"
-        badge={preview ? <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-normal uppercase tracking-[0.14em] text-muted-foreground">Prévia</span> : undefined}
+        badge={preview ? <span className="rounded-full border border-border px-2 py-0.5 text-xs font-normal uppercase tracking-[0.14em] text-muted-foreground">Prévia</span> : undefined}
         subtitle={preview ? "Exemplo do que aparece com sua Stripe conectada" : rangeLabel}
         actions={<div className={`flex flex-wrap items-center gap-2 ${preview ? "pointer-events-none opacity-50" : ""}`}>
           <PeriodPill options={PRESETS.map((p) => ({ value: p.id, label: p.label }))} value={preset === "custom" ? null : preset} onChange={(v) => setPreset(v)} />
@@ -202,7 +202,7 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
           <RevenueChart series={h.series} hours={h.hours} currency={h.currency} />
           <HistoryTabs h={h} preview={preview} />
           {(h.withoutCampaign > 0 || h.truncated) && (
-            <div className="space-y-1 text-[11px] text-muted-foreground">
+            <div className="space-y-1 text-xs text-muted-foreground">
               {h.withoutCampaign > 0 && <p>{h.withoutCampaign} {h.withoutCampaign === 1 ? "venda sem" : "vendas sem"} utm_campaign no período.</p>}
               {h.truncated && <p>Muitas vendas no período: alguns dias podem aparecer incompletos. Escolha um período menor para ver tudo.</p>}
             </div>
@@ -233,12 +233,12 @@ function Kpis({ h }: { h: History }) {
           <div key={it.label} className={`nb-tile min-w-0 ${it.accent ? "nb-tile-accent" : ""}`}>
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <Icon className={`h-3.5 w-3.5 shrink-0 ${it.accent ? "text-primary" : ""}`} />
-              <span className="text-[11px] truncate">{it.label}</span>
+              <span className="text-xs truncate">{it.label}</span>
             </div>
             <div className={`mt-1.5 text-base sm:text-xl font-semibold tabular-nums tracking-tight truncate ${it.accent ? "text-gradient-primary" : ""}`} title={it.value}>
               {it.value}
             </div>
-            {"hint" in it && it.hint && <div className="text-[11px] text-muted-foreground mt-0.5 truncate">{it.hint}</div>}
+            {"hint" in it && it.hint && <div className="text-xs text-muted-foreground mt-0.5 truncate">{it.hint}</div>}
           </div>
         );
       })}
@@ -260,7 +260,7 @@ function RevenueChart({ series, hours, currency }: { series: DayPoint[]; hours: 
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <p className="text-xs text-muted-foreground">{hourly ? "Vendas por hora" : "Faturamento por dia"}</p>
-          {hourly && <p className="text-[10px] text-muted-foreground mt-1">Total por horário no período · hora local</p>}
+          {hourly && <p className="text-xs text-muted-foreground mt-1">Total por horário no período · hora local</p>}
         </div>
         <div role="group" aria-label="Agrupar vendas" className="flex items-center gap-1 rounded-lg border border-border p-0.5">
           <Button size="sm" variant={!hourly ? "secondary" : "ghost"} aria-pressed={!hourly} onClick={() => setMode("day")} className="h-7">Por dia</Button>
@@ -378,7 +378,7 @@ function CampaignBlock({ h }: { h: History }) {
   return (
     <div className="space-y-4 min-w-0">
       <div className="cmd-champion rounded-xl p-4 min-w-0">
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Trophy className="h-3.5 w-3.5 text-primary" /> <span className="flex-1">Campanha que mais vendeu</span>
           {h.topCampaign && <CopyButton text={h.topCampaign.key} copied={copied === h.topCampaign.key} onCopy={copy} />}
         </div>
@@ -423,7 +423,7 @@ function TopList({ icon: Icon, title, rows, total, cur, label, empty, action }: 
                 <div className="flex-1 h-1 rounded-full bg-muted/60 overflow-hidden">
                   <div className="cmd-rank-fill h-full rounded-full" style={{ width: `${total ? Math.max(2, (r.revenue / total) * 100) : 0}%`, animationDelay: `${150 + i * 80}ms` }} />
                 </div>
-                <span className="text-[10px] text-muted-foreground tabular-nums w-14 text-right">
+                <span className="text-xs text-muted-foreground tabular-nums w-14 text-right">
                   {r.orders} {r.orders === 1 ? "venda" : "vendas"}
                 </span>
               </div>
@@ -454,7 +454,7 @@ function RecentSales({ sales, preview, className = "" }: { sales: Sale[]; previe
               </span>
               <div className="flex-1 min-w-0">
                 <div className="truncate">{s.campaign ?? <span className="text-muted-foreground">sem campanha</span>}</div>
-                <div className="text-[10px] text-muted-foreground">{format(new Date(s.created * 1000), "dd/MM · HH:mm")}</div>
+                <div className="text-xs text-muted-foreground">{format(new Date(s.created * 1000), "dd/MM · HH:mm")}</div>
               </div>
               <span className="tabular-nums font-medium shrink-0">{money(s.amount, s.currency)}</span>
             </li>
@@ -475,7 +475,7 @@ function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
         </h3>
         <span className="text-sm font-semibold tabular-nums">{declineCountLabel(d.count, d.truncated)}</span>
         <span className="text-xs text-muted-foreground tabular-nums">{declineRateLabel(d.rate, d.truncated)} das tentativas</span>
-        {d.truncated && <span className="text-[11px] text-muted-foreground">(contando só as mais recentes)</span>}
+        {d.truncated && <span className="text-xs text-muted-foreground">(contando só as mais recentes)</span>}
       </div>
       {d.count === 0 ? (
         <p className="text-xs text-muted-foreground">Nenhuma tentativa recusada no período.</p>
@@ -484,7 +484,7 @@ function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
         <DeclineDiagnosisBox d={d} />
         <div className="grid gap-5 md:grid-cols-2">
           <div className="min-w-0">
-            <p className="text-[11px] text-muted-foreground mb-2">Motivos</p>
+            <p className="text-xs text-muted-foreground mb-2">Motivos</p>
             <ul className="space-y-2">
               {d.reasons.slice(0, 6).map((r) => (
                 <li key={r.reason} className="text-xs">
@@ -500,7 +500,7 @@ function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
             </ul>
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] text-muted-foreground mb-2">Últimas recusas</p>
+            <p className="text-xs text-muted-foreground mb-2">Últimas recusas</p>
             <ul className="divide-y divide-border">
               {d.recent.map((x, i) => (
                 <li key={`${x.created}-${i}`} className="py-2 first:pt-0 flex items-center gap-3 text-xs min-w-0">
@@ -509,7 +509,7 @@ function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className="truncate">{x.reason}</div>
-                    <div className="text-[10px] text-muted-foreground truncate">
+                    <div className="text-xs text-muted-foreground truncate">
                       {format(new Date(x.created * 1000), "dd/MM · HH:mm")}{x.campaign ? ` · ${x.campaign}` : ""}
                     </div>
                   </div>
@@ -538,7 +538,7 @@ function DeclineDiagnosisBox({ d }: { d: DeclineSummary }) {
     <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p className="text-xs font-semibold">Diagnóstico: {verdict}</p>
-        <div className="flex gap-3 text-[11px] text-muted-foreground tabular-nums">
+        <div className="flex gap-3 text-xs text-muted-foreground tabular-nums">
           {(Object.keys(SOURCE_LABEL) as DeclineSource[]).map((k) => (
             <span key={k}>{SOURCE_LABEL[k]} {total ? Math.round((dx.share[k] / total) * 100) : 0}%</span>
           ))}
@@ -547,7 +547,7 @@ function DeclineDiagnosisBox({ d }: { d: DeclineSummary }) {
       <ul className="space-y-2">
         {dx.findings.slice(0, 4).map((f) => (
           <li key={f.title} className="text-xs">
-            <span className="text-[10px] uppercase tracking-wide text-muted-foreground mr-2">{SOURCE_LABEL[f.source]}</span>
+            <span className="text-xs uppercase tracking-wide text-muted-foreground mr-2">{SOURCE_LABEL[f.source]}</span>
             <span className="font-medium">{f.title}</span> <span className="text-muted-foreground tabular-nums">({f.count})</span>
             <p className="text-muted-foreground mt-0.5">{f.detail}</p>
           </li>
