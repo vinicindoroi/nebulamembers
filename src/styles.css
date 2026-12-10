@@ -3047,26 +3047,8 @@
 @media (prefers-reduced-motion: reduce) { .nb-tab::after { transition: none; } .nb-tabpanel { animation: none; } }
 
 /* ============ Liquid glass blocks ============
-   Panels become translucent glass over a faint ambient light: the backdrop is blurred and
-   saturated, a specular sheen sits on the top edge and the rim catches light from above. */
-.dash::after {
-  content: "";
-  position: absolute;
-  inset: 0 -4% -2%;
-  z-index: -1;
-  pointer-events: none;
-  /* Ambient light the glass blocks refract: alternating cyan/violet pools down the whole page. */
-  background:
-    radial-gradient(40% 12% at 88% 6%, color-mix(in oklab, var(--globe-limb) 27%, transparent), transparent 70%),
-    radial-gradient(34% 11% at 10% 18%, color-mix(in oklab, var(--globe-visit) 23%, transparent), transparent 70%),
-    radial-gradient(38% 12% at 76% 32%, color-mix(in oklab, var(--primary) 23%, transparent), transparent 70%),
-    radial-gradient(36% 11% at 20% 46%, color-mix(in oklab, var(--globe-limb) 22%, transparent), transparent 70%),
-    radial-gradient(40% 12% at 84% 58%, color-mix(in oklab, var(--globe-visit) 20%, transparent), transparent 70%),
-    radial-gradient(36% 11% at 14% 72%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
-    radial-gradient(40% 12% at 80% 86%, color-mix(in oklab, var(--globe-limb) 20%, transparent), transparent 70%),
-    radial-gradient(34% 10% at 30% 97%, color-mix(in oklab, var(--globe-visit) 17%, transparent), transparent 70%);
-  filter: blur(40px);
-}
+   Panels are clear dark glass: the backdrop is blurred and saturated, a thin sheen sits on the
+   top edge and the rim catches light from above. No extra coloured lights behind them. */
 .dash { --nb-glass: color-mix(in oklab, var(--background) 24%, transparent); }
 .light .dash { --nb-glass: color-mix(in oklab, var(--nb-surface) 40%, transparent); }
 
@@ -3080,8 +3062,6 @@
   background:
     /* specular sheen along the top edge */
     linear-gradient(180deg, color-mix(in oklab, var(--foreground) 2.5%, transparent) 0%, transparent 12%),
-    /* faint caustic on the opposite corner */
-    radial-gradient(60% 50% at 100% 100%, color-mix(in oklab, var(--globe-limb) 3%, transparent), transparent 60%),
     var(--nb-glass);
   -webkit-backdrop-filter: blur(24px) saturate(165%);
   backdrop-filter: blur(24px) saturate(165%);
@@ -3098,11 +3078,7 @@
     var(--nb-glass);
 }
 /* The globe scene inside the sales panel lets the glass show through too */
-.cmd .globe-stage {
-  background:
-    radial-gradient(60% 50% at 20% 0%, color-mix(in oklab, var(--globe-visit) 4%, transparent), transparent 70%),
-    radial-gradient(80% 60% at 70% 10%, color-mix(in oklab, var(--globe-limb) 5%, transparent), transparent 70%);
-}
+.cmd .globe-stage { background: none; }
 .cmd-scrim { background: linear-gradient(90deg, color-mix(in oklab, var(--nb-surface) 55%, transparent) 0%, color-mix(in oklab, var(--nb-surface) 25%, transparent) 32%, transparent 56%) !important; }
 .dash .dash-card-hover:hover { border-top-color: color-mix(in oklab, var(--primary) 35%, transparent); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
