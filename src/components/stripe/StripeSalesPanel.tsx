@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 
 const SalesGlobe = lazy(() => import("./SalesGlobe"));
 
-const GlobeFallback = () => <div className="w-full aspect-square max-w-[480px] mx-auto rounded-full dash-skel" />;
+const GlobeFallback = () => <div className="absolute inset-0" />;
 
 function Sparkline({ data, color = "currentColor", className = "" }: { data: number[]; color?: string; className?: string }) {
   if (data.length < 2) return null;
@@ -53,7 +53,7 @@ function LiveDot() {
 
 function GlobeStage({ points, focus, currency = null, period = 30, children }: { points: GlobePoint[]; focus: [number, number] | null; currency?: string | null; period?: SalesWindow; children?: ReactNode }) {
   return (
-    <div className="globe-stage relative flex items-center justify-center p-6 sm:p-10 border-b lg:border-b-0 lg:border-r border-border min-h-[320px]">
+    <div className="globe-stage relative flex items-center justify-center p-6 sm:p-10 border-b lg:border-b-0 lg:border-r border-border min-h-[380px] sm:min-h-[460px]">
       <ClientOnly fallback={<GlobeFallback />}>
         <Suspense fallback={<GlobeFallback />}>
           <SalesGlobe points={points} focus={focus} currency={currency} period={period} />
@@ -233,7 +233,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
             <LiveDot /> {mock || d.livemode ? "Ao vivo" : "Modo teste"}
           </span>
           <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5 text-[10px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--globe-sale)]" /> Vendas</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[var(--globe-light)]" /> Vendas</span>
             {fl.hasFunnels && <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-primary" /> Acessos ao vivo</span>}
           </div>
           {s.topCountry && (

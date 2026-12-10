@@ -139,6 +139,10 @@
   --globe-sale: oklch(0.62 0.19 258);
   --accent-glow: oklch(0.8 0.13 200);
   --globe-glow: var(--accent-glow);
+  --globe-space: oklch(0.115 0.004 250);
+  --globe-land: oklch(0.36 0.006 250);
+  --globe-limb: oklch(0.97 0.012 235);
+  --globe-light: oklch(0.96 0.04 85);
   --primary-foreground: oklch(0.16 0 0);
   --secondary: oklch(0.22 0 0);
   --secondary-foreground: oklch(0.7 0 0);
@@ -183,6 +187,10 @@
   --globe-sale: oklch(0.55 0.2 260);
   --accent-glow: oklch(0.62 0.13 210);
   --globe-glow: var(--accent-glow);
+  --globe-space: oklch(0.965 0.003 250);
+  --globe-land: oklch(0.86 0.006 250);
+  --globe-limb: oklch(0.6 0.03 235);
+  --globe-light: oklch(0.5 0.14 255);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.95 0 0);
   --secondary-foreground: oklch(0.25 0 0);
@@ -590,115 +598,66 @@
   isolation: isolate;
   overflow: hidden;
   background:
-    radial-gradient(60% 55% at 50% 50%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
-    radial-gradient(1px 1px at 12% 18%, color-mix(in oklab, var(--foreground) 55%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 82% 12%, color-mix(in oklab, var(--foreground) 40%, transparent), transparent 60%),
-    radial-gradient(1.5px 1.5px at 90% 70%, color-mix(in oklab, var(--primary) 70%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 22% 82%, color-mix(in oklab, var(--foreground) 45%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 64% 92%, color-mix(in oklab, var(--foreground) 30%, transparent), transparent 60%),
-    radial-gradient(1.5px 1.5px at 6% 56%, color-mix(in oklab, var(--primary) 55%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 48% 6%, color-mix(in oklab, var(--foreground) 35%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 36% 40%, color-mix(in oklab, var(--foreground) 20%, transparent), transparent 60%);
+    radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, var(--globe-limb) 5%, transparent), transparent 60%),
+    var(--globe-space);
 }
-/* Ambient bloom behind the globe */
-.globe-halo {
+/* Planet seen from orbit. --gcx/--gcy/--gr (sphere centre + radius, px) come from SalesGlobe. */
+.globe-scene { pointer-events: auto; }
+/* Soft light spilling over the horizon, behind the planet */
+.globe-bloom {
   position: absolute;
-  inset: -6%;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side,
-    color-mix(in oklab, var(--globe-glow) 34%, transparent) 55%,
-    color-mix(in oklab, var(--globe-glow) 12%, transparent) 72%,
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    calc(var(--gr, 300px) * 1.25) calc(var(--gr, 300px) * 0.42) at var(--gcx, 50%) calc(var(--gcy, 120%) - var(--gr, 300px)),
+    color-mix(in oklab, var(--globe-limb) 22%, transparent),
+    color-mix(in oklab, var(--globe-limb) 6%, transparent) 45%,
+    transparent 75%);
+}
+/* Thin, very bright atmosphere edge — strongest at the top, fading down the sides */
+.globe-limb {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gcx, 50%) var(--gcy, 120%),
+    transparent calc(var(--gr, 300px) - 90px),
+    color-mix(in oklab, var(--globe-limb) 7%, transparent) calc(var(--gr, 300px) - 24px),
+    color-mix(in oklab, var(--globe-limb) 55%, transparent) calc(var(--gr, 300px) - 2px),
+    var(--globe-limb) var(--gr, 300px),
+    color-mix(in oklab, var(--globe-limb) 50%, transparent) calc(var(--gr, 300px) + 3px),
+    color-mix(in oklab, var(--globe-limb) 16%, transparent) calc(var(--gr, 300px) + 18px),
+    color-mix(in oklab, var(--globe-limb) 5%, transparent) calc(var(--gr, 300px) + 60px),
+    transparent calc(var(--gr, 300px) + 130px));
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--gcy, 120%) - var(--gr, 300px) * 0.7), transparent calc(var(--gcy, 120%) - var(--gr, 300px) * 0.15));
+  mask-image: linear-gradient(to bottom, #000 calc(var(--gcy, 120%) - var(--gr, 300px) * 0.7), transparent calc(var(--gcy, 120%) - var(--gr, 300px) * 0.15));
+}
+/* Vertical light beam through the horizon */
+.globe-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--gcx, 50%);
+  width: 2px;
+  translate: -50% 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom,
+    transparent,
+    color-mix(in oklab, var(--globe-limb) 30%, transparent) 12%,
+    var(--globe-limb) calc(var(--gcy, 120%) - var(--gr, 300px)),
+    color-mix(in oklab, var(--globe-limb) 35%, transparent) calc(var(--gcy, 120%) - var(--gr, 300px) * 0.7),
     transparent);
-  filter: blur(24px);
-  z-index: -1;
-  pointer-events: none;
-  animation: globe-halo-pulse 7s ease-in-out infinite;
+  animation: globe-beam-breathe 7s ease-in-out infinite;
 }
-@keyframes globe-halo-pulse {
-  0%, 100% { opacity: 0.75; scale: 1; }
-  50% { opacity: 1; scale: 1.05; }
-}
-/* Atmosphere: bright limb hugging the sphere (cobe radius = 40% of the box), lit from the top-left */
-.globe-atmo {
-  position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  pointer-events: none;
-  z-index: 11;
-  background: radial-gradient(circle closest-side,
-    transparent 76%,
-    color-mix(in oklab, var(--globe-glow) 55%, transparent) 79.5%,
-    color-mix(in oklab, var(--globe-glow) 22%, transparent) 83%,
-    transparent 92%);
-  mask-image: linear-gradient(135deg, #000 15%, rgb(0 0 0 / 0.35) 60%, rgb(0 0 0 / 0.6));
-  mix-blend-mode: screen;
-}
-/* Rotating light arc around the planet */
-.globe-rim {
-  position: absolute;
-  inset: 7%;
-  border-radius: 9999px;
-  pointer-events: none;
-  z-index: 12;
-}
-.globe-rim::before {
+.globe-beam::after {
   content: "";
   position: absolute;
-  inset: 0;
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background: conic-gradient(
-    from var(--globe-rim-ang, 0deg),
-    transparent 0deg,
-    transparent 200deg,
-    color-mix(in oklab, var(--globe-glow) 60%, transparent) 290deg,
-    var(--globe-glow) 350deg,
-    transparent 360deg
-  ) border-box;
-  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  filter: drop-shadow(0 0 6px var(--globe-glow));
-  animation: globe-rim-sweep 9s linear infinite;
+  inset: 0 -40px;
+  background: inherit;
+  filter: blur(18px);
+  opacity: 0.45;
 }
-@property --globe-rim-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes globe-rim-sweep { to { --globe-rim-ang: 360deg; } }
-/* Soft light pool under the planet */
-.globe-floor {
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: -6%;
-  height: 16%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--globe-glow) 38%, transparent), transparent);
-  filter: blur(14px);
-  pointer-events: none;
-  z-index: -1;
-}
-.globe-orbit {
-  position: absolute;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in oklab, var(--primary) 22%, transparent);
-  pointer-events: none;
-}
-.globe-orbit-dashed {
-  border-style: dashed;
-  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
-  animation: globe-orbit-spin 90s linear infinite;
-}
-.globe-orbit-dot::after {
-  content: "";
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  border-radius: 9999px;
-  background: var(--globe-glow);
-  box-shadow: 0 0 16px var(--globe-glow), 0 0 32px color-mix(in oklab, var(--globe-glow) 50%, transparent);
-}
-.globe-orbit-dot { animation: globe-orbit-spin 40s linear infinite; }
+@keyframes globe-beam-breathe { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+:root:not(.light) .globe-limb, :root:not(.light) .globe-beam, :root:not(.light) .globe-bloom { mix-blend-mode: screen; }
 .text-gradient-primary {
   background: linear-gradient(110deg, var(--foreground) 35%, var(--primary));
   background-clip: text;
@@ -712,8 +671,7 @@
 @keyframes live-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
 .live-ping { animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .globe-orbit-dashed, .globe-orbit-dot, .live-ping, .globe-halo, .globe-rim::before { animation: none; }
-  .globe-rim { display: none; }
+  .live-ping, .globe-beam { animation: none; }
 }
 
 /* Member dashboard — aurora hero, glow cards, rings (scoped to .dash) */
@@ -1362,8 +1320,8 @@
 /* Globe starfield parallax */
 .globe-stars { position: absolute; inset: 0; pointer-events: none;
   transform: translate3d(calc(var(--gx, 0) * var(--depth) * -1px), calc(var(--gy, 0) * var(--depth) * -1px), 0); will-change: transform; }
-.globe-stars > span { position: absolute; border-radius: 9999px; background: var(--foreground);
-  box-shadow: 0 0 4px color-mix(in oklab, var(--primary) 60%, transparent); animation: globe-twinkle 4s ease-in-out infinite; }
+.globe-stars > span { position: absolute; border-radius: 9999px; background: var(--globe-limb);
+  box-shadow: 0 0 3px color-mix(in oklab, var(--globe-limb) 50%, transparent); animation: globe-twinkle 4s ease-in-out infinite; }
 @keyframes globe-twinkle { 0%,100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(0.6); filter: brightness(0.5); } }
 @media (prefers-reduced-motion: reduce) { .globe-stars > span { animation: none; } }
 
