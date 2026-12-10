@@ -14,15 +14,16 @@ export function globeFrame(view: GlobeView) {
 
 /**
  * Matches COBE's marker transform, including elevation and back-face occlusion.
- * `view` may be a square size (legacy) or a full framing with scale/offset.
+ * `view` may be a square size (legacy) or a full framing with scale/offset;
+ * `elevation` must match the `markerElevation` passed to COBE.
  */
-export function projectGlobePoint(location: [number, number], phi: number, theta: number, view: number | GlobeView) {
+export function projectGlobePoint(location: [number, number], phi: number, theta: number, view: number | GlobeView, elevation = 0.02) {
   const v: GlobeView = typeof view === "number" ? { width: view, height: view } : view;
   const scale = v.scale ?? 1;
   const [ox, oy] = v.offset ?? [0, 0];
   const lat = location[0] * Math.PI / 180;
   const lon = location[1] * Math.PI / 180 - Math.PI;
-  const radius = 0.82;
+  const radius = 0.8 + elevation; // COBE sphere radius + markerElevation
   const x = -Math.cos(lat) * Math.cos(lon) * radius;
   const y = Math.sin(lat) * radius;
   const z = Math.cos(lat) * Math.sin(lon) * radius;

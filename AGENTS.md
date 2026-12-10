@@ -47,7 +47,7 @@
 - Dashboard/history/campaigns reuse the server-only Stripe range snapshot for five minutes, scoped by approved owner and connection version; reject incomplete coverage and slice ranges to avoid extra provider reads.
 
 - Sales globe: keep COBE `mapSamples` at 30k or below (higher values silently corrupt southern-hemisphere land); framing (scale/offset) must go through `globeFrame`/`projectGlobePoint` so hover, radar ping and CSS limb stay aligned. The connected sales layout lives in the presentational SalesCommandView (props only, no fetching); visual effects never add arcs or lights that are not real sales/visits.
-- Globe relief: countries with sales in the selected window are drawn as raised COBE markers on the exact land dots listed in the generated src/lib/country-dots.ts (scripts/gen-country-dots.mjs, tests/country-relief.mjs); regenerate it if GLOBE_MAP_SAMPLES changes, and keep markerElevation at 0.02 to match projectGlobePoint's 0.82 radius.
+- Globe relief: countries with sales in the selected window are drawn as raised COBE markers on the exact land dots listed in the generated src/lib/country-dots.ts (scripts/gen-country-dots.mjs, tests/country-relief.mjs); regenerate it if GLOBE_MAP_SAMPLES changes. Relief dots shrink to nothing towards the limb (raised dots drift off their land there); pass the same RELIEF_ELEVATION to COBE and projectGlobePoint.
 - Dashboard sections share one look: wrap each in `nb-panel`, head it with `SectionHead`, use `PeriodPill` for period switches and `nb-tile` for metric tiles (src/components/dashboard/DashUI.tsx); campaign rankings live only in the sales history, the globe panel owns countries.
 
 - MailMKT: see src/components/mailmkt/AGENTS.md.

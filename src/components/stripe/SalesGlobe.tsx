@@ -28,6 +28,9 @@ function token(name: string) {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const TILT_MAX = 1.35;
+// Height of every marker above the sphere (sales lights and country relief). Kept low so raised
+// dots stay over their land; projectGlobePoint receives the same value.
+const RELIEF_ELEVATION = 0.01;
 
 const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
   [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -99,42 +102,51 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         bright: mix(base, [1, 1, 1], isDark ? 0.45 : 0.1),
       };
     });
-    // Relief: the land dots of every country that sold in the selected window sit raised above the
-    // surface (parallax when the globe turns) and glow brighter the more that country sold.
+    // Relief: the land dots of every country that sold in the selected window sit slightly raised
+    // above the surface and glow brighter the more that country sold. Raised dots drift away from
+    // their land dot as they approach the limb, so they shrink and vanish towards the edge: the
+    // relief only reads where the country faces the viewer, never as a band floating off the planet.
     const reliefReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const reliefStart = performance.now();
     const RELIEF_RISE = 900;
-    const RELIEF_ELEVATION = 0.02; // projectGlobePoint's 0.82 radius = 0.8 sphere + this elevation
+    const RELIEF_SIZE = 0.0095;
+    const toVec = ([lat, lng]: [number, number]) => {
+      const la = (lat * Math.PI) / 180, lo = (lng * Math.PI) / 180 - Math.PI;
+      return [-Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)] as const;
+    };
     const relief = points
       .filter((p) => (p.kind ?? "sale") === "sale" && p.country)
       .map((p) => {
         const t = Math.sqrt(Math.min(1, p.weight / max.sale));
+        const dots = countryDots(p.country as string);
         return {
           country: p.country as string,
-          dots: countryDots(p.country as string),
+          dots: dots.map((location) => ({ location, v: toVec(location) })),
           color: mix(mix(land, limb, 0.6 + 0.4 * t), [1, 1, 1], isDark ? 0.18 * t : 0),
           hot: mix(limb, [1, 1, 1], isDark ? 0.4 : 0.05),
         };
       })
       .filter((r) => r.dots.length > 0);
     const reliefEase = (t: number) => (reliefReduce ? 1 : 1 - Math.pow(1 - Math.min(1, (t - reliefStart) / RELIEF_RISE), 3));
-    let reliefKey = "";
-    let reliefCache: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
-    const reliefMarkers = (t: number) => {
+    const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+    const reliefMarkers = (t: number, ph: number, th: number) => {
       const ease = reliefEase(t);
       const tgt = targetRef.current?.country ?? "";
-      const key = `${ease.toFixed(3)}|${tgt}`;
-      if (key === reliefKey) return reliefCache;
-      reliefKey = key;
-      reliefCache = [];
+      const sp = Math.sin(ph), cp = Math.cos(ph), st = Math.sin(th), ct = Math.cos(th);
+      const out: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
       for (const r of relief) {
         const color = mix(fadeTo, tgt === r.country ? r.hot : r.color, ease);
-        for (const location of r.dots) reliefCache.push({ location, size: 0.0095, color });
+        for (const d of r.dots) {
+          // How squarely the dot faces the camera (1 = centre of the disc, 0 = limb).
+          const facing = -sp * ct * d.v[0] + st * d.v[1] + cp * ct * d.v[2];
+          if (facing < 0.22) continue;
+          out.push({ location: d.location, size: RELIEF_SIZE * smooth(0.22, 0.55, facing), color });
+        }
       }
-      return reliefCache;
+      return out;
     };
     const FLASH = 900; // ms a flash lasts
-    const pulseMarkers = (t: number) => {
+    const pulseMarkers = (t: number, ph: number, th: number) => {
       const glows: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
       const cores: typeof glows = [];
       for (const m of sized) {
@@ -150,9 +162,8 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         glows.push({ location: m.location, size: m.core * (1.4 + 2.2 * k), color: mix(m.base, fadeTo, Math.min(1, k * 1.15)) });
         cores.push({ location: m.location, size: m.core * (0.75 + 0.75 * pop), color: mix(m.dim, m.bright, pop) });
       }
-      return [...reliefMarkers(t), ...glows, ...cores];
+      return [...reliefMarkers(t, ph, th), ...glows, ...cores];
     };
-    const markers = pulseMarkers(performance.now());
 
 
     // Start facing the best-selling country (cobe: phi rotates around Y, theta tilts).
@@ -172,6 +183,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
     const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     let lastTarget: GlobePoint | null = null;
 
+    const markers = pulseMarkers(performance.now(), phi, theta);
     const globe = createGlobe(canvas, {
       devicePixelRatio: dpr,
       width: view.width * dpr,
@@ -211,7 +223,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       if (pointer && !dragging) {
         for (const point of points) {
           if (!point.country) continue;
-          const projected = projectGlobePoint(point.location, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view);
+          const projected = projectGlobePoint(point.location, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view, RELIEF_ELEVATION);
           if (!projected.visible) continue;
           const delta = Math.hypot(projected.x - pointer.x, projected.y - pointer.y);
           if (delta < distance) { next = point; distance = delta; }
@@ -333,7 +345,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         host.style.setProperty("--gy", String(offTheta));
         const pingAt = targetRef.current?.location ?? focus;
         if (pingAt) {
-          const fp = projectGlobePoint(pingAt, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view);
+          const fp = projectGlobePoint(pingAt, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view, RELIEF_ELEVATION);
           host.style.setProperty("--fx", `${fp.x}px`);
           host.style.setProperty("--fy", `${fp.y}px`);
           host.style.setProperty("--fo", fp.visible ? "1" : "0");
@@ -342,7 +354,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       globe.update(
         reduce || sized.length === 0
           ? { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4) }
-          : { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4), markers: pulseMarkers(performance.now()), markerElevation: RELIEF_ELEVATION * reliefEase(performance.now()) },
+          : { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4), markers: pulseMarkers(performance.now(), spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4)), markerElevation: RELIEF_ELEVATION * reliefEase(performance.now()) },
       );
       pickCountry();
       raf = requestAnimationFrame(tick);

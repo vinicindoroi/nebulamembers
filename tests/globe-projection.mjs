@@ -23,4 +23,8 @@ assert.ok(Math.abs((frame.cy - north.y) - frame.r * 0.5 * 0.82 / 0.8) < 0.001);
 assert.equal(Math.abs(north.x - frame.cx) < 0.001, true);
 // Legacy numeric size equals an unscaled square view.
 assert.deepEqual(projectGlobePoint([20, 10], 0.4, 0.2, 480), projectGlobePoint([20, 10], 0.4, 0.2, { width: 480, height: 480 }));
-console.log('Globe projection: front/back, rotation, resize and framed view passed');
+// Elevation moves points outward from the centre; zero elevation sits on the 0.8 sphere.
+const flat = projectGlobePoint([30, -90], 0, 0, view, 0);
+assert.ok(Math.abs((frame.cy - flat.y) - frame.r * 0.5) < 0.001);
+assert.ok(frame.cy - projectGlobePoint([30, -90], 0, 0, view, 0.01).y < frame.cy - north.y);
+console.log('Globe projection: front/back, rotation, resize, framed view and elevation passed');
