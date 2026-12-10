@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Trash2, RefreshCw, Pencil } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Pencil, HeartPulse } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BetaBadge, EmptyState, PageHeader } from "@/components/members/PageHeader";
 import {
   listMonitoredSites, addMonitoredSite, removeMonitoredSite, toggleMonitoredSite, getUptimeStats, checkSiteNow,
   updateMonitoredSite,
@@ -117,12 +118,7 @@ function UptimePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
-      <div className="mb-6">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Uptime <span className="ml-1 rounded-md bg-primary/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-primary">BETA</span></h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Verificamos seus domínios a cada 5 minutos e guardamos 7 dias de histórico.
-        </p>
-      </div>
+      <PageHeader icon={HeartPulse} eyebrow="Ferramentas" title="Uptime" badge={<BetaBadge />} subtitle="Verificamos seus domínios a cada 5 minutos e guardamos 7 dias de histórico." />
 
       <Card className="mb-6">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
@@ -142,9 +138,7 @@ function UptimePage() {
 
       {isLoading && <div className="text-sm text-muted-foreground">Carregando…</div>}
       {!isLoading && !sites?.length && (
-        <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-          Nenhum domínio monitorado ainda. Adicione o primeiro acima.
-        </div>
+        <EmptyState icon={HeartPulse} title="Nenhum domínio monitorado ainda" text="Adicione o primeiro domínio acima para começar a receber o histórico de disponibilidade." />
       )}
 
       <div className="space-y-3">

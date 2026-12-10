@@ -2,8 +2,7 @@ import { createFileRoute, useNavigate, useSearch, useRouter } from "@tanstack/re
 import { useEffect, useState } from "react";
 import {
   Bell, Lock, Palette, Globe, LogOut, KeyRound, Eye, EyeOff,
-  User as UserIcon, ShieldCheck, AlertTriangle, Check, Plug,
-} from "lucide-react";
+  User as UserIcon, ShieldCheck, AlertTriangle, Check, Plug, Settings } from "lucide-react";
 import { StripeConnectCard } from "@/components/stripe/StripeConnectCard";
 import { MetaConnectCard } from "@/components/meta/MetaConnectCard";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -13,6 +12,7 @@ import { toast } from "sonner";
 import { Field, inputClass } from "@/components/admin/Modal";
 import { useTheme } from "@/hooks/use-theme";
 
+import { PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/settings")({
   component: SettingsPage,
   head: () => ({ meta: [
@@ -135,10 +135,7 @@ function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Configurações</h1>
-        <p className="text-sm text-muted-foreground mt-1">Gerencie sua conta, notificações e segurança.</p>
-      </header>
+      <PageHeader icon={Settings} eyebrow="Conta" title="Configurações" subtitle="Gerencie sua conta, notificações e segurança." className="!mb-0" />
 
       <div className="flex gap-6 flex-col lg:flex-row">
         <aside className="lg:w-56 shrink-0 w-full">

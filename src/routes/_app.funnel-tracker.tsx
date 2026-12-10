@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowDown, ArrowUp, Filter, GitBranch, Info, Lightbulb, Plus, RefreshCw, Settings2, Trash2, Copy, Check, Pencil, Bot } from "lucide-react";
+import { ArrowDown, ArrowUp, Filter, GitBranch, Info, Lightbulb, Plus, RefreshCw, Settings2, Trash2, Copy, Check, Pencil, Bot, Activity } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { money, num } from "@/lib/funnel-tracker/utils-format";
@@ -39,6 +39,7 @@ import { exportCsv } from "@/lib/funnel-tracker/csv";
 import { supabase } from "@/integrations/supabase/client";
 import type { OfferScope } from "@/lib/funnel-tracker/offer-scope";
 
+import { PageHeader, BetaBadge } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/funnel-tracker")({
   head: () => ({
     meta: [
@@ -217,16 +218,15 @@ function FunnelsPage() {
   return (
     <>
       <div className="space-y-6">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 font-display text-2xl font-semibold tracking-tight">
-              <GitBranch className="h-5 w-5 text-primary" /> Funnel Tracker
-              <span className="rounded-md border border-cyan-500/30 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.2)]">
-                Beta
-              </span>
-            </h1>
-            <p className="text-sm text-muted-foreground">Cada passagem do funil, o gargalo e quem paga — por criativo e origem.</p>
-          </div>
+        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+          <PageHeader
+            icon={Activity}
+            eyebrow="Ferramentas"
+            title="Funnel Tracker"
+            badge={<BetaBadge />}
+            subtitle="Cada passagem do funil, o gargalo e quem paga — por criativo e origem."
+            className="!mb-0"
+          />
           <div className="flex flex-wrap items-center gap-2">
             <span
               title="Sessões com atividade nos últimos 5 minutos"

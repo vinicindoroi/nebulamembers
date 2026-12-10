@@ -12,6 +12,7 @@ import { useMemberProgress } from "@/hooks/use-member-progress";
 import { toast } from "sonner";
 import { Field, inputClass } from "@/components/admin/Modal";
 
+import { PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/profile")({
   component: ProfilePage,
   head: () => ({ meta: [
@@ -194,12 +195,13 @@ function ProfilePage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto w-full">
-      <header className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Perfil</h1>
-          <p className="text-sm text-muted-foreground mt-1">Gerencie suas informações pessoais e veja seu progresso.</p>
-        </div>
-        {dirty && (
+      <PageHeader
+        icon={User}
+        eyebrow="Conta"
+        title="Perfil"
+        subtitle="Gerencie suas informações pessoais e veja seu progresso."
+        className="!mb-0"
+        actions={dirty ? (
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending}
@@ -208,8 +210,8 @@ function ProfilePage() {
             <Save className="h-4 w-4" />
             {save.isPending ? "Salvando..." : "Salvar alterações"}
           </button>
-        )}
-      </header>
+        ) : undefined}
+      />
 
       <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-white/[0.02] to-transparent p-6 md:p-8">
         <div className="absolute top-0 right-0 w-72 h-72 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />

@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+import { PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/offers")({
   head: () => ({
     meta: [
@@ -68,12 +69,7 @@ function OffersPage() {
   }
   return (
     <div className="mx-auto max-w-6xl space-y-7 animate-fade-up">
-      <header>
-        <h1 className="text-3xl font-bold">Ofertas</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Ofertas e materiais prontos do seu mentor, disponíveis para o seu plano.
-        </p>
-      </header>
+      <PageHeader icon={Package} eyebrow="Materiais" title="Ofertas" subtitle="Ofertas e materiais prontos do seu mentor, disponíveis para o seu plano." />
       <OfferBuilder />
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />

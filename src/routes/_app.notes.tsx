@@ -8,6 +8,7 @@ import { useNotes, UserNote } from '@/hooks/useNotes';
 import { NoteEditorDialog } from '@/components/notes/NoteEditorDialog';
 import { NotesGraphView } from '@/components/notes/NotesGraphView';
 
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/notes")({
   component: NotesPage,
   head: () => ({ meta: [
@@ -80,18 +81,18 @@ function NotesPage() {
   return (
     <div className="max-w-6xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold font-display">Minhas Notas</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            {notes.length} {notes.length === 1 ? 'nota' : 'notas'}
-          </p>
-        </div>
-        <Button onClick={handleNew} size="sm" className="gap-1.5">
-          <Plus className="h-4 w-4" />
-          Nova Nota
-        </Button>
-      </div>
+      <PageHeader
+        icon={StickyNote}
+        eyebrow="Pessoal"
+        title="Minhas Notas"
+        subtitle={`${notes.length} ${notes.length === 1 ? "nota" : "notas"}`}
+        actions={
+          <Button onClick={handleNew} size="sm" className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            Nova Nota
+          </Button>
+        }
+      />
 
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
@@ -168,19 +169,17 @@ function NotesPage() {
           <NotesGraphView notes={notes} onNoteClick={handleEdit} />
         </div>
       ) : notes.length === 0 ? (
-        <div className="text-center py-20 border border-dashed border-border rounded-2xl">
-          <StickyNote className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
-          <h3 className="text-lg font-medium mb-1">Nenhuma nota encontrada</h3>
-          <p className="text-sm text-muted-foreground mb-4">
-            {search || selectedTag ? 'Tente ajustar os filtros' : 'Comece criando sua primeira nota'}
-          </p>
-          {!search && !selectedTag && (
+        <EmptyState
+          icon={StickyNote}
+          title="Nenhuma nota encontrada"
+          text={search || selectedTag ? "Tente ajustar os filtros." : "Comece criando sua primeira nota."}
+          action={!search && !selectedTag ? (
             <Button onClick={handleNew} size="sm" variant="outline" className="gap-1.5">
               <Plus className="h-4 w-4" />
               Criar nota
             </Button>
-          )}
-        </div>
+          ) : undefined}
+        />
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {notes.map((note) => (

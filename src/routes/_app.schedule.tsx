@@ -20,6 +20,7 @@ import { CallFeedbackCard } from "@/components/schedule/CallFeedbackCard";
 import { PastCallItem } from "@/components/schedule/PastCallItem";
 import { WaitlistToggle } from "@/components/schedule/WaitlistToggle";
 
+import { PageHeader } from "@/components/members/PageHeader";
 async function fetchMemberSchedule(userId: string) {
   const cfgPromise = fetchScheduleConfig();
   const busyPromise = cfgPromise.then((cfg) => {
@@ -172,17 +173,20 @@ function SchedulePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 animate-fade-up">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">Agendamento</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Escolha o dia e o horário da sua call com o mentor. Você pode ter uma call marcada por vez — assim que ela terminar, já pode agendar a próxima a partir da semana seguinte.
-        </p>
+      <div>
+        <PageHeader
+          icon={CalendarClock}
+          eyebrow="Mentoria"
+          title="Agendamento"
+          subtitle="Escolha o dia e o horário da sua call com o mentor. Você pode ter uma call marcada por vez — assim que ela terminar, já pode agendar a próxima a partir da semana seguinte."
+          className="!mb-0"
+        />
         {makeup && upcoming.length === 0 && (
-          <p className="mt-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
+          <p className="mt-4 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-primary">
             Sua call foi cancelada pelo mentor. Você pode remarcar em qualquer horário livre a partir de amanhã.
           </p>
         )}
-      </header>
+      </div>
 
       {toRate && user && (
         <CallFeedbackCard

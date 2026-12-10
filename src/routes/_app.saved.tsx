@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useSavedPosts, useToggleSave } from "@/hooks/use-saved-posts";
 
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/saved")({
   component: SavedPage,
   head: () => ({ meta: [
@@ -91,10 +92,7 @@ function SavedPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Salvos</h1>
-        <p className="text-sm text-muted-foreground mt-1">Posts que você salvou do fórum e da comunidade.</p>
-      </header>
+      <PageHeader icon={Bookmark} eyebrow="Comunidade" title="Salvos" subtitle="Posts que você salvou do fórum e da comunidade." className="!mb-0" />
 
       <div className="flex gap-1 p-1 rounded-xl bg-card border border-border w-fit">
         {([["all", "Todos"], ["forum", "Fórum"], ["community", "Comunidade"]] as const).map(([id, label]) => (
@@ -118,11 +116,7 @@ function SavedPage() {
           {[0, 1, 2].map((i) => <div key={i} className="rounded-3xl border border-border bg-card p-5 h-24 animate-pulse" />)}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-card p-16 text-center">
-          <Bookmark className="h-10 w-10 mx-auto text-muted-foreground/20 mb-3" />
-          <div className="text-sm font-medium">Nenhum post salvo</div>
-          <p className="text-xs text-muted-foreground mt-1">Salve posts no fórum ou comunidade clicando no ícone de bookmark.</p>
-        </div>
+        <EmptyState icon={Bookmark} title="Nenhum post salvo" text="Salve posts no fórum ou na comunidade pelo ícone de marcador e eles aparecem aqui." />
       ) : (
         <div className="space-y-3">
           {filtered.map((item) => (

@@ -5,8 +5,7 @@ import { createPortal } from "react-dom";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Search, Plus, Heart, MessageCircle, Eye, Hash, Briefcase,
-  X, Send, Image as ImageIcon, Pin, Trash2, Edit3, Bookmark,
-} from "lucide-react";
+  X, Send, Image as ImageIcon, Pin, Trash2, Edit3, Bookmark, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -17,6 +16,7 @@ import { notifyUser } from "@/lib/notify";
 import { useSavedPosts, useToggleSave } from "@/hooks/use-saved-posts";
 import { useAddXp, getLevel } from "@/hooks/use-xp";
 
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/forum")({
   component: ForumPage,
   head: () => ({ meta: [
@@ -147,15 +147,18 @@ function ForumPage() {
   return (
     <div className="flex justify-center gap-6">
       <div className="w-full max-w-3xl space-y-5 py-2">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Fórum</h1>
-            <p className="text-sm text-muted-foreground mt-1">Discuta, aprenda e ofereça serviços.</p>
-          </div>
-          <button onClick={() => setCreating(true)} className="gradient-primary text-primary-foreground rounded-xl px-4 py-2 text-sm font-medium flex items-center gap-2 shadow-[0_4px_16px_-4px_oklch(0.65_0.22_290/0.5)]">
-            <Plus className="h-4 w-4" /> Novo post
-          </button>
-        </div>
+        <PageHeader
+          icon={MessageSquare}
+          eyebrow="Comunidade"
+          title="Fórum"
+          subtitle="Discuta, aprenda e ofereça serviços."
+          className="!mb-0"
+          actions={
+            <button onClick={() => setCreating(true)} className="gradient-primary text-primary-foreground rounded-xl px-4 py-2 text-sm font-medium flex items-center gap-2 shadow-[0_4px_16px_-4px_oklch(0.65_0.22_290/0.5)]">
+              <Plus className="h-4 w-4" /> Novo post
+            </button>
+          }
+        />
 
         <div className="rounded-3xl border border-border bg-card p-4 space-y-3">
           <div className="flex gap-2 flex-wrap">
@@ -185,11 +188,16 @@ function ForumPage() {
         {isLoading ? (
           <div className="space-y-3">{[0,1,2].map((i) => <div key={i} className="rounded-3xl border border-border bg-card p-5 h-28 animate-pulse" />)}</div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card p-16 text-center">
-            <Hash className="h-10 w-10 mx-auto text-muted-foreground/20 mb-3" />
-            <div className="text-sm font-medium">Nenhum post encontrado</div>
-            <p className="text-xs text-muted-foreground mt-1">Seja o primeiro a criar um tópico.</p>
-          </div>
+          <EmptyState
+            icon={Hash}
+            title="Nenhum post encontrado"
+            text="Seja o primeiro a criar um tópico."
+            action={
+              <button onClick={() => setCreating(true)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2 text-sm hover:border-primary/40 hover:text-primary transition-colors">
+                <Plus className="h-4 w-4" /> Novo post
+              </button>
+            }
+          />
         ) : (
           <div className="space-y-4">
             {/* Pinned Posts Section */}

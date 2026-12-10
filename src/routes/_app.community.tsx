@@ -5,8 +5,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   MessageCircle, Heart, Trash2, Send, Image as ImageIcon,
   X, ChevronDown, ChevronUp, CornerDownRight, Bookmark,
-  Search, Share2, Sparkles, Filter, User, Plus, Pencil
-} from "lucide-react";
+  Search, Share2, Sparkles, Filter, User, Plus, Pencil, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { sendMentionNotifications } from "@/lib/mentions";
@@ -19,6 +18,7 @@ import { useAddXp, getLevel, useXp } from "@/hooks/use-xp";
 import { useAdmin } from "@/hooks/use-admin";
 
 
+import { PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/community")({
   component: CommunityPage,
   head: () => ({ meta: [
@@ -574,14 +574,19 @@ function CommunityPage() {
       <main className="min-w-0 space-y-5 py-2">
         {/* Header da Comunidade */}
         <div className="space-y-5 pb-1 animate-fade-up">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-[10px] font-semibold uppercase text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              <span>{posts.length} publicações na rede</span>
-            </div>
-            <h1 className="font-course-display text-3xl font-bold text-foreground sm:text-4xl">Comunidade Nebula</h1>
-            <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">Compartilhe insights, conecte-se com membros e ganhe XP participando.</p>
-          </div>
+          <PageHeader
+            icon={Users}
+            eyebrow="Comunidade"
+            title="Comunidade Nebula"
+            subtitle="Compartilhe insights, conecte-se com membros e ganhe XP participando."
+            className="!mb-0"
+            actions={
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-3 py-1 text-xs font-semibold text-primary">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                {posts.length} publicações na rede
+              </span>
+            }
+          />
 
           {/* Barra de Pesquisa & Filtros */}
           <div className="grid gap-3 rounded-lg border border-border bg-card/35 p-2 sm:grid-cols-[minmax(0,1fr)_auto]">

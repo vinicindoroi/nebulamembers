@@ -50,4 +50,6 @@
 - Globe relief: countries with sales in the selected window are drawn as raised COBE markers on the exact land dots listed in the generated src/lib/country-dots.ts (scripts/gen-country-dots.mjs, tests/country-relief.mjs); regenerate it if GLOBE_MAP_SAMPLES changes. Relief dots shrink to nothing towards the limb (raised dots drift off their land there); pass the same RELIEF_ELEVATION to COBE and projectGlobePoint.
 - Dashboard sections share one look: wrap each in `nb-panel`, head it with `SectionHead`, use `PeriodPill` for period switches and `nb-tile` for metric tiles (src/components/dashboard/DashUI.tsx); campaign rankings live only in the sales history, the globe panel owns countries. The dashboard greeting is passed to StripeSalesPanel: merged into the sales block (`intro`) while loading/connected, rendered as its own hero (`introStandalone`) when there are no sales to show.
 
+- Member pages open with the shared `PageHeader` (sidebar icon, group eyebrow, title, subtitle, actions) and use `EmptyState` for empty lists (src/components/members/PageHeader.tsx); cards drawn as `border + bg-card` inside `.member-main` automatically get the dashboard glass, except form controls and the funnel/email editors.
+
 - MailMKT: see src/components/mailmkt/AGENTS.md.

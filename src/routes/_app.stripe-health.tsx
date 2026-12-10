@@ -8,6 +8,7 @@ import { DISPUTE_SAFE, DISPUTE_WARN, NETWORK_LIMIT, finalBalances, simulatedRate
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 
+import { PageHeader, BetaBadge } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/stripe-health")({
   component: StripeHealthPage,
   head: () => ({
@@ -61,26 +62,29 @@ function StripeHealthPage() {
 
   return (
     <div className="dash mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-primary">Stripe</p>
-          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">Saúde da conta</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {d && d.connected && "syncedAt" in d && d.syncedAt
-              ? `${d.accountName ?? "Sua conta"} · ${d.livemode ? "produção" : "teste"} · atualizado ${new Date(d.syncedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-              : "Contestações, estornos, alertas de fraude e saques em um só lugar."}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => q.refetch()}
-          disabled={q.isFetching}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:border-primary/40 disabled:opacity-60"
-        >
-          <RefreshCw className={cn("h-4 w-4", q.isFetching && "animate-spin")} />
-          <span className="hidden sm:inline">Atualizar</span>
-        </button>
-      </header>
+      <PageHeader
+        icon={ShieldCheck}
+        eyebrow="Stripe"
+        title="Saúde da conta"
+        badge={<BetaBadge />}
+        className="!mb-0"
+        subtitle={
+          d && d.connected && "syncedAt" in d && d.syncedAt
+            ? `${d.accountName ?? "Sua conta"} · ${d.livemode ? "produção" : "teste"} · atualizado ${new Date(d.syncedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+            : "Contestações, estornos, alertas de fraude e saques em um só lugar."
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => q.refetch()}
+            disabled={q.isFetching}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:border-primary/40 disabled:opacity-60"
+          >
+            <RefreshCw className={cn("h-4 w-4", q.isFetching && "animate-spin")} />
+            <span className="hidden sm:inline">Atualizar</span>
+          </button>
+        }
+      />
 
       {q.isLoading ? <Skeletons /> : q.isError ? (
         <Notice icon={AlertTriangle} title="Não foi possível carregar" text={(q.error as Error).message} />

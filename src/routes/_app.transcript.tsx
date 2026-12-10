@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { analyzeCreativeCopyFn, transcribeAudioFn } from "@/lib/ai/functions";
 
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/transcript")({
   head: () => ({ meta: [
     { title: "Transcrição — Nebula Members" },
@@ -359,20 +360,7 @@ function Page() {
     <div className="relative flex flex-col lg:h-[calc(100vh-64px)] lg:overflow-hidden">
       {/* ─── Header ─── */}
       <div className="p-4 md:p-6 lg:p-8 pb-0 shrink-0 max-w-[1440px] mx-auto w-full">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center shadow-[0_0_24px_-4px_hsl(var(--primary)/0.4)]">
-              <Mic className="h-6 w-6 text-primary" />
-            </div>
-            <div className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-primary animate-pulse border-2 border-background" />
-          </div>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white">
-              Nebula <span className="text-gradient">Transcript</span>
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">Transcrição inteligente com análise de copywriting por IA</p>
-          </div>
-        </div>
+        <PageHeader icon={Mic} eyebrow="Ferramentas" title="Transcrição" subtitle="Transcrição inteligente com análise de copywriting por IA." className="!mb-0" />
       </div>
 
       {/* ─── Scrollable Content ─── */}
@@ -658,10 +646,7 @@ function Page() {
           </div>
 
           {history.length === 0 ? (
-            <div className="text-center py-16">
-              <Mic className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground/60">Nenhuma transcrição realizada</p>
-            </div>
+            <EmptyState icon={Mic} title="Nenhuma transcrição ainda" text="Envie um áudio ou vídeo acima e a transcrição com a análise de copy aparece aqui." />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {history.map((gen: any, idx: number) => {

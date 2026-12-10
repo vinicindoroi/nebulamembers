@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Download, Facebook } from "lucide-react";
+import { Download, Facebook, Megaphone } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { money } from "@/lib/utils-format";
 import { exportCsv } from "@/lib/csv";
 import { AttributionBadge } from "@/components/campaigns/attribution-badge";
 
+import { BetaBadge, EmptyState, PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/campaigns")({
   validateSearch: (search: Record<string, unknown>) => {
     const valid: CampaignPeriod[] = ["today", "yesterday", "7d", "30d", "custom"];
@@ -93,11 +94,14 @@ function CampaignsPage() {
   const toggleSelected = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = (all: boolean) => setSelected(all ? new Set(rows.map((r) => r.id)) : new Set());
 
-  if (!accountsPending && !accounts?.length) return <div className="mx-auto max-w-xl py-20 text-center space-y-4">
-    <Facebook className="mx-auto h-8 w-8 text-primary" />
-    <h1 className="text-2xl font-semibold">Campanhas</h1>
-    <p className="text-sm text-muted-foreground">Conecte um perfil do Facebook e ative pelo menos uma conta de anúncios para ver suas campanhas aqui.</p>
-    <Button asChild><Link to="/settings" search={{ tab: "integrations" } as never}>Conectar Facebook</Link></Button>
+  if (!accountsPending && !accounts?.length) return <div>
+    <PageHeader icon={Megaphone} eyebrow="Ferramentas" title="Campanhas" badge={<BetaBadge />} subtitle="Gastos do Meta cruzados com as vendas reais da sua Stripe." />
+    <EmptyState
+      icon={Facebook}
+      title="Conecte o Facebook para ver suas campanhas"
+      text="Conecte um perfil do Facebook e ative pelo menos uma conta de anúncios para ver suas campanhas aqui."
+      action={<Button asChild><Link to="/settings" search={{ tab: "integrations" } as never}>Conectar Facebook</Link></Button>}
+    />
   </div>;
 
   const salesFromStripe = rowsQuery.data?.salesSource === "stripe";
@@ -109,10 +113,7 @@ function CampaignsPage() {
 
   return <div className="space-y-0">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-3xl font-semibold tracking-tight">Campanhas</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Gastos do Meta cruzados com as vendas reais da sua Stripe, pelos IDs da Meta nas UTMs (campanha, conjunto e anúncio).</p>
-      </div>
+      <PageHeader icon={Megaphone} eyebrow="Ferramentas" title="Campanhas" badge={<BetaBadge />} subtitle="Gastos do Meta cruzados com as vendas reais da sua Stripe, pelos IDs da Meta nas UTMs (campanha, conjunto e anúncio)." className="!mb-0" />
       <div className="flex items-center gap-2">{salesFromStripe && <AttributionBadge totalPaid={coverage.totalPaid} attributed={coverage.attributed} />}
       <Button variant="outline" disabled={!rows.length} onClick={() => exportCsv(`campanhas-${level}-${range.from}_${range.to}.csv`, rows, [
         { header: "ID", value: (r) => r.id }, { header: "Nome", value: (r) => r.name ?? "" }, { header: "Nível", value: () => level }, { header: "Status", value: (r) => r.status ?? "" },

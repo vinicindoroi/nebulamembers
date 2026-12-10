@@ -1,12 +1,13 @@
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useMemo, useState, useDeferredValue, useRef } from "react";
-import { Play, Search, BookOpen, CheckCircle2, Clock, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Play, Search, BookOpen, CheckCircle2, Clock, X, ChevronLeft, ChevronRight, GraduationCap } from "lucide-react";
 import { useCourses } from "@/hooks/use-courses";
 import { Button } from "@/components/ui/button";
 import { useCourseBanners } from "@/hooks/use-course-banners";
 import { useUsableBanners } from "@/hooks/use-usable-banners";
 import { CourseBannerCarousel } from "@/components/members/CourseBannerCarousel";
 
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/courses")({
   component: CoursesPage,
   head: () => ({
@@ -72,15 +73,17 @@ function CoursesList() {
 
   return (
     <div className="courses-catalog mx-auto w-full max-w-[1600px] space-y-8 pb-12">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 pt-1 sm:flex sm:justify-between">
-        <div className="min-w-0 space-y-2">
-          <h1 className="font-course-display text-3xl font-bold sm:text-4xl">Cursos</h1>
-          <p className="text-sm font-medium text-muted-foreground sm:text-base">Explore o catálogo e continue evoluindo.</p>
-        </div>
-        <div className="shrink-0 rounded-full border border-border bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur-sm">
-          {visible.length} de {courses.length} {courses.length === 1 ? "curso" : "cursos"}
-        </div>
-      </header>
+      <PageHeader
+        icon={GraduationCap}
+        eyebrow="Aprendizado"
+        title="Cursos"
+        subtitle="Explore o catálogo e continue evoluindo."
+        actions={
+          <span className="rounded-full border border-border bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur-sm">
+            {visible.length} de {courses.length} {courses.length === 1 ? "curso" : "cursos"}
+          </span>
+        }
+      />
 
       <div className="space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -170,13 +173,11 @@ function CoursesList() {
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card/40 p-12 text-center">
-          <BookOpen className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
-          <div className="text-sm font-medium">Nenhum curso encontrado</div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {search ? "Tente ajustar os filtros ou a busca." : "Nenhum curso corresponde a estes filtros."}
-          </div>
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          title="Nenhum curso encontrado"
+          text={search ? "Tente ajustar os filtros ou a busca." : "Nenhum curso corresponde a estes filtros."}
+        />
       ) : featured && (
         <div className="space-y-8">
           {bannersResolved && bannersReady && banners.length === 0 && <Link

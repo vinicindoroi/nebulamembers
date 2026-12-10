@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { PageHeader, BetaBadge } from "@/components/members/PageHeader";
 import {
   CURRENCIES, CURRENCY_CODES, DEFAULT_SETTINGS, centsToInput, expectedTicketCents, formatMoney,
   normalizeFunnel, normalizeSettings, parsePriceToCents, reachChances,
@@ -227,25 +228,23 @@ function GurufuckerPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl p-4 pb-16 sm:p-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
-            Gurufucker{" "}
-            <span className="ml-1 rounded-md bg-primary/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-primary">BETA</span>
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monte o funil e dispare vendas para a sua conta da Utmify.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {active && (
-            <span className="flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-medium text-primary">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> disparando
-            </span>
-          )}
-          <span>{saving ? "Salvando…" : "Salvo"}</span>
-        </div>
-      </div>
+      <PageHeader
+        icon={Zap}
+        eyebrow="Ferramentas"
+        title="Gurufucker"
+        badge={<BetaBadge />}
+        subtitle="Monte o funil e dispare vendas para a sua conta da Utmify."
+        actions={
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {active && (
+              <span className="flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 font-medium text-primary">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> disparando
+              </span>
+            )}
+            <span>{saving ? "Salvando…" : "Salvo"}</span>
+          </div>
+        }
+      />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         <div className="space-y-5">

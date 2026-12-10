@@ -11,6 +11,7 @@ import { Modal } from "@/components/admin/Modal";
 import { useMemberProgress } from "@/hooks/use-member-progress";
 import { useCourses } from "@/hooks/use-courses";
 
+import { PageHeader } from "@/components/members/PageHeader";
 export const Route = createFileRoute("/_app/organizer")({
   component: OrganizerPage,
   head: () => ({ meta: [
@@ -962,19 +963,13 @@ function OrganizerPage() {
     <div className="space-y-6 stagger-enter pb-16">
       {/* Hero Welcome Header */}
       <header className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 pb-2 relative z-50">
-        <div>
-          <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-primary mb-2">
-            <Sparkles className="h-3 w-3" /> Workspace Pessoal
-          </div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
-              Quadro de Operações
-            </h1>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1.5 max-w-md leading-relaxed">
-            Organize suas estratégias, campanhas e tarefas diárias em uma interface limpa e focada.
-          </p>
-        </div>
+        <PageHeader
+          icon={Trello}
+          eyebrow="Workspace pessoal"
+          title="Quadro de Operações"
+          subtitle="Organize suas estratégias, campanhas e tarefas diárias em uma interface limpa e focada."
+          className="!mb-0"
+        />
         
         <div className="flex flex-wrap items-start sm:items-center gap-3 min-w-0">
           <div className="flex items-center gap-1.5 bg-card border border-border rounded-xl p-1 shadow-sm">
