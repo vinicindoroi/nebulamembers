@@ -46,12 +46,16 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
 
     // Big planet seen from orbit: the horizon arcs across the upper part of the stage and the
     // sphere runs off the bottom edge (hydr-style framing). Recomputed on every resize.
+    // Wide stage (desktop command panel): the planet rises on the right, leaving space for copy on the left.
     const frameFor = (w: number, h: number): GlobeView => {
-      const r = Math.max(w * 0.54, h * 0.46);
-      const cy = h * 0.22 + r;
+      const wide = w / h >= 1.5;
+      const r = wide ? Math.min(h * 0.74, w * 0.3) : Math.max(w * 0.54, h * 0.46);
+      const cx = wide ? w * 0.71 : w / 2;
+      const cy = (wide ? h * 0.1 : h * 0.22) + r;
       const scale = r / (0.4 * h);
-      return { width: w, height: h, scale, offset: [0, (2 * (cy - h / 2)) / scale] };
+      return { width: w, height: h, scale, offset: [(2 * (cx - w / 2)) / scale, (2 * (cy - h / 2)) / scale] };
     };
+    const focusY = (v: GlobeView) => v.height * (v.width / v.height >= 1.5 ? 0.56 : 0.55);
     let view = frameFor(wrap.offsetWidth || 480, wrap.offsetHeight || 420);
     const publishFrame = () => {
       const f = globeFrame(view);
@@ -64,7 +68,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
 
     const space = cssToRgb(token("--globe-space") || token("--background") || "#111");
     const isDark = 0.2126 * space[0] + 0.7152 * space[1] + 0.0722 * space[2] < 0.5;
-    const primary = cssToRgb(token("--primary") || "#7dd");
+    const visit = cssToRgb(token("--globe-visit") || token("--primary") || "#88f");
     const land = cssToRgb(token("--globe-land") || "#555");
     const limb = cssToRgb(token("--globe-limb") || "#fff");
     const sale = cssToRgb(token("--globe-light") || "#fff");
@@ -74,17 +78,17 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     // "Live sales" effect: every country rests as a dim dot and flashes at its own organic rhythm,
     // like a sale popping up there. Countries that sell more flash more often.
     const rand = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-    // Sales flash in blue, live visits in cyan (primary).
-    const lightSize = 0.75 / Math.max(1, view.scale ?? 1);
+    // Sales flash as bright city lights, live visits in the violet nebula tone.
+    const lightSize = 1.4 / Math.max(1, view.scale ?? 1);
     const sized = points.map((p, i) => {
       const kind = p.kind ?? "sale";
       const w = p.weight / max[kind];
-      const base = kind === "sale" ? sale : primary;
+      const base = kind === "sale" ? sale : visit;
       return {
         location: p.location, seed: i + 1, base,
         core: ((kind === "sale" ? 0.014 : 0.011) + (kind === "sale" ? 0.026 : 0.018) * w) * lightSize,
         period: (kind === "sale" ? 5200 : 3200) - (kind === "sale" ? 3400 : 2000) * w,
-        dim: mix(base, fadeTo, 0.25),
+        dim: mix(base, fadeTo, 0.08),
         bright: mix(base, [1, 1, 1], isDark ? 0.45 : 0.1),
       };
     });
@@ -114,8 +118,9 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     const phi = focus ? -((focus[1] * Math.PI) / 180) - Math.PI / 2 : 0;
     // Put the best-selling country inside the visible cap, ~38% down the stage (θ = lat − α).
     const f0 = globeFrame(view);
-    const alpha = Math.asin(clamp((f0.cy - view.height * 0.55) / f0.r, 0.1, 0.95));
-    const theta = clamp(((focus ? focus[0] : 10) * Math.PI) / 180 - alpha, -TILT_MAX, TILT_MAX);
+    const alpha = Math.asin(clamp((f0.cy - focusY(view)) / f0.r, 0.1, 0.95));
+    // Never tilt past ~50° south: beyond that the view is mostly ocean and polar caps.
+    const theta = clamp(((focus ? focus[0] : 10) * Math.PI) / 180 - alpha, -0.88, 0.9);
 
     const globe = createGlobe(canvas, {
       devicePixelRatio: dpr,
@@ -127,12 +132,12 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       offset: view.offset,
       dark: isDark ? 1 : 0,
       diffuse: isDark ? 1.1 : 1.2,
-      mapSamples: 60000,
-      mapBrightness: isDark ? 2.2 : 6,
+      mapSamples: 30000, // COBE corrupts southern land above ~30k samples
+      mapBrightness: isDark ? 1.9 : 6,
       mapBaseBrightness: 0,
       baseColor: land,
       markerColor: sale,
-      glowColor: limb,
+      glowColor: space, // the CSS limb draws the atmosphere; COBE's own glow would double it
       markers,
       markerElevation: 0.01,
       opacity: 1,
@@ -147,6 +152,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     let speed = 0.0009, tgtSpeed = 0.0009;
     let velPhi = 0, velTheta = 0;   // rad per frame, kept after release for inertia
     let dragging = false;
+    let idleSince = 0;
     let lastX = 0, lastY = 0, lastT = 0;
 
     const pickCountry = () => {
@@ -223,6 +229,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     const onUp = (e: PointerEvent) => {
       if (!dragging) return;
       dragging = false;
+      idleSince = performance.now();
       try { wrap.releasePointerCapture(e.pointerId); } catch { /* already released */ }
       wrap.style.cursor = "grab";
     };
@@ -248,12 +255,17 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       if (!reduce) {
         speed += (tgtSpeed - speed) * 0.03;
         if (!dragging && !active) {
-          spin += speed;
-          if (Math.abs(velPhi) > 1e-6 || Math.abs(velTheta) > 1e-6) {
+          if (Math.abs(velPhi) > 1e-4 || Math.abs(velTheta) > 1e-4) {
             spin += velPhi;
             tilt = clamp(tilt + velTheta, -TILT_MAX, TILT_MAX);
-            velPhi *= 0.9;
-            velTheta *= 0.9;
+            velPhi *= 0.92;
+            velTheta *= 0.92;
+            idleSince = performance.now();
+          } else if (performance.now() - idleSince > 2500) {
+            // Drift back home and sway gently so the selling countries stay in view.
+            const sway = Math.sin(performance.now() / 9000) * 0.32 * (speed / 0.0009);
+            spin += (phi + sway - spin) * 0.012;
+            tilt += (theta - tilt) * 0.012;
           }
         }
         offPhi += (tgtPhi - offPhi) * 0.045;
@@ -263,6 +275,12 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       if (host) {
         host.style.setProperty("--gx", String(offPhi + Math.sin(spin) * 0.05));
         host.style.setProperty("--gy", String(offTheta));
+        if (focus) {
+          const fp = projectGlobePoint(focus, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view);
+          host.style.setProperty("--fx", `${fp.x}px`);
+          host.style.setProperty("--fy", `${fp.y}px`);
+          host.style.setProperty("--fo", fp.visible ? "1" : "0");
+        }
       }
       globe.update(
         reduce || sized.length === 0
@@ -314,7 +332,8 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       >
         <canvas ref={canvasRef} className="w-full h-full opacity-0 transition-opacity duration-1000" style={{ contain: "layout paint size" }} />
         <div className="globe-limb" aria-hidden />
-        <div className="globe-beam" aria-hidden />
+        <div className="globe-orbit-path" aria-hidden><span className="globe-sat" /></div>
+        {focus && points.length > 0 && <div className="globe-ping" aria-hidden><span /><span /></div>}
         {hovered?.country && (
           <div ref={popupRef} role="tooltip" className="pointer-events-none absolute left-2 top-2 z-30 w-56 max-w-[calc(100%-16px)] rounded-lg border border-primary/25 bg-popover/95 p-3.5 text-popover-foreground shadow-xl backdrop-blur-xl">
             <div className="flex items-center gap-2.5">

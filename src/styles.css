@@ -139,10 +139,11 @@
   --globe-sale: oklch(0.62 0.19 258);
   --accent-glow: oklch(0.8 0.13 200);
   --globe-glow: var(--accent-glow);
-  --globe-space: oklch(0.115 0.004 250);
-  --globe-land: oklch(0.36 0.006 250);
-  --globe-limb: oklch(0.97 0.012 235);
-  --globe-light: oklch(0.96 0.04 85);
+  --globe-space: oklch(0.135 0.018 225);
+  --globe-land: oklch(0.56 0.06 200);
+  --globe-limb: oklch(0.86 0.11 198);
+  --globe-light: oklch(0.97 0.05 195);
+  --globe-visit: oklch(0.72 0.15 290);
   --primary-foreground: oklch(0.16 0 0);
   --secondary: oklch(0.22 0 0);
   --secondary-foreground: oklch(0.7 0 0);
@@ -187,10 +188,11 @@
   --globe-sale: oklch(0.55 0.2 260);
   --accent-glow: oklch(0.62 0.13 210);
   --globe-glow: var(--accent-glow);
-  --globe-space: oklch(0.965 0.003 250);
-  --globe-land: oklch(0.86 0.006 250);
-  --globe-limb: oklch(0.6 0.03 235);
-  --globe-light: oklch(0.5 0.14 255);
+  --globe-space: oklch(0.97 0.008 220);
+  --globe-land: oklch(0.86 0.02 210);
+  --globe-limb: oklch(0.6 0.11 210);
+  --globe-light: oklch(0.55 0.13 215);
+  --globe-visit: oklch(0.55 0.18 290);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.95 0 0);
   --secondary-foreground: oklch(0.25 0 0);
@@ -594,26 +596,31 @@
 
 /* Sales globe stage — cyan halo, star dust and slow orbit rings (dashboard) */
 .globe-stage {
-  position: relative;
   isolation: isolate;
   overflow: hidden;
   background:
-    radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, var(--globe-limb) 5%, transparent), transparent 60%),
+    radial-gradient(60% 50% at 20% 0%, color-mix(in oklab, var(--globe-visit) 7%, transparent), transparent 70%),
+    radial-gradient(80% 60% at 70% 10%, color-mix(in oklab, var(--globe-limb) 6%, transparent), transparent 70%),
     var(--globe-space);
 }
 /* Planet seen from orbit. --gcx/--gcy/--gr (sphere centre + radius, px) come from SalesGlobe. */
 .globe-scene { pointer-events: auto; }
-/* Soft light spilling over the horizon, behind the planet */
+/* Nebula clouds glowing behind the horizon (brand cyan + violet) */
 .globe-bloom {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(
-    calc(var(--gr, 300px) * 1.25) calc(var(--gr, 300px) * 0.42) at var(--gcx, 50%) calc(var(--gcy, 120%) - var(--gr, 300px)),
-    color-mix(in oklab, var(--globe-limb) 22%, transparent),
-    color-mix(in oklab, var(--globe-limb) 6%, transparent) 45%,
-    transparent 75%);
+  background:
+    radial-gradient(calc(var(--gr, 300px) * 1.2) calc(var(--gr, 300px) * 0.4) at var(--gcx, 50%) calc(var(--gcy, 120%) - var(--gr, 300px)),
+      color-mix(in oklab, var(--globe-limb) 30%, transparent), color-mix(in oklab, var(--globe-limb) 7%, transparent) 45%, transparent 75%),
+    radial-gradient(calc(var(--gr, 300px) * 0.7) calc(var(--gr, 300px) * 0.45) at calc(var(--gcx, 50%) - var(--gr, 300px) * 0.75) calc(var(--gcy, 120%) - var(--gr, 300px) * 0.95),
+      color-mix(in oklab, var(--globe-visit) 20%, transparent), transparent 70%),
+    radial-gradient(calc(var(--gr, 300px) * 0.6) calc(var(--gr, 300px) * 0.35) at calc(var(--gcx, 50%) + var(--gr, 300px) * 0.7) calc(var(--gcy, 120%) - var(--gr, 300px) * 1.05),
+      color-mix(in oklab, var(--globe-limb) 14%, transparent), transparent 70%);
+  filter: blur(6px);
+  animation: nebula-breathe 12s ease-in-out infinite alternate;
 }
+@keyframes nebula-breathe { from { opacity: 0.8; } to { opacity: 1; } }
 /* Thin, very bright atmosphere edge — strongest at the top, fading down the sides */
 .globe-limb {
   position: absolute;
@@ -622,8 +629,8 @@
   background: radial-gradient(circle at var(--gcx, 50%) var(--gcy, 120%),
     transparent calc(var(--gr, 300px) - 90px),
     color-mix(in oklab, var(--globe-limb) 7%, transparent) calc(var(--gr, 300px) - 24px),
-    color-mix(in oklab, var(--globe-limb) 55%, transparent) calc(var(--gr, 300px) - 2px),
-    var(--globe-limb) var(--gr, 300px),
+    color-mix(in oklab, var(--globe-limb) 60%, transparent) calc(var(--gr, 300px) - 2px),
+    color-mix(in oklab, var(--globe-limb) 55%, white) var(--gr, 300px),
     color-mix(in oklab, var(--globe-limb) 50%, transparent) calc(var(--gr, 300px) + 3px),
     color-mix(in oklab, var(--globe-limb) 16%, transparent) calc(var(--gr, 300px) + 18px),
     color-mix(in oklab, var(--globe-limb) 5%, transparent) calc(var(--gr, 300px) + 60px),
@@ -631,33 +638,75 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--gcy, 120%) - var(--gr, 300px) * 0.7), transparent calc(var(--gcy, 120%) - var(--gr, 300px) * 0.15));
   mask-image: linear-gradient(to bottom, #000 calc(var(--gcy, 120%) - var(--gr, 300px) * 0.7), transparent calc(var(--gcy, 120%) - var(--gr, 300px) * 0.15));
 }
-/* Vertical light beam through the horizon */
-.globe-beam {
+/* Satellite orbiting just outside the atmosphere */
+.globe-orbit-path {
   position: absolute;
-  top: 0;
-  bottom: 0;
   left: var(--gcx, 50%);
-  width: 2px;
-  translate: -50% 0;
+  top: var(--gcy, 120%);
+  width: 0;
+  height: 0;
   pointer-events: none;
-  background: linear-gradient(to bottom,
-    transparent,
-    color-mix(in oklab, var(--globe-limb) 30%, transparent) 12%,
-    var(--globe-limb) calc(var(--gcy, 120%) - var(--gr, 300px)),
-    color-mix(in oklab, var(--globe-limb) 35%, transparent) calc(var(--gcy, 120%) - var(--gr, 300px) * 0.7),
-    transparent);
-  animation: globe-beam-breathe 7s ease-in-out infinite;
+  animation: globe-sat-orbit 48s linear infinite;
 }
-.globe-beam::after {
+.globe-orbit-path::before {
   content: "";
   position: absolute;
-  inset: 0 -40px;
-  background: inherit;
-  filter: blur(18px);
-  opacity: 0.45;
+  left: calc(-1 * (var(--gr, 300px) + 26px));
+  top: calc(-1 * (var(--gr, 300px) + 26px));
+  width: calc(2 * (var(--gr, 300px) + 26px));
+  height: calc(2 * (var(--gr, 300px) + 26px));
+  border-radius: 9999px;
+  border: 1px dashed color-mix(in oklab, var(--globe-limb) 16%, transparent);
 }
-@keyframes globe-beam-breathe { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
-:root:not(.light) .globe-limb, :root:not(.light) .globe-beam, :root:not(.light) .globe-bloom { mix-blend-mode: screen; }
+.globe-sat {
+  position: absolute;
+  left: -3px;
+  top: calc(-1 * (var(--gr, 300px) + 29px));
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--globe-light);
+  box-shadow: 0 0 10px var(--globe-limb), 0 0 22px color-mix(in oklab, var(--globe-limb) 60%, transparent);
+}
+.globe-sat::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 2px;
+  width: 54px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to left, color-mix(in oklab, var(--globe-limb) 70%, transparent), transparent);
+}
+@keyframes globe-sat-orbit { from { rotate: -100deg; } to { rotate: 260deg; } }
+/* Radar ping over the best-selling country (position projected every frame by SalesGlobe) */
+.globe-ping {
+  position: absolute;
+  left: var(--fx, -100px);
+  top: var(--fy, -100px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: var(--fo, 0);
+  transition: opacity 0.4s ease;
+}
+.globe-ping > span {
+  position: absolute;
+  left: -28px;
+  top: -28px;
+  width: 56px;
+  height: 56px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--globe-limb);
+  box-shadow: 0 0 12px color-mix(in oklab, var(--globe-limb) 60%, transparent), inset 0 0 12px color-mix(in oklab, var(--globe-limb) 30%, transparent);
+  animation: globe-ping 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+.globe-ping > span + span { animation-delay: 1.4s; }
+@keyframes globe-ping {
+  0% { scale: 0.15; opacity: 0.95; }
+  100% { scale: 1.6; opacity: 0; }
+}
+:root:not(.light) .globe-limb, :root:not(.light) .globe-bloom { mix-blend-mode: screen; }
 .text-gradient-primary {
   background: linear-gradient(110deg, var(--foreground) 35%, var(--primary));
   background-clip: text;
@@ -671,7 +720,9 @@
 @keyframes live-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
 .live-ping { animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .live-ping, .globe-beam { animation: none; }
+  .live-ping, .globe-bloom, .globe-orbit-path, .globe-ping > span { animation: none; }
+  .globe-ping > span + span { display: none; }
+  .globe-orbit-path { display: none; }
 }
 
 /* Member dashboard — aurora hero, glow cards, rings (scoped to .dash) */
@@ -1219,6 +1270,116 @@
   0% { translate: -8% 4%; rotate: -4deg; }
   50% { translate: 6% -3%; rotate: 3deg; }
   100% { translate: -2% -6%; rotate: -1deg; }
+}
+
+/* ============ Sales command panel ============ */
+.cmd { background: var(--globe-space); isolation: isolate; }
+.cmd-scrim { display: none; }
+@media (min-width: 1024px) {
+  .cmd-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    background: linear-gradient(90deg,
+      color-mix(in oklab, var(--globe-space) 94%, transparent) 0%,
+      color-mix(in oklab, var(--globe-space) 78%, transparent) 32%,
+      transparent 56%);
+  }
+}
+.cmd-live-dot { position: relative; width: 6px; height: 6px; border-radius: 9999px; background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+.cmd-live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--primary); animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.cmd-live { background: color-mix(in oklab, var(--globe-space) 60%, transparent); backdrop-filter: blur(8px); }
+
+.cmd-period {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 3px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  backdrop-filter: blur(8px);
+}
+.cmd-period-pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: calc(3px + var(--i) * (100% - 6px) / var(--n));
+  width: calc((100% - 6px) / var(--n));
+  border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 4px 18px -4px color-mix(in oklab, var(--primary) 70%, transparent);
+  transition: left 0.5s var(--ease-fluid, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.cmd-period-btn {
+  position: relative;
+  z-index: 1;
+  min-width: 2.9rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  transition: color 0.3s ease;
+}
+.cmd-period-btn:hover { color: var(--foreground); }
+.cmd-period-btn[aria-pressed="true"] { color: var(--primary-foreground); font-weight: 500; }
+
+.cmd-revenue {
+  background: linear-gradient(100deg, var(--foreground) 35%, var(--accent-glow) 72%, var(--globe-visit) 105%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: cmd-rise 0.9s var(--ease-fluid, ease-out) backwards;
+  padding-bottom: 0.08em;
+}
+@keyframes cmd-rise { from { opacity: 0; translate: 0 10px; filter: blur(8px); } to { opacity: 1; translate: 0 0; filter: blur(0); } }
+
+.cmd .cmd-kpi {
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--globe-space) 55%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 9%, transparent);
+  backdrop-filter: blur(12px);
+  animation: cmd-rise 0.8s var(--ease-fluid, ease-out) backwards;
+}
+.cmd .cmd-kpi:hover { border-color: color-mix(in oklab, var(--primary) 35%, transparent); transform: translateY(-2px); }
+.cmd-spark-line { stroke: var(--accent-glow); stroke-dasharray: 1; stroke-dashoffset: 1; animation: cmd-draw 1.4s 0.3s var(--ease-fluid, ease-out) forwards; }
+.cmd-spark-area { fill: color-mix(in oklab, var(--accent-glow) 12%, transparent); animation: cmd-fade 1s 0.8s ease backwards; }
+@keyframes cmd-draw { to { stroke-dashoffset: 0; } }
+@keyframes cmd-fade { from { opacity: 0; } }
+
+.cmd-chip {
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--globe-space) 70%, transparent);
+  backdrop-filter: blur(12px);
+  padding: 0.6rem 0.9rem;
+}
+.cmd-dot { width: 8px; height: 8px; border-radius: 9999px; }
+.cmd-dot-sale { background: var(--globe-light); box-shadow: 0 0 8px var(--globe-limb); }
+.cmd-dot-visit { background: var(--globe-visit); box-shadow: 0 0 8px var(--globe-visit); }
+
+.cmd-rank-fill {
+  background: linear-gradient(90deg, var(--primary), var(--accent-glow));
+  box-shadow: 0 0 10px -2px color-mix(in oklab, var(--accent-glow) 70%, transparent);
+  transform-origin: left center;
+  animation: cmd-grow 1s var(--ease-fluid, ease-out) backwards;
+}
+@keyframes cmd-grow { from { transform: scaleX(0); } }
+.cmd-champion {
+  border: 1px solid color-mix(in oklab, var(--primary) 26%, transparent);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--primary) 14%, transparent), transparent 60%),
+    color-mix(in oklab, var(--primary) 4%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cmd-period-pill { transition: none; }
+  .cmd-revenue, .cmd .cmd-kpi, .cmd-rank-fill, .cmd-spark-area, .cmd-live-dot::after { animation: none; }
+  .cmd-spark-line { animation: none; stroke-dashoffset: 0; }
 }
 
 /* --- v4 reduced motion --- */
