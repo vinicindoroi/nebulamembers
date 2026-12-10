@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_app/dashboard")({
 
 /* ── Floating ambient particles (CSS-driven, purely decorative) ── */
 function FloatingParticles() {
-  const count = 8;
+  const count = 16;
   const particles = React.useMemo(
     () =>
       Array.from({ length: count }, (_, i) => ({
@@ -42,8 +42,8 @@ function FloatingParticles() {
           "--dy": `${(Math.random() - 0.5) * 80}px`,
           left: `${5 + Math.random() * 90}%`,
           top: `${10 + Math.random() * 80}%`,
-          width: `${2 + Math.random() * 3}px`,
-          height: `${2 + Math.random() * 3}px`,
+          width: `${2 + Math.random() * 2.5}px`,
+          height: `${2 + Math.random() * 2.5}px`,
         } as React.CSSProperties,
       })),
     [],
@@ -238,6 +238,7 @@ function Dashboard() {
       {/* Hero */}
       <header className="dash-hero rounded-2xl border border-border p-6 sm:p-8">
         <DashboardMotion />
+        <div className="dash-hero-aurora" aria-hidden />
         <div className="dash-hero-noise" aria-hidden />
         <div className="dash-hero-orb-3" aria-hidden />
         <FloatingParticles />

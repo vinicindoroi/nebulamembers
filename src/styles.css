@@ -137,6 +137,8 @@
   --popover-foreground: oklch(0.96 0 0);
   --primary: oklch(0.82 0.07 195);
   --globe-sale: oklch(0.62 0.19 258);
+  --accent-glow: oklch(0.8 0.13 200);
+  --globe-glow: var(--accent-glow);
   --primary-foreground: oklch(0.16 0 0);
   --secondary: oklch(0.22 0 0);
   --secondary-foreground: oklch(0.7 0 0);
@@ -179,6 +181,8 @@
   --popover-foreground: oklch(0.18 0 0);
   --primary: oklch(0.58 0.08 200);
   --globe-sale: oklch(0.55 0.2 260);
+  --accent-glow: oklch(0.62 0.13 210);
+  --globe-glow: var(--accent-glow);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.95 0 0);
   --secondary-foreground: oklch(0.25 0 0);
@@ -596,55 +600,81 @@
     radial-gradient(1px 1px at 48% 6%, color-mix(in oklab, var(--foreground) 35%, transparent), transparent 60%),
     radial-gradient(1px 1px at 36% 40%, color-mix(in oklab, var(--foreground) 20%, transparent), transparent 60%);
 }
-/* Ambient glow behind globe — stronger, pulsing */
+/* Ambient bloom behind the globe */
 .globe-halo {
   position: absolute;
-  inset: 2%;
+  inset: -6%;
   border-radius: 9999px;
   background: radial-gradient(closest-side,
-    color-mix(in oklab, var(--primary) 40%, transparent),
-    color-mix(in oklab, var(--primary) 15%, transparent) 50%,
-    color-mix(in oklab, var(--primary) 4%, transparent) 75%,
+    color-mix(in oklab, var(--globe-glow) 34%, transparent) 55%,
+    color-mix(in oklab, var(--globe-glow) 12%, transparent) 72%,
     transparent);
-  filter: blur(28px);
+  filter: blur(24px);
   z-index: -1;
   pointer-events: none;
-  animation: globe-halo-pulse 6s ease-in-out infinite;
+  animation: globe-halo-pulse 7s ease-in-out infinite;
 }
 @keyframes globe-halo-pulse {
-  0%, 100% { opacity: 0.7; scale: 1; }
-  50% { opacity: 1; scale: 1.04; }
+  0%, 100% { opacity: 0.75; scale: 1; }
+  50% { opacity: 1; scale: 1.05; }
 }
-/* Outer rim ring — glowing arc effect */
-.globe-rim {
+/* Atmosphere: bright limb hugging the sphere (cobe radius = 40% of the box), lit from the top-left */
+.globe-atmo {
   position: absolute;
-  inset: 8%;
+  inset: 0;
   border-radius: 9999px;
   pointer-events: none;
-  z-index: 1;
+  z-index: 11;
+  background: radial-gradient(circle closest-side,
+    transparent 76%,
+    color-mix(in oklab, var(--globe-glow) 55%, transparent) 79.5%,
+    color-mix(in oklab, var(--globe-glow) 22%, transparent) 83%,
+    transparent 92%);
+  mask-image: linear-gradient(135deg, #000 15%, rgb(0 0 0 / 0.35) 60%, rgb(0 0 0 / 0.6));
+  mix-blend-mode: screen;
+}
+/* Rotating light arc around the planet */
+.globe-rim {
+  position: absolute;
+  inset: 7%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 12;
 }
 .globe-rim::before {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: 9999px;
-  border: 1.5px solid transparent;
+  border: 2px solid transparent;
   background: conic-gradient(
     from var(--globe-rim-ang, 0deg),
     transparent 0deg,
-    color-mix(in oklab, var(--primary) 70%, transparent) 40deg,
-    var(--primary) 80deg,
-    color-mix(in oklab, var(--primary) 70%, transparent) 120deg,
-    transparent 160deg,
+    transparent 200deg,
+    color-mix(in oklab, var(--globe-glow) 60%, transparent) 290deg,
+    var(--globe-glow) 350deg,
     transparent 360deg
   ) border-box;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: globe-rim-sweep 8s linear infinite;
-  opacity: 0.6;
+  filter: drop-shadow(0 0 6px var(--globe-glow));
+  animation: globe-rim-sweep 9s linear infinite;
 }
 @property --globe-rim-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes globe-rim-sweep { to { --globe-rim-ang: 360deg; } }
+/* Soft light pool under the planet */
+.globe-floor {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -6%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--globe-glow) 38%, transparent), transparent);
+  filter: blur(14px);
+  pointer-events: none;
+  z-index: -1;
+}
 .globe-orbit {
   position: absolute;
   border-radius: 9999px;
@@ -665,8 +695,8 @@
   height: 8px;
   margin-left: -4px;
   border-radius: 9999px;
-  background: var(--primary);
-  box-shadow: 0 0 16px var(--primary), 0 0 32px color-mix(in oklab, var(--primary) 50%, transparent);
+  background: var(--globe-glow);
+  box-shadow: 0 0 16px var(--globe-glow), 0 0 32px color-mix(in oklab, var(--globe-glow) 50%, transparent);
 }
 .globe-orbit-dot { animation: globe-orbit-spin 40s linear infinite; }
 .text-gradient-primary {
@@ -683,6 +713,7 @@
 .live-ping { animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
   .globe-orbit-dashed, .globe-orbit-dot, .live-ping, .globe-halo, .globe-rim::before { animation: none; }
+  .globe-rim { display: none; }
 }
 
 /* Member dashboard — aurora hero, glow cards, rings (scoped to .dash) */
@@ -997,7 +1028,9 @@
   left: 30%;
   top: -60px;
   border-radius: 9999px;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 22%, transparent), transparent);
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent-glow) 30%, transparent), transparent);
   filter: blur(40px);
   z-index: 0;
   animation: ambient-drift-x 20s ease-in-out infinite;
@@ -1062,14 +1095,15 @@
 .dash-particle {
   position: absolute;
   border-radius: 9999px;
-  background: var(--primary);
+  background: var(--accent-glow);
+  box-shadow: 0 0 8px var(--accent-glow), 0 0 16px color-mix(in oklab, var(--accent-glow) 50%, transparent);
   opacity: 0;
   animation: particle-float var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
 }
 @keyframes particle-float {
   0% { opacity: 0; translate: 0 0; }
-  10% { opacity: 0.7; }
-  50% { opacity: 0.45; translate: var(--dx, 30px) var(--dy, -80px); }
+  10% { opacity: 0.9; }
+  50% { opacity: 0.6; translate: var(--dx, 30px) var(--dy, -80px); }
   90% { opacity: 0.7; }
   100% { opacity: 0; translate: calc(var(--dx, 30px) * 2) calc(var(--dy, -80px) * 2); }
 }
@@ -1210,10 +1244,30 @@
   mix-blend-mode: overlay;
 }
 
+/* --- Aurora wave drifting across the hero --- */
+.dash-hero-aurora {
+  position: absolute;
+  inset: -40% -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 22% at 30% 55%, color-mix(in oklab, var(--accent-glow) 26%, transparent), transparent 70%),
+    radial-gradient(35% 18% at 70% 45%, color-mix(in oklab, var(--globe-sale) 22%, transparent), transparent 70%);
+  filter: blur(30px);
+  animation: aurora-drift 16s ease-in-out infinite alternate;
+  mix-blend-mode: screen;
+}
+@keyframes aurora-drift {
+  0% { translate: -8% 4%; rotate: -4deg; }
+  50% { translate: 6% -3%; rotate: 3deg; }
+  100% { translate: -2% -6%; rotate: -1deg; }
+}
+
 /* --- v4 reduced motion --- */
 @media (prefers-reduced-motion: reduce) {
   .dash-hero-orb-3, .dash-particles, .dash-particle { animation: none; display: none; }
   .dash .dash-cascade > * { animation: none; }
+  .dash-hero-aurora { animation: none; }
   .dash-divider::after { animation: none; }
   .dash-live-indicator::before { animation: none; }
   .dash-stat-glow { animation: none; }

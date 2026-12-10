@@ -51,6 +51,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     const muted = cssToRgb(token("--muted-foreground") || "#888");
 
     const sale = cssToRgb(token("--globe-sale") || "#3b82f6");
+    const glow = cssToRgb(token("--globe-glow") || token("--primary") || "#5dd");
     const maxOf = (k: "sale" | "visit") => Math.max(1, ...points.filter((p) => (p.kind ?? "sale") === k).map((p) => p.weight));
     const max = { sale: maxOf("sale"), visit: maxOf("visit") };
     const baseColor: [number, number, number] = isDark ? mix([0.2, 0.2, 0.2], primary, 0.18) : mix([0.94, 0.94, 0.94], primary, 0.12);
@@ -92,6 +93,17 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     };
     const markers = pulseMarkers(performance.now());
 
+    // Arcs link the best-selling country to the other countries that bought in this window (real sales only).
+    const salePoints = points.filter((p) => (p.kind ?? "sale") === "sale");
+    const hub = salePoints.reduce<GlobePoint | null>((best, p) => (!best || p.weight > best.weight ? p : best), null);
+    const arcs = hub
+      ? salePoints
+          .filter((p) => p !== hub)
+          .sort((a, b) => b.weight - a.weight)
+          .slice(0, 12)
+          .map((p) => ({ from: hub.location, to: p.location }))
+      : [];
+
     // Start facing the best-selling country (cobe: phi rotates around Y, theta tilts).
     const phi = focus ? -((focus[1] * Math.PI) / 180) - Math.PI / 2 : 0;
     const theta = focus ? clamp((focus[0] * Math.PI) / 180 * 0.6, -0.6, 0.6) : 0.25;
@@ -112,6 +124,10 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       glowColor: isDark ? mix([0.02, 0.03, 0.04], primary, 0.45) : mix(muted, primary, 0.4),
       markers,
       markerElevation: 0.025,
+      arcs,
+      arcColor: isDark ? mix(glow, [1, 1, 1], 0.15) : glow,
+      arcWidth: 0.9,
+      arcHeight: 0.28,
       opacity: 0.92,
     });
 
@@ -273,6 +289,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
   return (
     <div className="relative w-full max-w-[480px] mx-auto aspect-square">
       <div className="globe-halo" aria-hidden />
+      <div className="globe-floor" aria-hidden />
       {STAR_LAYERS.map((layer, i) => (
         <div key={i} className="globe-stars" style={{ ["--depth" as string]: layer.depth }} aria-hidden>
           {layer.stars.map((st, j) => (
@@ -283,6 +300,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
           ))}
         </div>
       ))}
+      <div className="globe-atmo" aria-hidden />
       <div className="globe-rim" aria-hidden />
       <div className="globe-orbit globe-orbit-dashed" style={{ inset: "-4%" }} aria-hidden />
       <div className="globe-orbit globe-orbit-dot" style={{ inset: "3%" }} aria-hidden />
