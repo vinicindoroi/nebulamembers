@@ -584,8 +584,9 @@
 .globe-stage {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   background:
-    radial-gradient(60% 55% at 50% 50%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 70%),
+    radial-gradient(60% 55% at 50% 50%, color-mix(in oklab, var(--primary) 20%, transparent), transparent 70%),
     radial-gradient(1px 1px at 12% 18%, color-mix(in oklab, var(--foreground) 55%, transparent), transparent 60%),
     radial-gradient(1px 1px at 82% 12%, color-mix(in oklab, var(--foreground) 40%, transparent), transparent 60%),
     radial-gradient(1.5px 1.5px at 90% 70%, color-mix(in oklab, var(--primary) 70%, transparent), transparent 60%),
@@ -595,37 +596,77 @@
     radial-gradient(1px 1px at 48% 6%, color-mix(in oklab, var(--foreground) 35%, transparent), transparent 60%),
     radial-gradient(1px 1px at 36% 40%, color-mix(in oklab, var(--foreground) 20%, transparent), transparent 60%);
 }
+/* Ambient glow behind globe — stronger, pulsing */
 .globe-halo {
   position: absolute;
-  inset: 6%;
+  inset: 2%;
   border-radius: 9999px;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 34%, transparent), color-mix(in oklab, var(--primary) 8%, transparent) 72%, transparent);
-  filter: blur(18px);
+  background: radial-gradient(closest-side,
+    color-mix(in oklab, var(--primary) 40%, transparent),
+    color-mix(in oklab, var(--primary) 15%, transparent) 50%,
+    color-mix(in oklab, var(--primary) 4%, transparent) 75%,
+    transparent);
+  filter: blur(28px);
   z-index: -1;
   pointer-events: none;
+  animation: globe-halo-pulse 6s ease-in-out infinite;
 }
+@keyframes globe-halo-pulse {
+  0%, 100% { opacity: 0.7; scale: 1; }
+  50% { opacity: 1; scale: 1.04; }
+}
+/* Outer rim ring — glowing arc effect */
+.globe-rim {
+  position: absolute;
+  inset: 8%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 1;
+}
+.globe-rim::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  border: 1.5px solid transparent;
+  background: conic-gradient(
+    from var(--globe-rim-ang, 0deg),
+    transparent 0deg,
+    color-mix(in oklab, var(--primary) 70%, transparent) 40deg,
+    var(--primary) 80deg,
+    color-mix(in oklab, var(--primary) 70%, transparent) 120deg,
+    transparent 160deg,
+    transparent 360deg
+  ) border-box;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: globe-rim-sweep 8s linear infinite;
+  opacity: 0.6;
+}
+@property --globe-rim-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes globe-rim-sweep { to { --globe-rim-ang: 360deg; } }
 .globe-orbit {
   position: absolute;
   border-radius: 9999px;
-  border: 1px solid color-mix(in oklab, var(--primary) 18%, transparent);
+  border: 1px solid color-mix(in oklab, var(--primary) 22%, transparent);
   pointer-events: none;
 }
 .globe-orbit-dashed {
   border-style: dashed;
-  border-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
   animation: globe-orbit-spin 90s linear infinite;
 }
 .globe-orbit-dot::after {
   content: "";
   position: absolute;
-  top: -3px;
+  top: -4px;
   left: 50%;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
   border-radius: 9999px;
   background: var(--primary);
-  box-shadow: 0 0 12px var(--primary);
+  box-shadow: 0 0 16px var(--primary), 0 0 32px color-mix(in oklab, var(--primary) 50%, transparent);
 }
 .globe-orbit-dot { animation: globe-orbit-spin 40s linear infinite; }
 .text-gradient-primary {
@@ -641,7 +682,7 @@
 @keyframes live-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
 .live-ping { animation: live-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .globe-orbit-dashed, .globe-orbit-dot, .live-ping { animation: none; }
+  .globe-orbit-dashed, .globe-orbit-dot, .live-ping, .globe-halo, .globe-rim::before { animation: none; }
 }
 
 /* Member dashboard — aurora hero, glow cards, rings (scoped to .dash) */

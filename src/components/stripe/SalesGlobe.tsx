@@ -103,16 +103,16 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       phi,
       theta,
       dark: isDark ? 1 : 0,
-      diffuse: isDark ? 1.6 : 1.2,
-      mapSamples: 20000,
-      mapBrightness: isDark ? 7 : 8,
-      mapBaseBrightness: isDark ? 0.02 : 0,
-      baseColor,
+      diffuse: isDark ? 2.4 : 1.4,
+      mapSamples: 24000,
+      mapBrightness: isDark ? 9 : 8,
+      mapBaseBrightness: isDark ? 0.01 : 0,
+      baseColor: isDark ? mix([0.12, 0.14, 0.16], primary, 0.22) : baseColor,
       markerColor: primary,
-      glowColor: isDark ? mix([0.05, 0.05, 0.05], primary, 0.32) : mix(muted, primary, 0.4),
+      glowColor: isDark ? mix([0.02, 0.03, 0.04], primary, 0.45) : mix(muted, primary, 0.4),
       markers,
-      markerElevation: 0.02,
-      opacity: 0.96,
+      markerElevation: 0.025,
+      opacity: 0.92,
     });
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -283,6 +283,7 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
           ))}
         </div>
       ))}
+      <div className="globe-rim" aria-hidden />
       <div className="globe-orbit globe-orbit-dashed" style={{ inset: "-4%" }} aria-hidden />
       <div className="globe-orbit globe-orbit-dot" style={{ inset: "3%" }} aria-hidden />
       <div
