@@ -218,6 +218,40 @@ export function AppShell() {
     localStorage.setItem("sidebar_collapsed", String(collapsed));
   }, [collapsed]);
 
+  // Collapsed sidebar "peek": resting on the rail opens the full menu over the page (no layout shift).
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | null>(null);
+  const openPeek = () => {
+    if (!collapsed) return;
+    if (peekTimer.current) window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(true), 160);
+  };
+  const closePeek = () => {
+    if (peekTimer.current) window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(false), 120);
+  };
+  const toggleSidebar = () => {
+    if (peekTimer.current) window.clearTimeout(peekTimer.current);
+    setPeek(false);
+    setCollapsed((c) => !c);
+  };
+  useEffect(() => { if (!collapsed) setPeek(false); }, [collapsed]);
+  useEffect(() => { setPeek(false); }, [path]);
+  useEffect(() => () => { if (peekTimer.current) window.clearTimeout(peekTimer.current); }, []);
+  // Ctrl/⌘ + B toggles the sidebar, except while typing (keeps bold in editors).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "b") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      toggleSidebar();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  const shortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘B" : "Ctrl+B";
+
   const email = user?.email ?? "";
   const name = (user?.user_metadata as any)?.full_name || email.split("@")[0] || "Membro";
   const initials = name.slice(0, 2).toUpperCase();
@@ -305,6 +339,10 @@ export function AppShell() {
       <EdgesBackground />
       {/* Sidebar - single element with smooth width transition */}
       <aside
+        onMouseEnter={openPeek}
+        onMouseLeave={closePeek}
+        onFocusCapture={() => { if (collapsed) setPeek(true); }}
+        onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); }}
         className={`member-sidebar hidden md:flex fixed md:sticky top-0 left-0 z-40 h-screen shrink-0 border-r border-border flex-col transition-all duration-300 ease-in-out overflow-visible ${
           collapsed ? "w-14" : "w-72 member-sidebar-open"
         }`}
@@ -313,7 +351,7 @@ export function AppShell() {
         <Tooltip>
           <TooltipTrigger asChild>
         <button
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={toggleSidebar}
           className="absolute top-1/2 -translate-y-1/2 -right-3 z-50 h-6 w-6 rounded-full border border-border bg-background/80 backdrop-blur-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all shadow-md"
           aria-label={collapsed ? "Expandir sidebar" : "Recolher sidebar"}
         >
@@ -322,15 +360,21 @@ export function AppShell() {
           </svg>
         </button>
           </TooltipTrigger>
-          <TooltipContent side="right">{collapsed ? "Expandir menu" : "Recolher menu"}</TooltipContent>
+          <TooltipContent side="right">{collapsed ? `Expandir menu (${shortcut})` : `Recolher menu (${shortcut})`}</TooltipContent>
         </Tooltip>
-        {/* Collapsed content */}
-        <div className={`absolute inset-0 flex flex-col items-center py-4 gap-1 transition-opacity duration-200 ${collapsed ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
-          <Link to="/dashboard" className="mb-3 grid h-7 w-11 shrink-0 place-items-center" aria-label={siteSettings.name}>
+        {/* Collapsed content (icon rail) */}
+        <div className={`absolute inset-0 flex flex-col items-center py-4 gap-1 transition-opacity duration-200 ${collapsed && !peek ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+          <Link to="/dashboard" className="mb-2 grid h-7 w-11 shrink-0 place-items-center" aria-label={siteSettings.name}>
             <img src={brandMark.url} alt={siteSettings.name} className="h-7 w-11 object-contain" />
           </Link>
-          <div className="w-6 h-px bg-muted/40 mb-2" />
-          {allNav.map((item) => {
+          <button type="button" onClick={toggleSidebar} aria-label={`Expandir menu (${shortcut})`} title={`Expandir menu (${shortcut})`} className="mb-1 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card transition-colors">
+            <PanelLeftOpen className="h-4 w-4" />
+          </button>
+          <div className="member-rail-scroll flex-1 min-h-0 w-full overflow-y-auto flex flex-col items-center gap-1 py-1">
+          {filteredNavGroups.map((group, gi) => (
+            <div key={group.label} className="flex flex-col items-center gap-1">
+              {gi > 0 && <div className="w-6 h-px bg-muted/40 my-1.5" aria-hidden />}
+          {group.items.map((item) => {
             const active = path === item.to || path.startsWith(item.to + "/");
             const Icon = item.icon;
             return (
@@ -356,6 +400,9 @@ export function AppShell() {
               </Tooltip>
             );
           })}
+            </div>
+          ))}
+          </div>
           {isAdmin && (
             <>
               <div className="w-6 h-px bg-muted/40 my-2" />
@@ -386,8 +433,8 @@ export function AppShell() {
         </div>
 
         {/* Expanded content */}
-        <div className={`h-full flex flex-col p-5 min-w-[18rem] transition-opacity duration-200 ${collapsed ? "opacity-0 pointer-events-none" : "opacity-100"}`}>
-          <div className="flex items-center justify-between mb-8">
+        <div className={`h-full flex flex-col p-5 min-w-[18rem] transition-opacity duration-200 ${collapsed ? (peek ? "member-sidebar-peek opacity-100" : "opacity-0 pointer-events-none") : "opacity-100"}`}>
+          <div className="flex items-center justify-between gap-2 mb-8">
             <Link to="/dashboard" className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2">
               {siteSettings.logoUrl ? (
                 <img src={siteSettings.logoUrl} alt={siteSettings.name} className="h-10 w-full object-contain object-left" />
@@ -401,6 +448,15 @@ export function AppShell() {
                 <div className="text-[10px] text-muted-foreground mt-1.5">Members</div>
                </div>}
             </Link>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={collapsed ? `Fixar menu aberto (${shortcut})` : `Recolher menu (${shortcut})`}
+              title={collapsed ? `Fixar menu aberto (${shortcut})` : `Recolher menu (${shortcut})`}
+              className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-colors"
+            >
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </button>
           </div>
 
           <nav className="flex-1 overflow-y-auto -mx-1 px-1 space-y-5">
