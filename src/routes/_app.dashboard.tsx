@@ -28,6 +28,35 @@ export const Route = createFileRoute("/_app/dashboard")({
   }),
 });
 
+/* ── Floating ambient particles (CSS-driven, purely decorative) ── */
+function FloatingParticles() {
+  const count = 8;
+  const particles = React.useMemo(
+    () =>
+      Array.from({ length: count }, (_, i) => ({
+        key: i,
+        style: {
+          "--dur": `${6 + Math.random() * 8}s`,
+          "--delay": `${-Math.random() * 10}s`,
+          "--dx": `${(Math.random() - 0.5) * 120}px`,
+          "--dy": `${(Math.random() - 0.5) * 80}px`,
+          left: `${5 + Math.random() * 90}%`,
+          top: `${10 + Math.random() * 80}%`,
+          width: `${2 + Math.random() * 3}px`,
+          height: `${2 + Math.random() * 3}px`,
+        } as React.CSSProperties,
+      })),
+    [],
+  );
+  return (
+    <div className="dash-particles" aria-hidden>
+      {particles.map((p) => (
+        <div key={p.key} className="dash-particle" style={p.style} />
+      ))}
+    </div>
+  );
+}
+
 function getGreeting(): string {
   const hour = new Date().getHours();
   if (hour < 12) return "Bom dia";
@@ -209,13 +238,16 @@ function Dashboard() {
       {/* Hero */}
       <header className="dash-hero rounded-2xl border border-border p-6 sm:p-8">
         <DashboardMotion />
+        <div className="dash-hero-noise" aria-hidden />
+        <div className="dash-hero-orb-3" aria-hidden />
+        <FloatingParticles />
         <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
         <div className="relative flex flex-col md:flex-row md:items-center gap-6">
           <div className="min-w-0 flex-1 space-y-4">
             <span data-reveal style={revealDelay(0)} suppressHydrationWarning className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 backdrop-blur px-2.5 py-1 text-[11px] text-muted-foreground">
               <Sparkles className="h-3 w-3 text-primary" /> {today}
             </span>
-            <div data-reveal style={revealDelay(1)}>
+            <div data-reveal style={revealDelay(1)} className="dash-greeting-enter">
               <h1 className="text-3xl md:text-4xl font-semibold tracking-tight leading-tight">
                 {getGreeting()}, <span className="text-gradient-primary">{name}</span>
               </h1>
@@ -239,7 +271,7 @@ function Dashboard() {
                 </Link>
               )}
               {streak && streak.currentStreak > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-3 py-1.5 text-xs">
+                <span className="dash-live-indicator inline-flex items-center gap-1.5 rounded-full border border-border bg-background/50 px-3 py-1.5 text-xs">
                   <Flame className="h-3.5 w-3.5 text-primary" />
                   <span className="tabular-nums font-medium">{streak.currentStreak}</span>
                   <span className="text-muted-foreground">{streak.currentStreak === 1 ? "dia seguido" : "dias seguidos"}</span>
@@ -265,6 +297,8 @@ function Dashboard() {
       <PaymentReminderBanner />
       <StripeAlertsBanner />
 
+      <div className="dash-divider" aria-hidden />
+
       <div data-reveal>
         <StripeSalesPanel mock={mockSales && isAdmin === true} period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
@@ -276,6 +310,8 @@ function Dashboard() {
       <div data-reveal>
         <MetaCampaignPanel period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
+
+      <div className="dash-divider" aria-hidden />
 
       {/* Progress strip */}
       <section data-reveal className="dash-card p-4 sm:p-5">
@@ -290,7 +326,7 @@ function Dashboard() {
                 <span className="text-xs tabular-nums text-muted-foreground">{completedLessons} de {totalLessons} aulas</span>
               </div>
               <div className="flex items-center gap-3 mt-1.5">
-                <span className="text-2xl font-semibold tabular-nums leading-none"><CountUp value={overall} />%</span>
+                <span className="text-2xl font-semibold tabular-nums leading-none dash-stat-glow"><CountUp value={overall} />%</span>
                 <div className="dash-bar flex-1 h-1.5 rounded-full overflow-hidden">
                   <span style={{ width: mounted ? `${overall}%` : "0%" }} />
                 </div>
@@ -307,7 +343,7 @@ function Dashboard() {
               <div key={m.label} className="lg:px-6 flex items-center gap-3 min-w-0">
                 <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xl font-semibold tabular-nums leading-none">{typeof m.value === "number" ? <CountUp value={m.value} /> : m.value}</div>
+                  <div className="text-xl font-semibold tabular-nums leading-none dash-stat-glow">{typeof m.value === "number" ? <CountUp value={m.value} /> : m.value}</div>
                   <div className="text-[11px] text-muted-foreground mt-1 truncate">{m.label}</div>
                 </div>
               </div>
@@ -324,7 +360,7 @@ function Dashboard() {
           {inProgress.length > 0 && (
             <section>
               <SectionHead icon={Play} title="Continue de onde parou" to="/courses" linkLabel="Ver todos" />
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="dash-cascade grid md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {inProgress.slice(0, 3).map((c, i) => (
                   <CourseProgressCard key={c.id} course={c} index={i} />
                 ))}
@@ -340,7 +376,7 @@ function Dashboard() {
                 to="/courses"
                 linkLabel="Ver todos"
               />
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="dash-cascade grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {notStarted.slice(0, 4).map((c, i) => (
                   <NewCourseCard key={c.id} course={c} index={i} />
                 ))}
@@ -386,10 +422,10 @@ function Dashboard() {
             <SectionHead icon={Trophy} title="Conquistas" meta={`${unlockedCount} de ${achievements.length}`} />
             {unlocked.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mb-3">
-                {unlocked.map((a) => {
+                {unlocked.map((a, aIdx) => {
                   const Icon = ACHIEVEMENT_ICONS[a.id] || Trophy;
                   return (
-                    <span key={a.id} title={a.description} className="dash-badge-on inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium">
+                    <span key={a.id} title={a.description} className="dash-badge-on dash-badge-enter inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ animationDelay: `${aIdx * 80}ms` }}>
                       <Icon className="h-3 w-3" /> {a.title}
                     </span>
                   );

@@ -946,6 +946,253 @@
   .dash .dash-card-hover:hover img { transform: none; }
 }
 
+/* =========== Dashboard v4 — premium motion, ambient effects, micro-interactions =========== */
+
+/* --- Ambient floating orbs behind hero --- */
+.dash-hero-orb-3 {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  left: 30%;
+  top: -60px;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 14%, transparent), transparent);
+  filter: blur(40px);
+  z-index: -1;
+  animation: ambient-drift-x 20s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ambient-drift-x {
+  0%, 100% { translate: 0 0; }
+  33% { translate: 60px 20px; }
+  66% { translate: -30px -10px; }
+}
+
+/* --- Staggered cascade reveal for grid children --- */
+.dash .dash-cascade > * {
+  --ci: 0;
+}
+.dash .dash-cascade > *:nth-child(1) { --ci: 0; }
+.dash .dash-cascade > *:nth-child(2) { --ci: 1; }
+.dash .dash-cascade > *:nth-child(3) { --ci: 2; }
+.dash .dash-cascade > *:nth-child(4) { --ci: 3; }
+.dash .dash-cascade > *:nth-child(5) { --ci: 4; }
+.dash .dash-cascade > *:nth-child(6) { --ci: 5; }
+.dash[data-reveal-armed] .dash-cascade > [data-reveal]:not([data-revealed]) {
+  opacity: 0;
+  filter: blur(10px);
+  translate: 0 20px;
+  scale: 0.97;
+}
+.dash[data-reveal-armed] .dash-cascade > [data-reveal][data-revealed] {
+  transition:
+    opacity 0.8s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
+    filter 0.8s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
+    translate 1s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
+    scale 1s var(--ease-fluid) calc(var(--ci, 0) * 80ms + var(--rd, 0ms)),
+    border-color 0.5s ease, transform 0.6s var(--ease-fluid), box-shadow 0.6s ease;
+}
+
+/* --- Enhanced card hover with animated border gradient --- */
+@property --card-border-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.dash .dash-card-hover:hover::after {
+  opacity: 1;
+  background: conic-gradient(
+    from var(--card-border-ang),
+    transparent 0deg,
+    color-mix(in oklab, var(--primary) 55%, transparent) 60deg,
+    transparent 120deg,
+    transparent 360deg
+  );
+  animation: card-border-sweep 3s linear infinite;
+}
+@keyframes card-border-sweep { to { --card-border-ang: 360deg; } }
+
+/* --- Stat number glow on appear --- */
+.dash-stat-glow {
+  display: inline-block;
+  animation: stat-glow-in 1.2s var(--ease-fluid) forwards;
+}
+@keyframes stat-glow-in {
+  0% { text-shadow: 0 0 0 transparent; }
+  40% { text-shadow: 0 0 20px color-mix(in oklab, var(--primary) 50%, transparent); }
+  100% { text-shadow: 0 0 0 transparent; }
+}
+
+/* --- Floating particles layer --- */
+.dash-particles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dash-particle {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--primary);
+  opacity: 0;
+  animation: particle-float var(--dur, 12s) ease-in-out var(--delay, 0s) infinite;
+}
+@keyframes particle-float {
+  0% { opacity: 0; translate: 0 0; }
+  10% { opacity: 0.5; }
+  50% { opacity: 0.3; translate: var(--dx, 30px) var(--dy, -80px); }
+  90% { opacity: 0.5; }
+  100% { opacity: 0; translate: calc(var(--dx, 30px) * 2) calc(var(--dy, -80px) * 2); }
+}
+
+/* --- Section divider with animated gradient --- */
+.dash-divider {
+  position: relative;
+  height: 1px;
+  background: var(--border);
+  overflow: hidden;
+}
+.dash-divider::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  translate: -100% 0;
+  animation: divider-sweep 4s var(--ease-fluid) infinite;
+  opacity: 0.6;
+}
+@keyframes divider-sweep {
+  0% { translate: -100% 0; }
+  50% { translate: 100% 0; }
+  100% { translate: 100% 0; }
+}
+
+/* --- Enhanced live dot with ripple --- */
+.dash-live-indicator {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dash-live-indicator::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--primary);
+  animation: live-beacon 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes live-beacon {
+  0%, 100% { box-shadow: 0 0 4px var(--primary); scale: 1; }
+  50% { box-shadow: 0 0 14px var(--primary), 0 0 28px color-mix(in oklab, var(--primary) 30%, transparent); scale: 1.15; }
+}
+
+/* --- Hover glow intensification on cards --- */
+.dash .dash-card::before {
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 0%),
+    color-mix(in oklab, var(--primary) 12%, transparent),
+    transparent 55%);
+  transition: opacity 0.4s var(--ease-fluid);
+}
+.dash .dash-card:hover::before { opacity: 1; }
+
+/* --- Progress bar pulse on completion --- */
+.dash-bar-complete > span {
+  position: relative;
+}
+.dash-bar-complete > span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--primary);
+  animation: bar-pulse 2.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes bar-pulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.3; }
+}
+
+/* --- Achievement badge entrance --- */
+.dash-badge-enter {
+  animation: badge-pop 0.5s var(--ease-fluid) backwards;
+}
+@keyframes badge-pop {
+  from { scale: 0.5; opacity: 0; filter: blur(4px); }
+  to { scale: 1; opacity: 1; filter: blur(0); }
+}
+
+/* --- Smooth icon spin for refresh buttons --- */
+.dash-icon-spin {
+  animation: icon-spin 0.6s var(--ease-fluid);
+}
+@keyframes icon-spin { from { rotate: 0deg; } to { rotate: 360deg; } }
+
+/* --- Hero greeting text entrance --- */
+.dash-greeting-enter {
+  animation: greeting-rise 0.9s var(--ease-fluid) backwards;
+}
+@keyframes greeting-rise {
+  from { opacity: 0; translate: 0 12px; filter: blur(8px); }
+  to { opacity: 1; translate: 0 0; filter: blur(0); }
+}
+
+/* --- Card content shimmer on first load --- */
+.dash-card-enter {
+  animation: card-enter 0.7s var(--ease-fluid) backwards;
+}
+@keyframes card-enter {
+  from { opacity: 0; translate: 0 16px; scale: 0.97; }
+  to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+/* --- Ring draw animation (spring-like) --- */
+.dash-ring-draw {
+  stroke-dashoffset: var(--ring-full, 330);
+  animation: ring-draw 1.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes ring-draw {
+  to { stroke-dashoffset: var(--ring-target, 0); }
+}
+
+/* --- Streak day cells micro-animation --- */
+.dash-day-active {
+  animation: day-pop 0.4s var(--ease-fluid) backwards;
+}
+@keyframes day-pop {
+  from { scale: 0.7; opacity: 0; }
+  to { scale: 1; opacity: 1; }
+}
+
+/* --- Ambient noise texture overlay on hero --- */
+.dash-hero-noise {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 128px;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+}
+
+/* --- v4 reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  .dash-hero-orb-3, .dash-particles, .dash-particle { animation: none; display: none; }
+  .dash-divider::after { animation: none; }
+  .dash-live-indicator::before { animation: none; }
+  .dash-stat-glow { animation: none; }
+  .dash-badge-enter { animation: none; }
+  .dash-day-active { animation: none; }
+  .dash-greeting-enter { animation: none; }
+  .dash-card-enter { animation: none; }
+  .dash-ring-draw { animation: none; stroke-dashoffset: var(--ring-target, 0); }
+  .dash .dash-card-hover:hover::after { animation: none; }
+  .dash-bar-complete > span::before { animation: none; }
+}
+
 /* ============ Liquid glass — surfaces, cards and sidebar ============ */
 :root {
   --liquid-tint: oklch(1 0 0 / 0.05);
