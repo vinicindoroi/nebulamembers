@@ -218,7 +218,7 @@ function Dashboard() {
   }, []);
 
   return (
-    <div ref={revealRef} className="dash space-y-6">
+    <div ref={revealRef} className="dash space-y-5">
       {showMockToggle && isAdmin === true && createPortal(
         <button
           onClick={() => setMockSales((v) => !v)}
@@ -236,11 +236,8 @@ function Dashboard() {
         document.body,
       )}
       {/* Hero */}
-      <header className="dash-hero rounded-2xl border border-border p-6 sm:p-8">
+      <header className="dash-hero nb-panel p-6 sm:p-8">
         <DashboardMotion />
-        <div className="dash-hero-aurora" aria-hidden />
-        <div className="dash-hero-noise" aria-hidden />
-        <div className="dash-hero-orb-3" aria-hidden />
         <FloatingParticles />
         <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
         <div className="relative flex flex-col md:flex-row md:items-center gap-6">
@@ -298,8 +295,6 @@ function Dashboard() {
       <PaymentReminderBanner />
       <StripeAlertsBanner />
 
-      <div className="dash-divider" aria-hidden />
-
       <div data-reveal>
         <StripeSalesPanel mock={mockSales && isAdmin === true} period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
@@ -311,8 +306,6 @@ function Dashboard() {
       <div data-reveal>
         <MetaCampaignPanel period={salesPeriod} onPeriodChange={setSalesPeriod} />
       </div>
-
-      <div className="dash-divider" aria-hidden />
 
       {/* Progress strip */}
       <section data-reveal className="dash-card p-4 sm:p-5">

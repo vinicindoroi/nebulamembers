@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
@@ -13,7 +13,9 @@ import { hourlySeries, toMajor, declineCountLabel, declineRateLabel, diagnoseDec
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { countryName, flag, money } from "./format";
+import { countryName, money } from "./format";
+import { Flag } from "./Flag";
+import { CampaignName, CopyButton, PeriodPill, SectionHead, useCopy } from "@/components/dashboard/DashUI";
 
 type Preset = "today" | "7" | "30" | "90" | "month" | "custom";
 const PRESETS: { id: Exclude<Preset, "custom">; label: string }[] = [
@@ -132,43 +134,20 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
     (format(range.from, "yyyy-MM-dd") === format(range.to, "yyyy-MM-dd") ? "" : ` – ${format(range.to, "dd MMM yyyy", { locale: ptBR })}`);
 
   return (
-    <section className="dash-card p-5 sm:p-6 space-y-6">
-      <header className="flex flex-col lg:flex-row lg:items-center gap-4">
-        <div className="flex-1 min-w-0 flex items-center gap-3">
-          <span className="dash-icon-tile h-9 w-9 rounded-xl flex items-center justify-center shrink-0">
-            <History className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-sm font-medium flex items-center gap-2">
-              Histórico de vendas
-              {preview && (
-                <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Prévia</span>
-              )}
-            </h2>
-            <p suppressHydrationWarning className="text-xs text-muted-foreground mt-0.5">
-              {preview ? "Exemplo do que aparece com sua Stripe conectada" : rangeLabel}
-            </p>
-          </div>
-        </div>
-
-        <div className={`flex flex-wrap items-center gap-2 ${preview ? "pointer-events-none opacity-50" : ""}`}>
-          <div className="flex gap-1 p-1 rounded-full bg-muted/40 border border-border" role="group" aria-label="Período">
-            {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setPreset(p.id)}
-                aria-pressed={preset === p.id}
-                className={`text-xs px-3 py-1 rounded-full transition-colors ${preset === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
+    <section className="nb-panel p-5 sm:p-7 space-y-6">
+      <SectionHead
+        icon={History}
+        eyebrow="Stripe"
+        title="Histórico de vendas"
+        badge={preview ? <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-normal uppercase tracking-[0.14em] text-muted-foreground">Prévia</span> : undefined}
+        subtitle={preview ? "Exemplo do que aparece com sua Stripe conectada" : rangeLabel}
+        actions={<div className={`flex flex-wrap items-center gap-2 ${preview ? "pointer-events-none opacity-50" : ""}`}>
+          <PeriodPill options={PRESETS.map((p) => ({ value: p.id, label: p.label }))} value={preset === "custom" ? null : preset} onChange={(v) => setPreset(v)} />
           <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
             <PopoverTrigger asChild>
               <button
                 aria-pressed={preset === "custom"}
-                className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors ${preset === "custom" ? "border-primary/50 text-primary bg-primary/10" : "border-border text-muted-foreground hover:text-foreground"}`}
+                className={`cmd-period-solo ${preset === "custom" ? "is-on" : ""}`}
               >
                 <CalendarRange className="h-3.5 w-3.5" />
                 {preset === "custom" && custom?.from ? rangeLabel : "Personalizado"}
@@ -191,8 +170,8 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
               />
             </PopoverContent>
           </Popover>
-        </div>
-      </header>
+        </div>}
+      />
 
       {!mock && q.isLoading ? (
         <div className="space-y-4" aria-busy="true">
@@ -229,7 +208,7 @@ export function StripeSalesHistory({ mock = false, period }: { mock?: boolean; p
               rows={h.countries.slice(0, 5)}
               total={h.revenue}
               cur={h.currency}
-              label={(k) => `${flag(k)} ${countryName(k)}`}
+              label={(k) => <span className="inline-flex items-center gap-2 min-w-0"><Flag code={k} /><span className="truncate">{countryName(k)}</span></span>}
               empty="Nenhuma venda com país identificado."
             />
             <RecentSales sales={h.recent} preview={preview} className="md:col-span-2 xl:col-span-1" />
@@ -264,12 +243,12 @@ function Kpis({ h }: { h: History }) {
       {items.map((it) => {
         const Icon = it.icon;
         return (
-          <div key={it.label} className={`rounded-xl border p-3.5 min-w-0 ${it.accent ? "border-primary/25 bg-primary/5" : "border-border bg-muted/20"}`}>
+          <div key={it.label} className={`nb-tile min-w-0 ${it.accent ? "nb-tile-accent" : ""}`}>
             <div className="flex items-center gap-1.5 text-muted-foreground">
               <Icon className={`h-3.5 w-3.5 shrink-0 ${it.accent ? "text-primary" : ""}`} />
               <span className="text-[11px] truncate">{it.label}</span>
             </div>
-            <div className={`mt-1.5 text-lg sm:text-xl font-semibold tabular-nums tracking-tight truncate ${it.accent ? "text-gradient-primary" : ""}`} title={it.value}>
+            <div className={`mt-1.5 text-base sm:text-xl font-semibold tabular-nums tracking-tight truncate ${it.accent ? "text-gradient-primary" : ""}`} title={it.value}>
               {it.value}
             </div>
             {"hint" in it && it.hint && <div className="text-[11px] text-muted-foreground mt-0.5 truncate">{it.hint}</div>}
@@ -290,7 +269,7 @@ function RevenueChart({ series, hours, currency }: { series: DayPoint[]; hours: 
   const compact = (v: number) =>
     new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
   return (
-    <div className="rounded-xl border border-border bg-muted/10 p-3 sm:p-4">
+    <div className="nb-tile p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <p className="text-xs text-muted-foreground">{hourly ? "Vendas por hora" : "Faturamento por dia"}</p>
@@ -348,26 +327,34 @@ function RevenueChart({ series, hours, currency }: { series: DayPoint[]; hours: 
 }
 
 function CampaignBlock({ h }: { h: History }) {
+  const { copied, copy } = useCopy();
   return (
     <div className="space-y-4 min-w-0">
-      <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 flex items-center gap-3 min-w-0">
-        <span className="h-9 w-9 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
-          <Trophy className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <div className="text-[11px] text-muted-foreground">Campanha que mais vendeu</div>
-          <div className="text-sm font-medium truncate" title={h.topCampaign?.key}>{h.topCampaign?.key ?? "—"}</div>
-          <div className="text-[11px] text-muted-foreground truncate">
-            {h.topCampaign ? `${money(h.topCampaign.revenue, h.currency)} · ${h.topCampaign.orders} ${h.topCampaign.orders === 1 ? "venda" : "vendas"}` : "Nenhuma venda com utm_campaign"}
-          </div>
+      <div className="cmd-champion rounded-xl p-4 min-w-0">
+        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <Trophy className="h-3.5 w-3.5 text-primary" /> <span className="flex-1">Campanha que mais vendeu</span>
+          {h.topCampaign && <CopyButton text={h.topCampaign.key} copied={copied === h.topCampaign.key} onCopy={copy} />}
         </div>
+        {h.topCampaign ? <CampaignName raw={h.topCampaign.key} lines={2} className="mt-2 block text-sm font-medium leading-snug" /> : <p className="mt-2 text-sm font-medium">—</p>}
+        <p className="mt-1 text-xs text-muted-foreground">
+          {h.topCampaign ? <><span className="text-primary tabular-nums">{money(h.topCampaign.revenue, h.currency)}</span> · {h.topCampaign.orders} {h.topCampaign.orders === 1 ? "venda" : "vendas"}</> : "Nenhuma venda com utm_campaign"}
+        </p>
       </div>
-      <TopList icon={Megaphone} title="Top 5 campanhas" rows={h.campaigns.slice(0, 5)} total={h.revenue} cur={h.currency} label={(k) => k} empty="Nenhuma campanha no período." />
+      <TopList
+        icon={Megaphone}
+        title="Top 5 campanhas"
+        rows={h.campaigns.slice(0, 5)}
+        total={h.revenue}
+        cur={h.currency}
+        label={(k) => <CampaignName raw={k} />}
+        action={(k) => <CopyButton text={k} copied={copied === k} onCopy={copy} className="opacity-50 group-hover:opacity-100 focus-visible:opacity-100" />}
+        empty="Nenhuma campanha no período."
+      />
     </div>
   );
 }
 
-function TopList({ icon: Icon, title, rows, total, cur, label, empty }: { icon: any; title: string; rows: Ranked[]; total: number; cur: string | null; label: (k: string) => string; empty: string }) {
+function TopList({ icon: Icon, title, rows, total, cur, label, empty, action }: { icon: typeof Globe2; title: string; rows: Ranked[]; total: number; cur: string | null; label: (k: string) => ReactNode; empty: string; action?: (k: string) => ReactNode }) {
   return (
     <div className="min-w-0">
       <h3 className="text-xs font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
@@ -379,14 +366,15 @@ function TopList({ icon: Icon, title, rows, total, cur, label, empty }: { icon: 
         <ol className="space-y-2.5">
           {rows.map((r, i) => (
             <li key={r.key} className="min-w-0">
-              <div className="flex items-center gap-2 text-xs">
+              <div className="group flex items-center gap-2 text-xs">
                 <span className="w-4 text-muted-foreground tabular-nums">{i + 1}</span>
-                <span className="flex-1 truncate" title={r.key}>{label(r.key)}</span>
+                <span className="flex-1 min-w-0">{label(r.key)}</span>
                 <span className="tabular-nums shrink-0">{money(r.revenue, cur)}</span>
+                {action?.(r.key)}
               </div>
               <div className="mt-1 ml-6 flex items-center gap-2">
-                <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${total ? Math.max(2, (r.revenue / total) * 100) : 0}%` }} />
+                <div className="flex-1 h-1 rounded-full bg-muted/60 overflow-hidden">
+                  <div className="cmd-rank-fill h-full rounded-full" style={{ width: `${total ? Math.max(2, (r.revenue / total) * 100) : 0}%`, animationDelay: `${150 + i * 80}ms` }} />
                 </div>
                 <span className="text-[10px] text-muted-foreground tabular-nums w-14 text-right">
                   {r.orders} {r.orders === 1 ? "venda" : "vendas"}
@@ -415,7 +403,7 @@ function RecentSales({ sales, preview, className = "" }: { sales: Sale[]; previe
           {sales.map((s, i) => (
             <li key={`${s.created}-${i}`} className="py-2 first:pt-0 flex items-center gap-3 text-xs min-w-0">
               <span className="text-base leading-none w-5 text-center shrink-0" title={s.country ? countryName(s.country) : "País desconhecido"}>
-                {s.country ? flag(s.country) : "·"}
+                {s.country ? <Flag code={s.country} /> : "·"}
               </span>
               <div className="flex-1 min-w-0">
                 <div className="truncate">{s.campaign ?? <span className="text-muted-foreground">sem campanha</span>}</div>
@@ -470,7 +458,7 @@ function Declines({ d }: { d: DeclineSummary & { truncated: boolean } }) {
               {d.recent.map((x, i) => (
                 <li key={`${x.created}-${i}`} className="py-2 first:pt-0 flex items-center gap-3 text-xs min-w-0">
                   <span className="text-base leading-none w-5 text-center shrink-0" title={x.country ? countryName(x.country) : "País desconhecido"}>
-                    {x.country ? flag(x.country) : "·"}
+                    {x.country ? <Flag code={x.country} /> : "·"}
                   </span>
                   <div className="flex-1 min-w-0">
                     <div className="truncate">{x.reason}</div>

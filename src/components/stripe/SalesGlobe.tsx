@@ -60,7 +60,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       const scale = r / (0.4 * h);
       return { width: w, height: h, scale, offset: [(2 * (cx - w / 2)) / scale, (2 * (cy - h / 2)) / scale] };
     };
-    const focusY = (v: GlobeView) => v.height * (v.width / v.height >= 1.5 ? 0.56 : 0.55);
+    const focusY = (v: GlobeView) => v.height * (v.width / v.height >= 1.5 ? 0.44 : 0.55);
     let view = frameFor(wrap.offsetWidth || 480, wrap.offsetHeight || 420);
     const publishFrame = () => {
       const f = globeFrame(view);

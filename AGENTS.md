@@ -47,5 +47,6 @@
 - Dashboard/history/campaigns reuse the server-only Stripe range snapshot for five minutes, scoped by approved owner and connection version; reject incomplete coverage and slice ranges to avoid extra provider reads.
 
 - Sales globe: keep COBE `mapSamples` at 30k or below (higher values silently corrupt southern-hemisphere land); framing (scale/offset) must go through `globeFrame`/`projectGlobePoint` so hover, radar ping and CSS limb stay aligned. The connected sales layout lives in the presentational SalesCommandView (props only, no fetching); visual effects never add arcs or lights that are not real sales/visits.
+- Dashboard sections share one look: wrap each in `nb-panel`, head it with `SectionHead`, use `PeriodPill` for period switches and `nb-tile` for metric tiles (src/components/dashboard/DashUI.tsx); campaign rankings live only in the sales history, the globe panel owns countries.
 
 - MailMKT: see src/components/mailmkt/AGENTS.md.

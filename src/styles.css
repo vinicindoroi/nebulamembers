@@ -1295,6 +1295,7 @@
 .cmd-period {
   position: relative;
   display: grid;
+  max-width: 100%;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   padding: 3px;
@@ -1322,6 +1323,7 @@
   font-size: 0.75rem;
   border-radius: 9999px;
   color: var(--muted-foreground);
+  white-space: nowrap;
   transition: color 0.3s ease;
 }
 .cmd-period-btn:hover { color: var(--foreground); }
@@ -2901,3 +2903,100 @@
     border-top: 1px solid var(--border);
   }
 }
+
+/* ============ Nebula dashboard surface system (one look for every section) ============
+   Calm, hydr-like: dark space-tinted glass, thin gradient rim brighter at the top,
+   a faint cyan hairline, consistent radius, header and tiles. Semantic tokens only. */
+.dash { --nb-rim: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 13%, transparent), color-mix(in oklab, var(--foreground) 4%, transparent) 45%, color-mix(in oklab, var(--foreground) 7%, transparent)); }
+.nb-panel,
+.dash .dash-card {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--globe-space) 82%, transparent), color-mix(in oklab, var(--globe-space) 94%, transparent)) padding-box,
+    var(--nb-rim) border-box;
+  background-size: auto;
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent), 0 30px 60px -44px rgb(0 0 0 / 0.75);
+  animation: none;
+}
+.dash .dash-card { border-radius: 18px; }
+.nb-panel::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 14%;
+  right: 14%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--globe-limb) 55%, transparent), transparent);
+  pointer-events: none;
+  z-index: 40;
+}
+.cmd.nb-panel {
+  background: var(--globe-space) padding-box, var(--nb-rim) border-box;
+}
+.dash .dash-card-hover:hover { border-color: transparent; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 7%, transparent), 0 24px 48px -30px color-mix(in oklab, var(--globe-limb) 35%, transparent); }
+
+/* Hero joins the same family: space base + one soft nebula glow, no colour blobs */
+.dash-hero.nb-panel {
+  background:
+    radial-gradient(55% 120% at 85% -10%, color-mix(in oklab, var(--globe-limb) 12%, transparent), transparent 60%),
+    radial-gradient(40% 90% at 55% 120%, color-mix(in oklab, var(--globe-visit) 8%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in oklab, var(--globe-space) 82%, transparent), var(--globe-space)) padding-box,
+    var(--nb-rim) border-box;
+}
+.dash-hero.nb-panel::after { opacity: 0.45; }
+
+/* Section header */
+.nb-head { display: flex; flex-direction: column; gap: 1rem; }
+@media (min-width: 1024px) { .nb-head { flex-direction: row; align-items: center; } }
+.nb-head-icon {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 2.5rem; height: 2.5rem; border-radius: 0.85rem;
+  color: var(--primary);
+  background: linear-gradient(150deg, color-mix(in oklab, var(--primary) 18%, transparent), color-mix(in oklab, var(--primary) 4%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 22%, transparent), 0 8px 20px -12px color-mix(in oklab, var(--primary) 60%, transparent);
+}
+.nb-eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--muted-foreground); }
+
+/* Tiles inside panels (KPIs, chart frame, metrics) */
+.nb-tile {
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  background: color-mix(in oklab, var(--foreground) 2.5%, transparent);
+  transition: border-color 0.3s ease, background-color 0.3s ease, transform 0.3s ease;
+}
+.nb-tile:hover { border-color: color-mix(in oklab, var(--primary) 26%, transparent); }
+.nb-tile-accent {
+  border-color: color-mix(in oklab, var(--primary) 26%, transparent);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 60%), color-mix(in oklab, var(--primary) 3%, transparent);
+}
+.cmd .cmd-kpi { border-radius: 14px; border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent); }
+
+/* One control language: pill switch, single toggle and select share the same shape */
+.cmd-period-solo {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-size: 0.75rem; padding: 0.42rem 0.8rem; border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  color: var(--muted-foreground);
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.cmd-period-solo:hover { color: var(--foreground); }
+.cmd-period-solo.is-on { color: var(--primary); border-color: color-mix(in oklab, var(--primary) 50%, transparent); background: color-mix(in oklab, var(--primary) 10%, transparent); }
+.nb-select { border-radius: 9999px !important; background: color-mix(in oklab, var(--foreground) 4%, transparent) !important; height: 2.1rem; font-size: 0.75rem; }
+
+/* Country list floating over the planet */
+.cmd-dock {
+  border-radius: 16px;
+  padding: 0.7rem 0.6rem 0.6rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
+  background: color-mix(in oklab, var(--globe-space) 74%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.8), inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  animation: cmd-rise 0.8s 0.25s var(--ease-fluid, ease-out) backwards;
+}
+@media (prefers-reduced-motion: reduce) { .cmd-dock { animation: none; } }
