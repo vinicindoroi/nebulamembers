@@ -5,7 +5,7 @@ import {
   PanelLeftClose, PanelLeftOpen, StickyNote, HelpCircle, Trello, Mic, Lock, Package, Flame, CalendarClock, Activity, HeartPulse, Zap, ShieldCheck,
   Megaphone, Workflow, Mail,
 } from "lucide-react";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useMobileDrawer } from "@/hooks/use-mobile-drawer";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdmin } from "@/hooks/use-admin";
@@ -222,16 +222,24 @@ export function AppShell() {
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<number | null>(null);
   const openPeek = () => {
-    if (!collapsed) return;
-    if (peekTimer.current) window.clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => setPeek(true), 160);
+    if (!collapsed || peek || peekTimer.current) return;
+    peekTimer.current = window.setTimeout(() => { peekTimer.current = null; setPeek(true); }, 180);
+  };
+  const cancelPeekOpen = () => {
+    if (peekTimer.current) { window.clearTimeout(peekTimer.current); peekTimer.current = null; }
   };
   const closePeek = () => {
-    if (peekTimer.current) window.clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => setPeek(false), 120);
+    cancelPeekOpen();
+    peekTimer.current = window.setTimeout(() => { peekTimer.current = null; setPeek(false); }, 120);
+  };
+  // Hovering the expand buttons never opens the peek, so they stay clickable.
+  const onRailPointerMove = (e: ReactPointerEvent) => {
+    if ((e.target as HTMLElement).closest("[data-no-peek]")) { if (!peek) cancelPeekOpen(); return; }
+    if (peek && peekTimer.current) cancelPeekOpen(); // came back before the close fired
+    openPeek();
   };
   const toggleSidebar = () => {
-    if (peekTimer.current) window.clearTimeout(peekTimer.current);
+    cancelPeekOpen();
     setPeek(false);
     setCollapsed((c) => !c);
   };
@@ -339,9 +347,14 @@ export function AppShell() {
       <EdgesBackground />
       {/* Sidebar - single element with smooth width transition */}
       <aside
-        onMouseEnter={openPeek}
+        onPointerMove={onRailPointerMove}
         onMouseLeave={closePeek}
-        onFocusCapture={() => { if (collapsed) setPeek(true); }}
+        onFocusCapture={(e) => {
+          // Keyboard (Tab) focus opens the peek; a mouse click on a rail button must not, or the
+          // peek would cover the button between press and release and swallow the click.
+          const t = e.target as HTMLElement;
+          if (collapsed && !t.closest("[data-no-peek]") && t.matches(":focus-visible")) setPeek(true);
+        }}
         onBlurCapture={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false); }}
         className={`member-sidebar hidden md:flex fixed md:sticky top-0 left-0 z-40 h-screen shrink-0 border-r border-border flex-col transition-all duration-300 ease-in-out overflow-visible ${
           collapsed ? "w-14" : "w-72 member-sidebar-open"
@@ -352,6 +365,7 @@ export function AppShell() {
           <TooltipTrigger asChild>
         <button
           onClick={toggleSidebar}
+          data-no-peek
           className="absolute top-1/2 -translate-y-1/2 -right-3 z-50 h-6 w-6 rounded-full border border-border bg-background/80 backdrop-blur-xl flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-white/10 transition-all shadow-md"
           aria-label={collapsed ? "Expandir sidebar" : "Recolher sidebar"}
         >
@@ -367,7 +381,7 @@ export function AppShell() {
           <Link to="/dashboard" className="mb-2 grid h-7 w-11 shrink-0 place-items-center" aria-label={siteSettings.name}>
             <img src={brandMark.url} alt={siteSettings.name} className="h-7 w-11 object-contain" />
           </Link>
-          <button type="button" onClick={toggleSidebar} aria-label={`Expandir menu (${shortcut})`} title={`Expandir menu (${shortcut})`} className="mb-1 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card transition-colors">
+          <button type="button" data-no-peek onClick={toggleSidebar} aria-label={`Expandir menu (${shortcut})`} title={`Expandir menu (${shortcut})`} className="mb-1 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-card transition-colors">
             <PanelLeftOpen className="h-4 w-4" />
           </button>
           <div className="member-rail-scroll flex-1 min-h-0 w-full overflow-y-auto flex flex-col items-center gap-1 py-1">
@@ -448,15 +462,26 @@ export function AppShell() {
                 <div className="text-[10px] text-muted-foreground mt-1.5">Members</div>
                </div>}
             </Link>
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={collapsed ? `Fixar menu aberto (${shortcut})` : `Recolher menu (${shortcut})`}
-              title={collapsed ? `Fixar menu aberto (${shortcut})` : `Recolher menu (${shortcut})`}
-              className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-colors"
-            >
-              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            </button>
+            {collapsed ? (
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                title={`Manter o menu sempre aberto (${shortcut})`}
+                className="shrink-0 inline-flex items-center gap-1.5 h-8 rounded-full border border-primary/40 bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
+              >
+                <PanelLeftOpen className="h-3.5 w-3.5" /> Manter aberto
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleSidebar}
+                aria-label={`Recolher menu (${shortcut})`}
+                title={`Recolher menu (${shortcut})`}
+                className="shrink-0 h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-colors"
+              >
+                <PanelLeftClose className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           <nav className="flex-1 overflow-y-auto -mx-1 px-1 space-y-5">
