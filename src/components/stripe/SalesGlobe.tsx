@@ -135,34 +135,36 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       const sp = Math.sin(ph), cp = Math.cos(ph), st = Math.sin(th), ct = Math.cos(th);
       const out: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
       for (const r of relief) {
-        const color = mix(fadeTo, tgt === r.country ? r.hot : r.color, ease);
+        const color = tgt === r.country ? r.hot : r.color;
         for (const d of r.dots) {
           // How squarely the dot faces the camera (1 = centre of the disc, 0 = limb).
           const facing = -sp * ct * d.v[0] + st * d.v[1] + cp * ct * d.v[2];
           if (facing < 0.22) continue;
-          out.push({ location: d.location, size: RELIEF_SIZE * smooth(0.22, 0.55, facing), color });
+          out.push({ location: d.location, size: RELIEF_SIZE * ease * smooth(0.22, 0.55, facing), color });
         }
       }
       return out;
     };
     const FLASH = 900; // ms a flash lasts
+    const lightVec = sized.map((m) => toVec(m.location));
     const pulseMarkers = (t: number, ph: number, th: number) => {
-      const glows: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
-      const cores: typeof glows = [];
-      for (const m of sized) {
+      const sp = Math.sin(ph), cp = Math.cos(ph), st = Math.sin(th), ct = Math.cos(th);
+      const cores: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
+      sized.forEach((m, i) => {
+        // Lights fade out towards the limb like the relief, so nothing hangs off the planet's edge.
+        const v = lightVec[i]!;
+        const facing = -sp * ct * v[0] + st * v[1] + cp * ct * v[2];
+        if (facing < 0.12) return;
+        const edge = smooth(0.12, 0.4, facing);
         const cycle = Math.floor(t / m.period + rand(m.seed));
         const start = (cycle - rand(m.seed)) * m.period + rand(m.seed * 31 + cycle) * (m.period - FLASH);
         const e = t - start;
-        const k = e >= 0 && e < FLASH ? e / FLASH : -1;         // 0..1 while flashing
-        if (k < 0) {
-          cores.push({ location: m.location, size: m.core * 0.75, color: m.dim });
-          continue;
-        }
-        const pop = Math.sin(Math.PI * Math.min(1, k * 1.6));  // fast rise, quick fall
-        glows.push({ location: m.location, size: m.core * (1.4 + 2.2 * k), color: mix(m.base, fadeTo, Math.min(1, k * 1.15)) });
-        cores.push({ location: m.location, size: m.core * (0.75 + 0.75 * pop), color: mix(m.dim, m.bright, pop) });
-      }
-      return [...reliefMarkers(t, ph, th), ...glows, ...cores];
+        const k = e >= 0 && e < FLASH ? e / FLASH : -1; // 0..1 while flashing
+        // A flash is a brighter, slightly bigger core; no expanding disc (it read as a dark stain on land).
+        const pop = k < 0 ? 0 : Math.sin(Math.PI * Math.min(1, k * 1.6));
+        cores.push({ location: m.location, size: m.core * (0.75 + 0.6 * pop) * edge, color: mix(m.dim, m.bright, pop) });
+      });
+      return [...reliefMarkers(t, ph, th), ...cores];
     };
 
 
