@@ -139,7 +139,10 @@
   --globe-sale: oklch(0.62 0.19 258);
   --accent-glow: oklch(0.8 0.13 200);
   --globe-glow: var(--accent-glow);
-  --globe-space: oklch(0.135 0.018 225);
+  --globe-space: oklch(0.172 0.006 205);
+  /* Dashboard panels sit on the platform's neutral greys (between --background and --card). */
+  --nb-surface: oklch(0.185 0.005 200);
+  --nb-surface-2: oklch(0.172 0.005 200);
   --globe-land: oklch(0.56 0.06 200);
   --globe-limb: oklch(0.86 0.11 198);
   --globe-light: oklch(0.97 0.05 195);
@@ -188,7 +191,9 @@
   --globe-sale: oklch(0.55 0.2 260);
   --accent-glow: oklch(0.62 0.13 210);
   --globe-glow: var(--accent-glow);
-  --globe-space: oklch(0.97 0.008 220);
+  --globe-space: oklch(0.975 0.004 220);
+  --nb-surface: oklch(1 0 0);
+  --nb-surface-2: oklch(0.99 0 0);
   --globe-land: oklch(0.86 0.02 210);
   --globe-limb: oklch(0.6 0.11 210);
   --globe-light: oklch(0.55 0.13 215);
@@ -599,8 +604,8 @@
   isolation: isolate;
   overflow: hidden;
   background:
-    radial-gradient(60% 50% at 20% 0%, color-mix(in oklab, var(--globe-visit) 7%, transparent), transparent 70%),
-    radial-gradient(80% 60% at 70% 10%, color-mix(in oklab, var(--globe-limb) 6%, transparent), transparent 70%),
+    radial-gradient(60% 50% at 20% 0%, color-mix(in oklab, var(--globe-visit) 4%, transparent), transparent 70%),
+    radial-gradient(80% 60% at 70% 10%, color-mix(in oklab, var(--globe-limb) 5%, transparent), transparent 70%),
     var(--globe-space);
 }
 /* Planet seen from orbit. --gcx/--gcy/--gr (sphere centre + radius, px) come from SalesGlobe. */
@@ -2915,7 +2920,7 @@
   border: 1px solid transparent;
   border-radius: 22px;
   background:
-    linear-gradient(180deg, color-mix(in oklab, var(--globe-space) 82%, transparent), color-mix(in oklab, var(--globe-space) 94%, transparent)) padding-box,
+    linear-gradient(180deg, var(--nb-surface), var(--nb-surface-2)) padding-box,
     var(--nb-rim) border-box;
   background-size: auto;
   backdrop-filter: blur(18px);
@@ -2942,9 +2947,9 @@
 /* Hero joins the same family: space base + one soft nebula glow, no colour blobs */
 .dash-hero.nb-panel {
   background:
-    radial-gradient(55% 120% at 85% -10%, color-mix(in oklab, var(--globe-limb) 12%, transparent), transparent 60%),
-    radial-gradient(40% 90% at 55% 120%, color-mix(in oklab, var(--globe-visit) 8%, transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in oklab, var(--globe-space) 82%, transparent), var(--globe-space)) padding-box,
+    radial-gradient(55% 120% at 85% -10%, color-mix(in oklab, var(--globe-limb) 8%, transparent), transparent 60%),
+    radial-gradient(40% 90% at 55% 120%, color-mix(in oklab, var(--globe-visit) 5%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--nb-surface), var(--nb-surface-2)) padding-box,
     var(--nb-rim) border-box;
 }
 .dash-hero.nb-panel::after { opacity: 0.45; }

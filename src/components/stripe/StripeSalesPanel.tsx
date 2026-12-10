@@ -7,7 +7,7 @@ import type { PeriodTotals, SalesWindow } from "@/lib/stripe-sales";
 import { COUNTRY_CENTROIDS } from "@/lib/country-centroids";
 import type { GlobePoint } from "./SalesGlobe";
 import { useFunnelLive } from "@/hooks/use-funnel-live";
-import { SalesCommandView, type CommandMeta } from "./SalesCommandView";
+import { SALES_PERIOD_OPTIONS, SalesCommandView, type CommandMeta } from "./SalesCommandView";
 import { useMetaSpend } from "@/hooks/use-meta-spend";
 import { dashboardRoas, dashboardRevenueMajor } from "@/lib/meta/dashboard-roas";
 
@@ -87,53 +87,32 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   );
 
   if (!mock && q.isLoading) {
+    // Same layout as the loaded command panel, so nothing jumps when the numbers arrive.
     return (
-      <section className="relative nb-panel overflow-hidden grid lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-stretch">
-        <div className="sales-hairline absolute inset-x-0 top-0 h-px" aria-hidden />
-        <GlobeStage points={[]} focus={PREVIEW_HUB} />
-        <div className="p-6 sm:p-8 flex flex-col justify-center gap-5" aria-busy="true">
-          <div className="flex items-center justify-between">
-            <p className="inline-flex items-center gap-2 text-xs text-muted-foreground"><LiveDot /> Buscando suas vendas na Stripe…</p>
-            <div className="flex gap-1 p-1 rounded-full bg-muted/40 border border-border">
-              {[1, 2, 3, 4].map((i) => <div key={i} className="h-6 w-10 rounded-full dash-skel" />)}
+      <section className="cmd nb-panel relative overflow-hidden flex flex-col" aria-busy="true">
+        <div className="cmd-globe relative h-[300px] sm:h-[360px] lg:absolute lg:inset-0 lg:h-auto">
+          <CommandGlobe points={[]} focus={PREVIEW_HUB} currency={null} period={period} target={null} />
+        </div>
+        <div className="cmd-scrim" aria-hidden />
+        <div className="relative z-20 flex flex-col gap-6 p-5 sm:p-8 lg:w-[min(600px,48%)] lg:min-h-[560px] lg:justify-center">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="flex-1 inline-flex items-center gap-2 text-xs text-muted-foreground"><LiveDot /> Buscando suas vendas na Stripe…</p>
+            <div className="cmd-period opacity-60" aria-hidden>
+              {SALES_PERIOD_OPTIONS.map((o) => <span key={String(o.value)} className="cmd-period-btn">{o.label}</span>)}
             </div>
           </div>
           <div>
-            <div className="h-3 w-32 rounded dash-skel" />
-            <div className="h-10 w-56 rounded-lg dash-skel mt-2" />
+            <div className="h-3 w-40 rounded dash-skel" />
+            <div className="mt-3 h-14 w-72 max-w-full rounded-xl dash-skel" />
+            <div className="mt-3 h-5 w-52 rounded-full dash-skel" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5">
-              <div className="h-3 w-14 rounded dash-skel" />
-              <div className="mt-2 flex items-end justify-between">
-                <div className="h-5 w-12 rounded dash-skel" />
-                <div className="h-5 w-16 rounded dash-skel" />
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="cmd-kpi">
+                <div className="h-3 w-16 rounded dash-skel" />
+                <div className="mt-3 h-6 w-24 rounded dash-skel" />
               </div>
-            </div>
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5">
-              <div className="h-3 w-20 rounded dash-skel" />
-              <div className="mt-2 flex items-end justify-between">
-                <div className="h-5 w-16 rounded dash-skel" />
-                <div className="h-5 w-16 rounded dash-skel" />
-              </div>
-            </div>
-          </div>
-          <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg dash-skel shrink-0" />
-            <div className="flex-1 space-y-1.5">
-              <div className="h-3 w-28 rounded dash-skel" />
-              <div className="h-4 w-44 rounded dash-skel" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-5">
-            <div className="space-y-2">
-              <div className="h-3 w-12 rounded dash-skel" />
-              {[1, 2, 3].map((i) => <div key={i}><div className="h-3 w-full rounded dash-skel" /><div className="mt-1 h-1.5 rounded-full dash-skel" /></div>)}
-            </div>
-            <div className="space-y-2">
-              <div className="h-3 w-16 rounded dash-skel" />
-              {[1, 2, 3].map((i) => <div key={i}><div className="h-3 w-full rounded dash-skel" /><div className="mt-1 h-1.5 rounded-full dash-skel" /></div>)}
-            </div>
+            ))}
           </div>
         </div>
       </section>
