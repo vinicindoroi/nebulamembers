@@ -213,10 +213,13 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
     let tilt = theta;          // accumulated vertical tilt (drag + inertia)
     let offPhi = 0, offTheta = 0;   // eased hover parallax
     let tgtPhi = 0, tgtTheta = 0;   // hover targets
-    let speed = 0.0009, tgtSpeed = 0.0009;
+    // Cruise rotation (rad per 60fps frame). The globe always keeps turning: a drag's momentum
+    // blends back into this speed instead of braking to a stop.
+    const CRUISE = 0.0011, CRUISE_HOVER = 0.00035;
+    let speed = CRUISE, tgtSpeed = CRUISE;
+    let dir = 1; // spin direction, follows the last drag
     let velPhi = 0, velTheta = 0;   // rad per frame, kept after release for inertia
     let dragging = false;
-    let idleSince = 0;
     let lastX = 0, lastY = 0, lastT = 0;
 
     const pickCountry = () => {
@@ -287,13 +290,13 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       const y = ((e.clientY - r.top) / r.height) * 2 - 1;
       tgtPhi = x * 0.25;
       tgtTheta = y * 0.08;
-      tgtSpeed = 0.0003;               // nearly pause the spin while the user explores
+      tgtSpeed = CRUISE_HOVER;         // slow down while the user explores
     };
 
     const onUp = (e: PointerEvent) => {
       if (!dragging) return;
       dragging = false;
-      idleSince = performance.now();
+      if (Math.abs(velPhi) > 0.0004) dir = Math.sign(velPhi);
       try { wrap.releasePointerCapture(e.pointerId); } catch { /* already released */ }
       wrap.style.cursor = "grab";
     };
@@ -305,7 +308,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       if (dragging) return;
       tgtPhi = 0;
       tgtTheta = 0;
-      tgtSpeed = 0.0009;
+      tgtSpeed = CRUISE;
     };
 
     wrap.addEventListener("pointerdown", onDown);
@@ -315,31 +318,33 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
     window.addEventListener("pointercancel", onUp);
 
     let raf = 0;
+    let lastFrame = performance.now();
+    const ease = (k: number, f: number) => 1 - Math.pow(1 - k, f); // frame-rate independent easing
     const tick = () => {
+      const now = performance.now();
+      const f = Math.min(3, Math.max(0.25, (now - lastFrame) / (1000 / 60)));
+      lastFrame = now;
       if (!reduce) {
-        speed += (tgtSpeed - speed) * 0.03;
+        speed += (tgtSpeed - speed) * ease(0.03, f);
         const tp = targetRef.current;
-        if (tp !== lastTarget) { lastTarget = tp; velPhi = 0; velTheta = 0; idleSince = 0; }
+        if (tp !== lastTarget) { lastTarget = tp; velPhi = 0; velTheta = 0; }
         if (tp && !dragging) {
-          spin += wrapAngle(phiFor(tp.location[1]) - spin) * 0.07;
-          tilt += (thetaFor(tp.location[0]) - tilt) * 0.07;
-        } else if (!dragging && !active) {
-          if (Math.abs(velPhi) > 1e-4 || Math.abs(velTheta) > 1e-4) {
-            spin += velPhi;
-            tilt = clamp(tilt + velTheta, -TILT_MAX, TILT_MAX);
-            velPhi *= 0.92;
-            velTheta *= 0.92;
-            idleSince = performance.now();
-          } else if (performance.now() - idleSince > 2500) {
-            // Drift back home and sway gently so the selling countries stay in view.
-            const sway = Math.sin(performance.now() / 9000) * 0.32 * (speed / 0.0009);
-            spin += wrapAngle(phi + sway - spin) * 0.012;
-            tilt += (theta - tilt) * 0.012;
-          }
+          spin += wrapAngle(phiFor(tp.location[1]) - spin) * ease(0.07, f);
+          tilt += (thetaFor(tp.location[0]) - tilt) * ease(0.07, f);
+        } else if (!dragging) {
+          // Momentum (after a drag) melts into the cruise speed; hovering a country eases it to 0.
+          const cruise = active ? 0 : dir * speed;
+          const k = Math.abs(velPhi) > Math.abs(cruise) ? 0.025 : 0.04;
+          velPhi += (cruise - velPhi) * ease(k, f);
+          spin += velPhi * f;
+          velTheta *= Math.pow(0.9, f);
+          tilt = clamp(tilt + velTheta * f, -TILT_MAX, TILT_MAX);
+          // Once the vertical fling has died out, drift back to a tilt that frames the planet.
+          if (Math.abs(velTheta) < 1e-4) tilt += (theta - tilt) * ease(0.008, f);
         }
         if (tp) { tgtPhi = 0; tgtTheta = 0; }
-        offPhi += (tgtPhi - offPhi) * 0.045;
-        offTheta += (tgtTheta - offTheta) * 0.045;
+        offPhi += (tgtPhi - offPhi) * ease(0.045, f);
+        offTheta += (tgtTheta - offTheta) * ease(0.045, f);
       }
       const host = wrap.parentElement;
       if (host) {
