@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import createGlobe from "cobe";
 import { globeFrame, projectGlobePoint, type GlobeView } from "@/lib/globe-projection";
 import { windowLabel, type SalesWindow } from "@/lib/stripe-sales";
-import { countryName, flag, money } from "./format";
+import { countryName, money } from "./format";
+import { Flag } from "./Flag";
 
 export type GlobePoint = { location: [number, number]; weight: number; kind?: "sale" | "visit"; country?: string; revenue?: number; orders?: number };
 
@@ -29,7 +30,11 @@ const TILT_MAX = 1.35;
 const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
   [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-export default function SalesGlobe({ points, focus, currency, period }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow }) {
+export default function SalesGlobe({ points, focus, currency, period, target = null }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow; target?: string | null }) {
+  // Country the user is pointing at in the rankings: the globe flies there without being rebuilt.
+  const targetPoint = target ? points.find((p) => p.country === target && (p.kind ?? "sale") === "sale") ?? points.find((p) => p.country === target) ?? null : null;
+  const targetRef = useRef<GlobePoint | null>(targetPoint);
+  targetRef.current = targetPoint;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -115,12 +120,21 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
 
 
     // Start facing the best-selling country (cobe: phi rotates around Y, theta tilts).
-    const phi = focus ? -((focus[1] * Math.PI) / 180) - Math.PI / 2 : 0;
+    const phiFor = (lon: number) => -((lon * Math.PI) / 180) - Math.PI / 2;
+    const phi = focus ? phiFor(focus[1]) : 0;
     // Put the best-selling country inside the visible cap, ~38% down the stage (θ = lat − α).
     const f0 = globeFrame(view);
     const alpha = Math.asin(clamp((f0.cy - focusY(view)) / f0.r, 0.1, 0.95));
     // Never tilt past ~50° south: beyond that the view is mostly ocean and polar caps.
     const theta = clamp(((focus ? focus[0] : 10) * Math.PI) / 180 - alpha, -0.88, 0.9);
+    const thetaFor = (lat: number) => {
+      const f = globeFrame(view);
+      const a = Math.asin(clamp((f.cy - focusY(view)) / f.r, 0.1, 0.95));
+      return clamp((lat * Math.PI) / 180 - a, -0.88, 0.9);
+    };
+    // Shortest signed angle, so flying home never unwinds several turns.
+    const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    let lastTarget: GlobePoint | null = null;
 
     const globe = createGlobe(canvas, {
       devicePixelRatio: dpr,
@@ -254,7 +268,12 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
     const tick = () => {
       if (!reduce) {
         speed += (tgtSpeed - speed) * 0.03;
-        if (!dragging && !active) {
+        const tp = targetRef.current;
+        if (tp !== lastTarget) { lastTarget = tp; velPhi = 0; velTheta = 0; idleSince = 0; }
+        if (tp && !dragging) {
+          spin += wrapAngle(phiFor(tp.location[1]) - spin) * 0.07;
+          tilt += (thetaFor(tp.location[0]) - tilt) * 0.07;
+        } else if (!dragging && !active) {
           if (Math.abs(velPhi) > 1e-4 || Math.abs(velTheta) > 1e-4) {
             spin += velPhi;
             tilt = clamp(tilt + velTheta, -TILT_MAX, TILT_MAX);
@@ -264,10 +283,11 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
           } else if (performance.now() - idleSince > 2500) {
             // Drift back home and sway gently so the selling countries stay in view.
             const sway = Math.sin(performance.now() / 9000) * 0.32 * (speed / 0.0009);
-            spin += (phi + sway - spin) * 0.012;
+            spin += wrapAngle(phi + sway - spin) * 0.012;
             tilt += (theta - tilt) * 0.012;
           }
         }
+        if (tp) { tgtPhi = 0; tgtTheta = 0; }
         offPhi += (tgtPhi - offPhi) * 0.045;
         offTheta += (tgtTheta - offTheta) * 0.045;
       }
@@ -275,8 +295,9 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
       if (host) {
         host.style.setProperty("--gx", String(offPhi + Math.sin(spin) * 0.05));
         host.style.setProperty("--gy", String(offTheta));
-        if (focus) {
-          const fp = projectGlobePoint(focus, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view);
+        const pingAt = targetRef.current?.location ?? focus;
+        if (pingAt) {
+          const fp = projectGlobePoint(pingAt, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view);
           host.style.setProperty("--fx", `${fp.x}px`);
           host.style.setProperty("--fy", `${fp.y}px`);
           host.style.setProperty("--fo", fp.visible ? "1" : "0");
@@ -334,10 +355,18 @@ export default function SalesGlobe({ points, focus, currency, period }: { points
         <div className="globe-limb" aria-hidden />
         <div className="globe-orbit-path" aria-hidden><span className="globe-sat" /></div>
         {focus && points.length > 0 && <div className="globe-ping" aria-hidden><span /><span /></div>}
+        {targetPoint?.country && !hovered && (
+          <div className="globe-target-label" aria-live="polite">
+            <Flag code={targetPoint.country} />
+            <span className="font-medium">{countryName(targetPoint.country)}</span>
+            <span className="tabular-nums text-primary">{money(targetPoint.revenue ?? 0, currency)}</span>
+            <span className="text-muted-foreground">· {targetPoint.orders ?? 0} {(targetPoint.orders ?? 0) === 1 ? "venda" : "vendas"}</span>
+          </div>
+        )}
         {hovered?.country && (
           <div ref={popupRef} role="tooltip" className="pointer-events-none absolute left-2 top-2 z-30 w-56 max-w-[calc(100%-16px)] rounded-lg border border-primary/25 bg-popover/95 p-3.5 text-popover-foreground shadow-xl backdrop-blur-xl">
             <div className="flex items-center gap-2.5">
-              <span className="text-3xl leading-none" aria-hidden>{flag(hovered.country)}</span>
+              <Flag code={hovered.country} className="!h-5 !w-7" />
               <div className="min-w-0">
                 <p className="text-sm font-semibold break-words">{countryName(hovered.country)}</p>
                 <p className="text-[10px] text-muted-foreground">{windowLabel(period)}</p>

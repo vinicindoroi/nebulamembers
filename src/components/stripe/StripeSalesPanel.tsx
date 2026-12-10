@@ -229,19 +229,19 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
       modeLabel={mock || d.livemode ? "Ao vivo" : "Modo teste"}
       truncated={d.truncated}
       showVisitsLegend={fl.hasFunnels}
-      globe={<CommandGlobe points={points} focus={focus} currency={cur} period={period} />}
+      renderGlobe={(target) => <CommandGlobe points={points} focus={focus} currency={cur} period={period} target={target} />}
       meta={meta}
       funnels={{ hasFunnels: fl.hasFunnels, liveTotal: fl.liveTotal, topSales: fl.topSales ?? null, topVisitors: fl.topVisitors ?? null }}
     />
   );
 }
 
-function CommandGlobe({ points, focus, currency, period }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow }) {
+function CommandGlobe({ points, focus, currency, period, target }: { points: GlobePoint[]; focus: [number, number] | null; currency: string | null; period: SalesWindow; target: string | null }) {
   return (
     <div className="globe-stage absolute inset-0">
       <ClientOnly fallback={<GlobeFallback />}>
         <Suspense fallback={<GlobeFallback />}>
-          <SalesGlobe points={points} focus={focus} currency={currency} period={period} />
+          <SalesGlobe points={points} focus={focus} currency={currency} period={period} target={target} />
         </Suspense>
       </ClientOnly>
     </div>
