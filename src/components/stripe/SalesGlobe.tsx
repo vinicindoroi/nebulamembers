@@ -5,6 +5,8 @@ import { globeFrame, projectGlobePoint, type GlobeView } from "@/lib/globe-proje
 import { windowLabel, type SalesWindow } from "@/lib/stripe-sales";
 import { countryName, money } from "./format";
 import { Flag } from "./Flag";
+import { countryDots } from "@/lib/country-relief";
+import { GLOBE_MAP_SAMPLES } from "@/lib/country-dots";
 
 export type GlobePoint = { location: [number, number]; weight: number; kind?: "sale" | "visit"; country?: string; revenue?: number; orders?: number };
 
@@ -97,6 +99,40 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         bright: mix(base, [1, 1, 1], isDark ? 0.45 : 0.1),
       };
     });
+    // Relief: the land dots of every country that sold in the selected window sit raised above the
+    // surface (parallax when the globe turns) and glow brighter the more that country sold.
+    const reliefReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reliefStart = performance.now();
+    const RELIEF_RISE = 900;
+    const RELIEF_ELEVATION = 0.02; // projectGlobePoint's 0.82 radius = 0.8 sphere + this elevation
+    const relief = points
+      .filter((p) => (p.kind ?? "sale") === "sale" && p.country)
+      .map((p) => {
+        const t = Math.sqrt(Math.min(1, p.weight / max.sale));
+        return {
+          country: p.country as string,
+          dots: countryDots(p.country as string),
+          color: mix(mix(land, limb, 0.6 + 0.4 * t), [1, 1, 1], isDark ? 0.18 * t : 0),
+          hot: mix(limb, [1, 1, 1], isDark ? 0.4 : 0.05),
+        };
+      })
+      .filter((r) => r.dots.length > 0);
+    const reliefEase = (t: number) => (reliefReduce ? 1 : 1 - Math.pow(1 - Math.min(1, (t - reliefStart) / RELIEF_RISE), 3));
+    let reliefKey = "";
+    let reliefCache: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
+    const reliefMarkers = (t: number) => {
+      const ease = reliefEase(t);
+      const tgt = targetRef.current?.country ?? "";
+      const key = `${ease.toFixed(3)}|${tgt}`;
+      if (key === reliefKey) return reliefCache;
+      reliefKey = key;
+      reliefCache = [];
+      for (const r of relief) {
+        const color = mix(fadeTo, tgt === r.country ? r.hot : r.color, ease);
+        for (const location of r.dots) reliefCache.push({ location, size: 0.0095, color });
+      }
+      return reliefCache;
+    };
     const FLASH = 900; // ms a flash lasts
     const pulseMarkers = (t: number) => {
       const glows: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
@@ -114,7 +150,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         glows.push({ location: m.location, size: m.core * (1.4 + 2.2 * k), color: mix(m.base, fadeTo, Math.min(1, k * 1.15)) });
         cores.push({ location: m.location, size: m.core * (0.75 + 0.75 * pop), color: mix(m.dim, m.bright, pop) });
       }
-      return [...glows, ...cores];
+      return [...reliefMarkers(t), ...glows, ...cores];
     };
     const markers = pulseMarkers(performance.now());
 
@@ -146,14 +182,14 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       offset: view.offset,
       dark: isDark ? 1 : 0,
       diffuse: isDark ? 1.1 : 1.2,
-      mapSamples: 30000, // COBE corrupts southern land above ~30k samples
-      mapBrightness: isDark ? 1.9 : 6,
+      mapSamples: GLOBE_MAP_SAMPLES, // 30k: COBE corrupts southern land above that, and country-dots.ts is generated for it
+      mapBrightness: isDark ? 1.3 : 5,
       mapBaseBrightness: 0,
       baseColor: land,
       markerColor: sale,
       glowColor: space, // the CSS limb draws the atmosphere; COBE's own glow would double it
       markers,
-      markerElevation: 0.01,
+      markerElevation: reliefReduce ? RELIEF_ELEVATION : 0,
       opacity: 1,
     });
 
@@ -306,7 +342,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       globe.update(
         reduce || sized.length === 0
           ? { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4) }
-          : { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4), markers: pulseMarkers(performance.now()) },
+          : { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4), markers: pulseMarkers(performance.now()), markerElevation: RELIEF_ELEVATION * reliefEase(performance.now()) },
       );
       pickCountry();
       raf = requestAnimationFrame(tick);
