@@ -16,6 +16,7 @@
     "test:call-feedback": "node tests/call-feedback.mjs",
     "test:gurufucker": "node tests/gurufucker.mjs",
     "test:approval": "node tests/approval.mjs",
+    "test:organizer": "node tests/organizer.mjs",
     "test:plan-access": "node tests/plan-access.mjs",
     "test:payments": "node tests/payment-reminders.mjs",
     "test:no-same-day": "node tests/mentor-no-same-day.mjs",

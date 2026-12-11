@@ -54,4 +54,6 @@
 
 - Tab changes: the route slot (`route-focus-enter`, keyed by path) fades in from a light blur and staggers the page root's children (`.dash` keeps its own choreography); the sidebar's active highlight is one `NavPill` that slides to `aria-current` links; `.route-progress` shows while the router loads. All of it is CSS and stops under reduced motion.
 
+- Organização (/organizer) is split into src/components/organizer/* with rules in the pure src/lib/organizer.ts (tests/organizer.mjs: due dates, drop position, Eisenhower quadrants, filters, stats). Board data stays in the same per-project localStorage keys, read only after mount by `useOrganizer` (SSR renders a skeleton); array order is the card order inside each column, so drops go through `placeTask`. The team list is local labels for assigning tasks, never invitations.
+
 - MailMKT: see src/components/mailmkt/AGENTS.md.
