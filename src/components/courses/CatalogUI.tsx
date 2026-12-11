@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { CheckCircle2, ChevronLeft, ChevronRight, GraduationCap, Info, Play } from "lucide-react";
 import type { CourseWithProgress } from "@/hooks/use-courses";
 import { formatMinutes } from "@/lib/course-progress";
+import { ProgressiveBlur } from "@/components/ui/progressive-blur";
 
 export function ctaLabel(c: CourseWithProgress) {
   if (c.status === "done") return "Rever";
@@ -260,7 +261,7 @@ export function Tile({ course, rank }: { course: CourseWithProgress; rank?: numb
             <GraduationCap className="h-8 w-8" />
           </span>
         )}
-        <div className="nfx-tile-shade" aria-hidden />
+        <ProgressiveBlur className="nfx-tile-blur" />
         {course.status === "done" && (
           <span className="nfx-tile-badge">
             <CheckCircle2 className="h-3.5 w-3.5" /> Concluído

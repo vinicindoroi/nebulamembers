@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { TrendingUp, Clock, Award, Flame, Play, ArrowRight, BookOpen, Target, Trophy, Compass, Check, Sparkles, Plus, GraduationCap, ListTodo } from "lucide-react";
 import { SectionHead as DashSectionHead } from "@/components/dashboard/DashUI";
+import { ProgressiveBlur } from "@/components/ui/progressive-blur";
+import { formatMinutes } from "@/lib/course-progress";
 import { useCourses } from "@/hooks/use-courses";
 import { useAuth } from "@/hooks/use-auth";
 import { useMemberProgress } from "@/hooks/use-member-progress";
@@ -642,25 +644,22 @@ function CourseProgressCard({ course, index = 0 }: { index?: number;  course: Re
 
 function NewCourseCard({ course, index = 0 }: { index?: number;  course: ReturnType<typeof useCourses>["data"] extends Array<infer T> | undefined ? T : never }) {
   const c = course!;
+  const minutes = formatMinutes(c.totalMinutes);
   return (
-    <Link to="/courses/$courseId" params={{ courseId: c.id }} data-reveal data-tilt style={revealDelay(index + 1)} className="dash-card dash-card-hover group overflow-hidden">
+    <Link to="/courses/$courseId" params={{ courseId: c.id }} data-reveal data-tilt style={revealDelay(index + 1)} className="pcard group" aria-label={`Começar ${c.title}`}>
       <span className="dash-tilt-glare z-10" aria-hidden />
-      <div className="aspect-[16/9] relative overflow-hidden bg-muted rounded-t-[15px]">
-        {c.cover_url && (
-          <img src={c.cover_url} alt={c.title} loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-        )}
-        <div className="dash-cover-shade absolute inset-0" />
-        <span className="absolute bottom-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-background/70 backdrop-blur px-2 py-0.5 text-xs text-muted-foreground">
-          <BookOpen className="h-3 w-3" />
-          {c.totalLessons} {c.totalLessons === 1 ? "aula" : "aulas"}
-        </span>
-      </div>
-      <div className="p-4">
-        <div className="text-sm font-medium leading-tight truncate">{c.title}</div>
-        {c.description && <div className="text-xs text-muted-foreground mt-1 line-clamp-2">{c.description}</div>}
-        <div className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
-          Começar <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+      {c.cover_url && <img src={c.cover_url} alt="" loading="lazy" decoding="async" />}
+      <ProgressiveBlur />
+      <div className="pcard-body">
+        <div className="min-w-0">
+          <p className="pcard-title truncate">{c.title}</p>
+          <p className="pcard-sub flex items-center gap-1.5">
+            <BookOpen className="h-3.5 w-3.5" />
+            {c.totalLessons} {c.totalLessons === 1 ? "aula" : "aulas"}
+            {minutes && <span>· {minutes}</span>}
+          </p>
         </div>
+        <span className="pcard-go" aria-hidden><ArrowRight className="h-4 w-4" /></span>
       </div>
     </Link>
   );
