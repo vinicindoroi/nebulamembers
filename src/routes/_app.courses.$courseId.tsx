@@ -450,21 +450,23 @@ function CourseDetail() {
           )}
         </>
       ) : (
-        <div className="space-y-5">
-          <div className="cd-topbar">
-            <button type="button" onClick={() => openLesson(null)} className="cd-back cd-back-inline">
-              <ArrowLeft className="h-4 w-4" />
-              <span className="truncate">{course.title}</span>
-            </button>
-            <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <span className="hidden tabular-nums sm:inline">{completed}/{total} aulas</span>
-              <span className="cd-topbar-bar"><span style={{ width: `${progress}%` }} /></span>
-              <span className="font-semibold tabular-nums text-foreground">{progress}%</span>
+        <div>
+          <div className="cd-theater">
+            {course.cover_url && (
+              <div className="cd-theater-glow" aria-hidden><img src={course.cover_url} alt="" /></div>
+            )}
+            <div className="cd-topbar">
+              <button type="button" onClick={() => openLesson(null)} className="cd-back cd-back-inline">
+                <ArrowLeft className="h-4 w-4" />
+                <span className="truncate">{course.title}</span>
+              </button>
+              <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                <span className="hidden tabular-nums sm:inline">{completed}/{total} aulas</span>
+                <span className="cd-topbar-bar"><span style={{ width: `${progress}%` }} /></span>
+                <span className="font-semibold tabular-nums text-foreground">{progress}%</span>
+              </div>
             </div>
-          </div>
-
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="min-w-0 space-y-5">
+            <div className="cd-stage">
               <div className="cd-player">
                 {isLocked ? (
                   <div className="relative flex aspect-video w-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-border p-8 text-center">
@@ -498,7 +500,11 @@ function CourseDetail() {
                   <LessonPlayer lesson={activeLesson} lessons={ordered} onNextLesson={(nextId) => openLesson(nextId)} />
                 )}
               </div>
+            </div>
+          </div>
 
+          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="min-w-0 space-y-5">
               <section className="cd-lesson-head">
                 <div className="min-w-0">
                   <p className="nb-eyebrow">
