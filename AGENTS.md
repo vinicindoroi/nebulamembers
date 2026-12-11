@@ -52,4 +52,6 @@
 
 - Member pages open with the shared `PageHeader` (sidebar icon, group eyebrow, title, subtitle, actions) and use `EmptyState` for empty lists (src/components/members/PageHeader.tsx); cards drawn as `border + bg-card` inside `.member-main` automatically get the dashboard glass, except form controls and the funnel/email editors.
 
+- Tab changes: the route slot (`route-focus-enter`, keyed by path) fades in from a light blur and staggers the page root's children (`.dash` keeps its own choreography); the sidebar's active highlight is one `NavPill` that slides to `aria-current` links; `.route-progress` shows while the router loads. All of it is CSS and stops under reduced motion.
+
 - MailMKT: see src/components/mailmkt/AGENTS.md.

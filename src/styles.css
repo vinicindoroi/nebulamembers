@@ -1579,14 +1579,97 @@
 /* ===== Route focus: a próxima aba entra em foco sem capturar a página anterior ===== */
 @media (prefers-reduced-motion: no-preference) {
   .route-focus-enter {
-    animation: nebula-route-focus 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-    transform-origin: 50% 20%;
+    animation: nebula-route-focus 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: 50% 0;
   }
 
   @keyframes nebula-route-focus {
-    from { opacity: 0; transform: translate3d(0, 6px, 0); }
+    from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.992); filter: blur(6px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+
+  /* Seções da página entram em cascata (a dashboard tem a própria coreografia). */
+  .route-focus-enter > :first-child:not(.dash) > * {
+    animation: nebula-route-stagger 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .route-focus-enter > :first-child > :nth-child(1) { animation-delay: 40ms; }
+  .route-focus-enter > :first-child > :nth-child(2) { animation-delay: 100ms; }
+  .route-focus-enter > :first-child > :nth-child(3) { animation-delay: 160ms; }
+  .route-focus-enter > :first-child > :nth-child(4) { animation-delay: 220ms; }
+  .route-focus-enter > :first-child > :nth-child(n + 5) { animation-delay: 280ms; }
+
+  @keyframes nebula-route-stagger {
+    from { opacity: 0; transform: translate3d(0, 14px, 0); }
     to { opacity: 1; transform: none; }
   }
+
+  /* Ícone do cabeçalho acende ao chegar na aba. */
+  .route-focus-enter .nb-page-icon {
+    animation: nebula-page-icon 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.08s both;
+  }
+  @keyframes nebula-page-icon {
+    from { opacity: 0; transform: scale(0.6) rotate(-12deg); box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 45%, transparent); }
+    60% { box-shadow: 0 0 0 8px color-mix(in oklab, var(--primary) 0%, transparent); }
+    to { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; }
+  }
+}
+
+/* ===== Menu: destaque que desliza até a aba ativa ===== */
+.member-nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 22%, transparent);
+  background:
+    linear-gradient(90deg, color-mix(in oklab, var(--primary) 14%, transparent), color-mix(in oklab, var(--primary) 6%, transparent));
+  box-shadow: 0 0 22px -10px color-mix(in oklab, var(--primary) 60%, transparent);
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.3s ease,
+    opacity 0.2s ease;
+}
+.member-nav-pill::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0.375rem;
+  bottom: 0.375rem;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--primary);
+}
+.member-nav-pill[data-instant="1"] { transition: opacity 0.2s ease; }
+.member-nav-link .lucide { transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.member-nav-link:hover .lucide { transform: translateX(2px) scale(1.08); }
+
+/* ===== Barra de carregamento entre abas ===== */
+.route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 80;
+  height: 2px;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, var(--primary), color-mix(in oklab, var(--primary) 60%, white));
+  box-shadow: 0 0 10px var(--primary);
+  animation: route-progress 2.4s cubic-bezier(0.1, 0.7, 0.2, 1) 0.12s both;
+}
+@keyframes route-progress {
+  from { transform: scaleX(0); opacity: 1; }
+  to { transform: scaleX(0.85); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .member-nav-pill { transition: none; }
+  .member-nav-link .lucide { transition: none; }
+  .route-progress { animation: none; transform: scaleX(0.6); }
 }
 
 /* Login: staggered rise-from-blur entrance */

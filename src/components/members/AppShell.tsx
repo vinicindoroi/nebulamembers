@@ -5,7 +5,7 @@ import {
   PanelLeftClose, PanelLeftOpen, StickyNote, HelpCircle, Trello, Mic, Lock, Package, Flame, CalendarClock, Activity, HeartPulse, Zap, ShieldCheck,
   Megaphone, Workflow, Mail,
 } from "lucide-react";
-import { useState, useMemo, useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useMobileDrawer } from "@/hooks/use-mobile-drawer";
 import { useAuth } from "@/hooks/use-auth";
 import { useAdmin } from "@/hooks/use-admin";
@@ -273,6 +273,7 @@ export function AppShell() {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const routeLoading = useRouterState({ select: (s) => s.isLoading });
   useScrollRestore(mainRef);
   const [siteSettings, setSiteSettings] = useState({ name: "Nebula Members", logoUrl: brandLogo.url, primaryColor: "#7ad3d8" });
 
@@ -490,7 +491,8 @@ export function AppShell() {
             )}
           </div>
 
-          <nav className="flex-1 overflow-y-auto -mx-1 px-1 space-y-5">
+          <nav className="member-nav relative flex-1 overflow-y-auto -mx-1 px-1 space-y-5">
+            <NavPill path={path} />
             {filteredNavGroups.map((group) => (
               <div key={group.label}>
                 <div className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">
@@ -522,15 +524,12 @@ export function AppShell() {
                         to={item.to}
                         onClick={() => setOpen(false)}
                         aria-current={active ? "page" : undefined}
-                        className={`relative flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition-colors ${
+                        className={`member-nav-link relative z-[1] flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition-colors border border-transparent ${
                           active
-                            ? "bg-primary/10 text-primary border border-primary/20"
-                            : "text-muted-foreground hover:text-foreground hover:bg-card border border-transparent"
+                            ? "text-primary"
+                            : "text-muted-foreground hover:text-foreground hover:bg-card"
                         }`}
                       >
-                        {active && (
-                          <span className="absolute left-0 top-1.5 bottom-1.5 w-0.5 rounded-r gradient-primary" />
-                        )}
                         <Icon className={`h-4 w-4 ${active ? "text-primary" : ""}`} />
                         <span className="font-medium">{item.label}</span>
                         {item.badge && (
@@ -742,6 +741,7 @@ export function AppShell() {
             </div>
           </div>
         )}
+        {routeLoading && <div className="route-progress" aria-hidden="true" />}
         <main ref={mainRef} className={`member-main min-w-0 flex-1 ${isFunnelsPage ? 'p-0 overflow-hidden' : 'px-4 md:px-8 py-6 md:py-8 pb-24 md:pb-8'}`}>
           <div key={path} data-route={path} className={isFunnelsPage ? 'h-full min-w-0' : 'mobile-route-content admin-route-slot route-focus-enter min-w-0 w-full max-w-[1600px] mx-auto'}>
             {hasAccess ? (
@@ -830,4 +830,32 @@ function PlanLockScreen({ pending }: { pending?: boolean }) {
       </div>
     </div>
   );
+}
+
+/** Destaque do item ativo do menu que desliza até a aba nova. */
+function NavPill({ path }: { path: string }) {
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    const nav = pill?.parentElement;
+    if (!nav || !pill) return;
+    const place = () => {
+      const link = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!link) { pill.style.opacity = "0"; placed.current = false; return; }
+      const nr = nav.getBoundingClientRect();
+      const lr = link.getBoundingClientRect();
+      pill.dataset.instant = placed.current ? "" : "1";
+      pill.style.transform = `translate3d(${lr.left - nr.left}px, ${lr.top - nr.top + nav.scrollTop}px, 0)`;
+      pill.style.width = `${lr.width}px`;
+      pill.style.height = `${lr.height}px`;
+      pill.style.opacity = "1";
+      placed.current = true;
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [path]);
+  return <span ref={pillRef} className="member-nav-pill" aria-hidden="true" />;
 }
