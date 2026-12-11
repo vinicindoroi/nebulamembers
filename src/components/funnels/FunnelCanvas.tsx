@@ -22,6 +22,8 @@ import '@xyflow/react/dist/style.css';
 import { toPng, toSvg } from 'html-to-image';
 import { toast } from 'sonner';
 import { nodeTypes, FunnelNodeData } from './FunnelNodeTypes';
+import { FunnelStarter } from './FunnelStarter';
+import { buildTemplate, type FunnelTemplate } from '@/lib/funnel-templates';
 import { edgeTypes } from './FunnelEdgeTypes';
 import { FunnelElementsSidebar } from './FunnelElementsSidebar';
 import { FunnelNodeConfigSheet } from './FunnelNodeConfigSheet';
@@ -1582,6 +1584,14 @@ export function FunnelCanvas({ funnel, onSave, isSaving, onRegisterFlush, presen
 
   const isRestrictedMode = presentationMode || interactionMode === 'draw' || interactionMode === 'sticky-note' || interactionMode === 'free-text';
 
+  const applyTemplate = useCallback((t: FunnelTemplate) => {
+    const { nodes: tplNodes, edges: tplEdges } = buildTemplate(t);
+    setNodes(tplNodes as unknown as Node[]);
+    setEdges(tplEdges as unknown as Edge[]);
+    requestAnimationFrame(() => reactFlowInstance?.fitView({ padding: 0.25, duration: 500 }));
+    toast.success(`Modelo “${t.name}” adicionado`);
+  }, [setNodes, setEdges, reactFlowInstance]);
+
   return (
     <div className="flex h-full min-w-0 bg-background">
       <FunnelElementsSidebar collapsed={sidebarCollapsed || presentationMode} onClose={() => setSidebarCollapsed(true)} onAddElement={(type, label) => {
@@ -1868,6 +1878,8 @@ export function FunnelCanvas({ funnel, onSave, isSaving, onRegisterFlush, presen
                 )}
               </g>
             </svg>
+
+            {nodes.length === 0 && drawings.length === 0 && !isRestrictedMode && <FunnelStarter onPick={applyTemplate} />}
 
             {/* Multi-connect mode indicator */}
             {multiConnectSources.length > 0 && (

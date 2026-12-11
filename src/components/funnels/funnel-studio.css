@@ -1,6 +1,6 @@
 /* The editor inherits Nebula's colors and typography; rules stay in its scope. */
 .funnel-studio {
-  --funnel-grid-dot: color-mix(in oklab, var(--foreground) 11%, transparent);
+  --funnel-grid-dot: color-mix(in oklab, var(--foreground) 16%, transparent);
   --funnel-surface: color-mix(in oklab, var(--card) 94%, var(--background));
   --funnel-panel-border: color-mix(in oklab, var(--border) 75%, transparent);
   --funnel-header-height: 68px;
@@ -671,3 +671,24 @@
   color: var(--primary);
 }
 .funnel-studio .funnel-flow-canvas .react-flow__controls-button svg { fill: currentColor; }
+
+/* Canvas vazio: modelos para começar */
+.funnel-studio .funnel-starter { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 1.5rem; pointer-events: none; }
+.funnel-studio .funnel-starter-card {
+  pointer-events: auto; width: min(36rem, 100%); padding: 1.6rem; border-radius: 1.5rem; text-align: center;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--background) 55%, transparent); backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 40px 90px -50px oklch(0 0 0 / 0.9);
+  animation: funnel-starter-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.funnel-studio .funnel-starter-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin-bottom: 0.75rem; border-radius: 0.9rem; color: var(--primary); background: color-mix(in oklab, var(--primary) 14%, transparent); }
+.funnel-studio .funnel-starter-tpl {
+  display: block; padding: 0.9rem 1rem; border-radius: 1rem; text-align: left;
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--background) 40%, transparent);
+  transition: border-color 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+.funnel-studio .funnel-starter-tpl:hover, .funnel-studio .funnel-starter-tpl:focus-visible { transform: translateY(-2px); border-color: color-mix(in oklab, var(--primary) 45%, transparent); box-shadow: 0 16px 34px -24px var(--primary); outline: none; }
+.funnel-studio .funnel-starter-chip { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 1.7rem; height: 1.7rem; border-radius: 999px; color: var(--primary); background: color-mix(in oklab, var(--primary) 12%, var(--background)); box-shadow: 0 0 0 2px var(--background); }
+@keyframes funnel-starter-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .funnel-studio .funnel-starter-card { animation: none; } .funnel-studio .funnel-starter-tpl { transition: none; } }

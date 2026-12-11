@@ -19,6 +19,7 @@
     "test:organizer": "node tests/organizer.mjs",
     "test:course-progress": "node tests/course-progress.mjs",
     "test:schedule-ui": "node tests/schedule-ui.mjs",
+    "test:funnel-templates": "node tests/funnel-templates.mjs",
     "test:plan-access": "node tests/plan-access.mjs",
     "test:payments": "node tests/payment-reminders.mjs",
     "test:no-same-day": "node tests/mentor-no-same-day.mjs",
