@@ -1,8 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback, useRef } from "react";
-import { orderLessons, nextLesson } from "@/lib/course-progress";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, useCallback, useRef, type ReactNode } from "react";
+import { orderLessons, nextLesson, formatMinutes } from "@/lib/course-progress";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Play, ArrowLeft, Lock, Download, Paperclip, Clock, ChevronRight, Copy, CheckCheck } from "lucide-react";
+import { Check, Play, ArrowLeft, Lock, Download, Paperclip, Clock, ChevronRight, ChevronLeft, ChevronDown, Copy, CheckCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePlans } from "@/hooks/use-plans";
@@ -119,6 +119,14 @@ function CourseDetail() {
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
   const { aula } = Route.useSearch();
   const appliedAula = useRef<string | null>(null);
+  const navigate = useNavigate();
+  // Abrir aula atualiza a URL (?aula=) para recarregar ou compartilhar no mesmo ponto.
+  const openLesson = useCallback((id: string | null) => {
+    setActiveLessonId(id);
+    appliedAula.current = id;
+    navigate({ to: "/courses/$courseId", params: { courseId }, search: id ? { aula: id } : {}, replace: true });
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [courseId, navigate]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["course", courseId, user?.id],
@@ -189,7 +197,14 @@ function CourseDetail() {
     onError: (e: any) => toast.error(e.message),
   });
 
-  if (isLoading) return <div className="text-sm text-muted-foreground">Carregando...</div>;
+  if (isLoading)
+    return (
+      <div className="mx-auto w-full max-w-[1600px] space-y-6" aria-hidden>
+        <div className="h-[clamp(18rem,48vh,28rem)] animate-pulse rounded-3xl bg-foreground/[0.05]" />
+        <div className="h-16 w-full animate-pulse rounded-2xl bg-foreground/[0.04]" />
+        <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-xl bg-foreground/[0.04]" />)}</div>
+      </div>
+    );
   if (error || !data) return <div className="text-sm text-red-400">Erro ao carregar curso.</div>;
 
   const { course, modules, lessons, done, offers, userPlan } = data;
@@ -267,464 +282,377 @@ function CourseDetail() {
   const currentModuleId = selectedModuleId ?? (grouped[0]?.mod?.id ?? "orphans");
   const activeGroup = grouped.find((g) => (g.mod?.id ?? "orphans") === currentModuleId) ?? grouped[0];
 
+  const ordered = orderLessons(lessons, modules);
+  const activeIndex = activeLesson ? ordered.findIndex((l) => l.id === activeLesson.id) : -1;
+  const prevLesson = activeIndex > 0 ? ordered[activeIndex - 1] : null;
+  const nextInOrder = activeIndex >= 0 && activeIndex < ordered.length - 1 ? ordered[activeIndex + 1] : null;
+  const totalMinutes = lessons.reduce((s, l) => s + (Number(l.duration ?? l.duration_min ?? 0) || 0), 0);
+  const lessonLocked = (l: Lesson) => {
+    const lMod = modules.find((m) => m.id === l.module_id);
+    return userLevel < courseLevel || !allowedBy(lMod?.access_levels, lMod?.access_level) || !allowedBy(l.access_levels, l.access_level);
+  };
+  const moduleLabel = (mod: Module | null) => (mod ? `Módulo ${String(mod.position + 1).padStart(2, "0")}` : "Extras");
+  const minutesOf = (l: Lesson) => Number(l.duration ?? l.duration_min ?? 0) || 0;
+  const titleVisible = (course as { title_visible?: boolean | null }).title_visible !== false;
+  const activeDone = activeLesson ? done.has(activeLesson.id) : false;
+
+  const completeAndNext = () => {
+    if (!activeLesson) return;
+    if (!activeDone) toggle.mutate({ lessonId: activeLesson.id, completed: false });
+    if (nextInOrder) openLesson(nextInOrder.id);
+  };
+
   return (
-    <div className="courses-catalog mx-auto w-full max-w-[1600px] space-y-8 pb-12 animate-fade-up">
-      {activeLessonId ? (
-        <button
-          onClick={() => setActiveLessonId(null)}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer bg-transparent border-none outline-none"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Voltar para os módulos
-        </button>
-      ) : (
-        <Link to="/courses" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-3.5 w-3.5" /> Voltar para cursos
-        </Link>
-      )}
-
-      <header className="relative min-h-48 overflow-hidden rounded-xl border border-border bg-card sm:min-h-64">
-        <div className="absolute inset-0">
-          {course.cover_url && (
-            <img src={course.cover_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
-          )}
-          {course.gradient_from && course.gradient_to && (
-            <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${course.gradient_from}, ${course.gradient_to}00)` }} />
-          )}
-           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/35 to-background/10" />
-        </div>
-        <div className="relative flex min-h-48 flex-col justify-end p-5 sm:min-h-64 sm:p-8">
-          {course.tag && <span className="mb-2 w-fit rounded-md border border-primary/25 bg-background/70 px-2 py-1 text-[10px] font-semibold uppercase text-primary backdrop-blur-md">{course.tag}</span>}
-          {(course as any).title_visible !== false && <h1 className="font-course-display max-w-3xl text-2xl font-bold text-foreground sm:text-4xl">{course.title}</h1>}
-          {course.description && <p className="mt-2 max-w-2xl text-sm text-foreground/70">{course.description}</p>}
-          <div className="mt-5 flex max-w-2xl items-center gap-3">
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/15">
-              <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+    <div className="cd courses-catalog nfx mx-auto w-full max-w-[1600px] pb-12">
+      {activeLessonId === null || total === 0 ? (
+        <>
+          <section className="cd-hero" data-art={!titleVisible || undefined}>
+            <div className="nfx-bill-bg" data-active aria-hidden>
+              {course.cover_url ? <img src={course.cover_url} alt="" /> : <span className="nfx-bill-fallback" />}
             </div>
-            <span className="shrink-0 text-xs font-semibold text-foreground/80">{completed}/{total} • {progress}%</span>
-          </div>
-        </div>
-      </header>
-
-      {total === 0 ? (
-        <div className="glass rounded-2xl p-8 text-sm text-muted-foreground text-center">
-          Este curso ainda não possui aulas. Adicione aulas em <span className="text-foreground">Admin → Módulos & Aulas</span>.
-        </div>
-      ) : activeLessonId === null ? (
-        <div className="space-y-10">
-          <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-y border-border py-6">
-            <div className="min-w-0">
-              <span className="text-[10px] font-semibold uppercase text-primary">Seu progresso</span>
-              <h2 className="font-course-display mt-1 text-xl font-bold sm:text-2xl">{isStarted ? "Continue assistindo" : "Comece sua jornada"}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {isStarted ? `Você completou ${completed} de ${total} aulas. Continue de onde parou!` : "Comece a sua jornada agora mesmo!"}
+            <div className="nfx-bill-shade" aria-hidden />
+            <Link to="/courses" className="cd-back"><ArrowLeft className="h-4 w-4" /> Cursos</Link>
+            <div className="cd-hero-body">
+              <p className="nfx-kicker">
+                <span className="nfx-kicker-dot" />
+                {course.tag ?? "Curso"}
+                {completed === total && total > 0 && <span className="text-foreground/60">· Concluído</span>}
               </p>
-            </div>
-            {firstUncompletedLesson && (
-              <Button
-                onClick={() => setActiveLessonId(firstUncompletedLesson.id)}
-                className="h-11 shrink-0 px-4 sm:px-6"
-              >
-                <Play className="h-4 w-4" fill="currentColor" />
-                <span className="hidden sm:inline">{isStarted ? "Continuar assistindo" : "Começar a assistir"}</span>
-                <span className="sm:hidden">Assistir</span>
-              </Button>
-            )}
-          </section>
-
-          {/* Módulos do Curso - Estilo Netflix */}
-          <section className="space-y-4">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <span className="text-[10px] font-semibold uppercase text-primary">Conteúdo</span>
-                <h3 className="font-course-display mt-1 text-xl font-bold">Módulos do curso</h3>
-              </div>
-              <span className="text-xs text-muted-foreground">{grouped.length} {grouped.length === 1 ? "módulo" : "módulos"}</span>
-            </div>
-            <div className="flex snap-x gap-4 overflow-x-auto pb-5">
-              {grouped.map(({ mod, items }) => {
-                const isSelected = (mod?.id ?? "orphans") === currentModuleId;
-                const modLessons = items;
-                const modCompleted = modLessons.filter((l) => done.has(l.id)).length;
-                const modTotal = modLessons.length;
-                const modProgress = modTotal ? Math.round((modCompleted / modTotal) * 100) : 0;
-                
-                return (
-                  <button
-                    key={mod?.id ?? "orphans"}
-                    onClick={() => setSelectedModuleId(mod?.id ?? "orphans")}
-                    className={`group relative aspect-video w-64 shrink-0 snap-start overflow-hidden rounded-lg border text-left transition duration-300 sm:w-72 ${
-                      isSelected
-                        ? "border-primary ring-1 ring-primary/50"
-                        : "border-border bg-card hover:scale-[1.02] hover:border-primary/40"
-                    }`}
-                  >
-                    {/* Cover image if available */}
-                    {mod?.cover_url ? (
-                      <>
-                        <img
-                          src={mod.cover_url}
-                          alt=""
-                          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent" />
-                      </>
-                    ) : (
-                       <div className="absolute inset-0 bg-muted" />
-                    )}
-                    
-                    {/* Content */}
-                    <div className="absolute inset-0 p-4 flex flex-col justify-between z-10">
-                      <div className="flex items-start justify-between">
-                         <span className="rounded-md border border-border bg-background/70 px-2 py-1 text-[9px] font-bold uppercase text-foreground/80 backdrop-blur-md">
-                          {mod?.position !== undefined ? `Módulo ${String(mod.position + 1).padStart(2, "0")}` : "Extra"}
-                        </span>
-                        {isRestricted(mod?.access_levels, mod?.access_level) && (
-                           <span className="rounded-md border border-border bg-background/70 p-1 text-muted-foreground backdrop-blur-md">
-                            <Lock className="h-3 w-3" />
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div className="space-y-1 mt-auto">
-                        {(mod?.title_visible ?? true) && (
-                           <h4 className="line-clamp-2 text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary md:text-base">
-                            {mod?.title ?? "Aulas sem módulo"}
-                          </h4>
-                        )}
-                         <p className="text-[11px] text-foreground/60">
-                          {modTotal} {modTotal === 1 ? "aula" : "aulas"}
-                        </p>
-                      </div>
-                      
-                      {/* Integrated progress bar at the bottom */}
-                      <div className="space-y-1 mt-2">
-                         <div className="flex items-center justify-between text-[9px] text-foreground/60">
-                          <span>{modCompleted}/{modTotal} concluídas</span>
-                          <span>{modProgress}%</span>
-                        </div>
-                         <div className="h-1 w-full overflow-hidden rounded-full bg-foreground/10">
-                           <div className="h-full bg-primary" style={{ width: `${modProgress}%` }} />
-                        </div>
-                      </div>
-                    </div>
+              {titleVisible && <h1 className="nfx-bill-title font-course-display">{course.title}</h1>}
+              <p className="nfx-bill-meta">
+                {isStarted && <span className="nfx-match">{progress}% assistido</span>}
+                <span>{grouped.length} {grouped.length === 1 ? "módulo" : "módulos"}</span>
+                <span>·</span>
+                <span>{total} {total === 1 ? "aula" : "aulas"}</span>
+                {totalMinutes > 0 && <><span>·</span><span>{formatMinutes(totalMinutes)}</span></>}
+              </p>
+              {course.description && <p className="nfx-bill-desc line-clamp-3">{course.description}</p>}
+              {total > 0 && firstUncompletedLesson && (
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button type="button" onClick={() => openLesson(firstUncompletedLesson.id)} className="nfx-btn nfx-btn-play">
+                    <Play className="h-5 w-5" fill="currentColor" />
+                    {completed === total ? "Assistir de novo" : isStarted ? "Continuar" : "Começar"}
                   </button>
-                );
-              })}
+                  {isStarted && completed < total && (
+                    <span className="text-sm text-foreground/75">
+                      Próxima: <strong className="font-semibold text-foreground">{firstUncompletedLesson.title}</strong>
+                    </span>
+                  )}
+                </div>
+              )}
+              {isStarted && (
+                <div className="nfx-bill-progress mt-1" aria-label={`${completed} de ${total} aulas concluídas`}><span style={{ width: `${progress}%` }} /></div>
+              )}
             </div>
           </section>
 
-          {/* Timeline do Módulo Ativo */}
-          {activeGroup && (
-            <section className="rounded-xl border border-border bg-card/60 p-4 sm:p-6 animate-fade-in">
-              {(() => {
-                const mod = activeGroup.mod;
-                const modLessons = activeGroup.items;
-                const modCompleted = modLessons.filter((l) => done.has(l.id)).length;
-                const modTotal = modLessons.length;
-                const modProgress = modTotal ? Math.round((modCompleted / modTotal) * 100) : 0;
-                
-                const radius = 18;
-                const circumference = 2 * Math.PI * radius;
-                const strokeDashoffset = circumference - (modProgress / 100) * circumference;
-
-                return (
-                  <>
-                     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-border pb-5">
-                       <div className="min-w-0 space-y-1">
-                         <span className="text-[10px] font-semibold uppercase text-primary">
-                          {mod?.position !== undefined ? `Módulo ${String(mod.position + 1).padStart(2, "0")}` : "Extra"}
-                        </span>
-                         <h3 className="font-course-display mt-1 flex items-center gap-2 truncate text-xl font-bold text-foreground">
-                          {mod?.title ?? "Aulas sem módulo"}
-                          {!isAdminUser && mod && !allowedBy(mod.access_levels, mod.access_level) ? (
-                            <Lock className="h-4 w-4 text-amber-400" />
-                          ) : isRestricted(mod?.access_levels, mod?.access_level) ? (
-                            <span className="rounded bg-muted/60 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
-                              {planBadgeLabel(mod?.access_levels, mod?.access_level)}
-                            </span>
-                          ) : null}
-                        </h3>
-                        {mod?.description && <p className="text-sm text-muted-foreground mt-1">{mod.description}</p>}
-                      </div>
-                      
-                       <div className="flex shrink-0 items-center gap-3">
-                         <span className="hidden text-xs text-muted-foreground sm:inline">
-                          {modCompleted}/{modTotal} concluídas
-                        </span>
-                         <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-background">
-                          <svg className="w-12 h-12 transform -rotate-90">
-                             <circle cx="24" cy="24" r={radius} className="stroke-muted" strokeWidth="2.5" fill="transparent" />
-                            <circle
-                              cx="24"
-                              cy="24"
-                              r={radius}
-                               className="stroke-primary transition-all duration-500"
-                              strokeWidth="2.5"
-                              fill="transparent"
-                              strokeDasharray={circumference}
-                              strokeDashoffset={strokeDashoffset}
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                           <span className="absolute text-[10px] font-bold text-foreground">{modProgress}%</span>
-                        </div>
-                      </div>
-                    </div>
-
-                     <div className="mt-3 divide-y divide-border">
-                      {modLessons.map((l, idx) => {
-                        const isDone = done.has(l.id);
-                        const lMod = modules.find((m) => m.id === l.module_id);
-                        const lLocked =
-                          userLevel < courseLevel ||
-                          !allowedBy(lMod?.access_levels, lMod?.access_level) ||
-                          !allowedBy(l.access_levels, l.access_level);
-                        return (
-                           <div key={l.id} className="group relative">
-                             <Button
-                               type="button"
-                               variant="ghost"
-                               size="icon"
-                               aria-label={lLocked ? `Aula bloqueada: ${l.title}` : `Assistir ${l.title}`}
-                               onClick={() => setActiveLessonId(l.id)}
-                               className={`absolute mt-3 h-8 w-8 rounded-full border ${
-                                 lLocked ? "border-border text-muted-foreground" : isDone ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground group-hover:border-primary group-hover:text-primary"
-                               }`}
-                             >
-                              {lLocked ? (
-                                <Lock className="h-3 w-3" />
-                              ) : isDone ? (
-                                <Check className="h-3.5 w-3.5" />
-                              ) : (
-                                <Play className="h-3 w-3" fill="currentColor" />
-                              )}
-                             </Button>
-
-                            <button
-                              onClick={() => setActiveLessonId(l.id)}
-                               className="flex w-full cursor-pointer items-center justify-between gap-4 rounded-lg py-4 pl-11 pr-2 text-left transition hover:bg-foreground/[0.03]"
-                            >
-                               <div className="min-w-0 space-y-1">
-                                 <span className="text-[10px] font-medium uppercase text-muted-foreground">
-                                  Aula {String(idx + 1).padStart(2, "0")}
-                                </span>
-                                 <h4 className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
-                                  {l.title}
-                                </h4>
-                              </div>
-
-                               <div className="flex shrink-0 items-center gap-2">
-                                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                  <Clock className="h-3.5 w-3.5" />
-                                  <span>{l.duration ?? l.duration_min ?? 0} min</span>
-                                </div>
-
-                                {l.is_free && (
-                                   <span className="rounded border border-primary/20 bg-primary/10 px-2 py-0.5 text-[9px] font-semibold uppercase text-primary">
-                                    Grátis
-                                  </span>
-                                )}
-                                {lLocked && !l.is_free && (
-                                   <span className="hidden rounded border border-border px-2 py-0.5 text-[9px] font-semibold uppercase text-muted-foreground sm:inline">
-                                     Bloqueada
-                                  </span>
-                                )}
-
-                                <ChevronRight className="h-4 w-4 text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all hidden sm:block" />
-                              </div>
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </>
-                );
-              })()}
-            </section>
-          )}
-        </div>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          {/* Player + content */}
-          <div className="space-y-4 min-w-0">
-            {isLocked ? (
-              <div className="aspect-video w-full rounded-2xl glass relative overflow-hidden flex flex-col items-center justify-center text-center p-8">
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-black/30" />
-                <div className="relative z-10 flex flex-col items-center">
-                  <div className="h-16 w-16 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4">
-                    <Lock className="h-7 w-7 text-amber-400" />
-                  </div>
-                  <h3 className="text-lg font-semibold text-white">
-                    {accessDenied ? `Conteúdo ${courseAccessLevel.charAt(0).toUpperCase() + courseAccessLevel.slice(1)}` : "Conteúdo Premium"}
-                  </h3>
-                  <p className="text-sm text-white/60 mt-2 max-w-sm">
-                    {accessDenied
-                      ? `Este curso requer o plano ${courseAccessLevel.charAt(0).toUpperCase() + courseAccessLevel.slice(1)}. Faça upgrade para desbloquear.`
-                      : premiumOffer?.description || "Desbloqueie este conteúdo para ter acesso completo."}
-                  </p>
-                  {premiumOffer && (
-                    <div className="mt-4 flex flex-col items-center gap-2">
-                      <span className="text-2xl font-bold text-white">R$ {Number(premiumOffer.price).toFixed(2)}</span>
-                      {premiumOffer.badge_text && (
-                        <span className="text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-400 font-medium">{premiumOffer.badge_text}</span>
-                      )}
-                      <a
-                        href={premiumOffer.checkout_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 gradient-primary text-primary-foreground px-6 py-3 rounded-xl text-sm font-medium shadow-[0_8px_24px_-8px_oklch(0.65_0.22_290/0.6)] hover:scale-105 transition-transform"
+          {total === 0 ? (
+            <div className="nb-empty mt-8">
+              <p className="text-sm text-muted-foreground">Este curso ainda não tem aulas publicadas.</p>
+            </div>
+          ) : (
+            <div className="relative z-[2] -mt-10 space-y-6">
+              {grouped.length > 1 && (
+                <div className="cd-modules no-scrollbar" role="tablist" aria-label="Módulos do curso">
+                  {grouped.map(({ mod, items }) => {
+                    const id = mod?.id ?? "orphans";
+                    const selected = id === currentModuleId;
+                    const modDone = items.filter((l) => done.has(l.id)).length;
+                    const pct = items.length ? Math.round((modDone / items.length) * 100) : 0;
+                    const locked = !isAdminUser && mod && !allowedBy(mod.access_levels, mod.access_level);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setSelectedModuleId(id)}
+                        className="cd-module"
+                        data-selected={selected || undefined}
                       >
-                        Desbloquear agora
-                      </a>
-                    </div>
-                  )}
-                  {accessDenied && !premiumOffer && (
-                    <div className="mt-4">
-                      <a
-                        href="/settings"
-                        className="gradient-primary text-primary-foreground px-6 py-3 rounded-xl text-sm font-medium shadow-[0_8px_24px_-8px_oklch(0.65_0.22_290/0.6)] hover:scale-105 transition-transform inline-block"
-                      >
-                        Fazer upgrade
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : pwTarget ? (
-              <PasswordGate
-                key={`${pwTarget.type}-${pwTarget.id}`}
-                type={pwTarget.type}
-                id={pwTarget.id}
-                onUnlocked={() => qc.invalidateQueries({ queryKey: ["course", courseId] })}
-              />
-            ) : (
-              <LessonPlayer
-                lesson={activeLesson}
-                lessons={lessons}
-                onNextLesson={(nextId) => setActiveLessonId(nextId)}
-              />
-            )}
-
-            <div className="rounded-xl border border-border bg-card/60 p-5">
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
-                <div className="min-w-0">
-                  <div className="text-[11px] text-muted-foreground">
-                    Aula {(activeLesson.position ?? 0) + 1}
-                    {activeLesson.duration || activeLesson.duration_min
-                      ? ` • ${activeLesson.duration ?? activeLesson.duration_min} min`
-                      : ""}
-                  </div>
-                  <h2 className="text-lg font-semibold mt-1">{activeLesson.title}</h2>
-                </div>
-                <Button
-                  type="button"
-                  variant={done.has(activeLesson.id) ? "outline" : "default"}
-                  onClick={() =>
-                    toggle.mutate({ lessonId: activeLesson.id, completed: done.has(activeLesson.id) })
-                  }
-                  disabled={toggle.isPending}
-                  className="shrink-0 px-3 text-xs"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{done.has(activeLesson.id) ? "Concluída" : "Marcar como concluída"}</span>
-                  <span className="sm:hidden">{done.has(activeLesson.id) ? "Concluída" : "Concluir"}</span>
-                </Button>
-              </div>
-
-              {activeLesson.description && (
-                <LessonDescription html={activeLesson.description} />
-              )}
-              {activeLesson.content && (
-                <div className="mt-4 text-sm whitespace-pre-wrap leading-relaxed">
-                  {activeLesson.content}
+                        <span className="cd-module-thumb">
+                          {mod?.cover_url ? <img src={mod.cover_url} alt="" loading="lazy" /> : course.cover_url ? <img src={course.cover_url} alt="" loading="lazy" className="opacity-60" /> : null}
+                          {locked && <span className="cd-module-lock"><Lock className="h-3.5 w-3.5" /></span>}
+                          {pct === 100 && <span className="cd-module-done"><Check className="h-3.5 w-3.5" /></span>}
+                          <span className="cd-module-bar"><span style={{ width: `${pct}%` }} /></span>
+                        </span>
+                        <span className="min-w-0 text-left">
+                          <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{moduleLabel(mod)}</span>
+                          {(mod?.title_visible ?? true) && <span className="block truncate text-sm font-semibold">{mod?.title ?? "Aulas sem módulo"}</span>}
+                          <span className="block text-xs text-muted-foreground">{modDone}/{items.length} {items.length === 1 ? "aula" : "aulas"}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-            </div>
 
-            {/* Comentários da aula */}
-            <LessonAttachments lessonId={activeLesson.id} />
-            <LessonQuestions lessonId={activeLesson.id} />
-          </div>
-
-          {/* Sidebar com módulos/aulas */}
-          <aside className="h-fit rounded-xl border border-border bg-card/60 p-3 lg:sticky lg:top-4">
-            <div className="px-2 py-2 text-[11px] font-semibold uppercase text-muted-foreground">
-              Conteúdo do curso
-            </div>
-            <div className="space-y-3">
-              {grouped.map(({ mod, items }) => (
-                <div key={mod?.id ?? "orphans"}>
-                  {mod && (
-                    <div className="px-2 pt-2 pb-1 text-xs font-medium text-foreground/80 flex items-center gap-2">
-                      {mod.title}
-                      {!isAdminUser && !allowedBy(mod.access_levels, mod.access_level) ? (
-                        <Lock className="h-3 w-3 text-amber-400" />
-                      ) : isRestricted(mod.access_levels, mod.access_level) ? (
-                        <span className="rounded bg-muted/60 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          {planBadgeLabel(mod.access_levels, mod.access_level)}
-                        </span>
-                      ) : null}
+              {activeGroup && (
+                <section className="cd-episodes" key={currentModuleId}>
+                  <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border/60 pb-4">
+                    <div className="min-w-0">
+                      <p className="nb-eyebrow">{moduleLabel(activeGroup.mod)}</p>
+                      <h2 className="font-course-display mt-1 flex items-center gap-2 text-xl font-bold sm:text-2xl">
+                        <span className="truncate">{activeGroup.mod?.title ?? "Aulas sem módulo"}</span>
+                        {!isAdminUser && activeGroup.mod && !allowedBy(activeGroup.mod.access_levels, activeGroup.mod.access_level) ? (
+                          <Lock className="h-4 w-4 shrink-0 text-amber-400" />
+                        ) : isRestricted(activeGroup.mod?.access_levels, activeGroup.mod?.access_level) ? (
+                          <span className="shrink-0 rounded-full bg-foreground/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            {planBadgeLabel(activeGroup.mod?.access_levels, activeGroup.mod?.access_level)}
+                          </span>
+                        ) : null}
+                      </h2>
+                      {activeGroup.mod?.description && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{activeGroup.mod.description}</p>}
                     </div>
-                  )}
-                  <div className="space-y-0.5">
-                    {items.map((l, i) => {
+                    <span className="text-sm text-muted-foreground">
+                      {activeGroup.items.filter((l) => done.has(l.id)).length} de {activeGroup.items.length} concluídas
+                    </span>
+                  </header>
+                  <ol className="divide-y divide-border/50">
+                    {activeGroup.items.map((l, idx) => {
                       const isDone = done.has(l.id);
-                      const isActive = l.id === activeLesson.id;
-                      const lMod = modules.find((m) => m.id === l.module_id);
-                      const lLocked =
-                        userLevel < courseLevel ||
-                        !allowedBy(lMod?.access_levels, lMod?.access_level) ||
-                        !allowedBy(l.access_levels, l.access_level);
+                      const locked = lessonLocked(l);
+                      const isNext = l.id === firstUncompletedLesson?.id && isStarted;
+                      const thumb = activeGroup.mod?.cover_url ?? course.cover_url;
                       return (
-                        <button
-                          key={l.id}
-                          onClick={() => setActiveLessonId(l.id)}
-                          className={`w-full text-left px-2 py-2 rounded-lg flex items-center gap-3 transition ${
-                            isActive ? "bg-primary/10 text-primary" : "hover:bg-foreground/[0.04]"
-                          }`}
-                        >
-                          <div
-                            className={`h-7 w-7 rounded-md flex items-center justify-center shrink-0 ${
-                              lLocked
-                                ? "bg-amber-500/10 text-amber-400"
-                                : isDone
-                                  ? "gradient-primary text-primary-foreground"
-                                  : isActive
-                                    ? "bg-primary/20 text-primary"
-                                    : "bg-muted/40 text-muted-foreground"
-                            }`}
-                          >
-                            {lLocked ? <Lock className="h-3 w-3" /> : isDone ? <Check className="h-3.5 w-3.5" /> : <Play className="h-3 w-3" fill="currentColor" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-xs font-medium truncate">
-                              {String(i + 1).padStart(2, "0")} · {l.title}
-                            </div>
-                            <div className="text-[10px] text-muted-foreground">
-                              {l.duration ?? l.duration_min ?? 0} min
-                            </div>
-                          </div>
-                          {l.is_free && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 uppercase">
-                              Free
+                        <li key={l.id}>
+                          <button type="button" onClick={() => openLesson(l.id)} className="cd-episode group" data-done={isDone || undefined}>
+                            <span className="cd-ep-num">{idx + 1}</span>
+                            <span className="cd-ep-thumb">
+                              {thumb && <img src={thumb} alt="" loading="lazy" />}
+                              <span className="cd-ep-play" aria-hidden>
+                                {locked ? <Lock className="h-4 w-4" /> : isDone ? <Check className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" />}
+                              </span>
+                              {isDone && <span className="cd-ep-bar" />}
                             </span>
-                          )}
-                          {lLocked && !l.is_free && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 uppercase">
-                              Premium
+                            <span className="min-w-0 flex-1 text-left">
+                              <span className="flex items-center gap-2">
+                                <span className="truncate text-[15px] font-semibold transition-colors group-hover:text-primary">{l.title}</span>
+                                {isNext && <span className="cd-pill cd-pill-primary">Próxima</span>}
+                                {l.is_free && <span className="cd-pill">Grátis</span>}
+                                {locked && !l.is_free && <span className="cd-pill cd-pill-warn">Bloqueada</span>}
+                              </span>
+                              {l.description && (
+                                <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">{stripHtml(l.description)}</span>
+                              )}
                             </span>
-                          )}
-                        </button>
+                            <span className="hidden shrink-0 items-center gap-1.5 text-sm text-muted-foreground sm:flex">
+                              {minutesOf(l) > 0 && <><Clock className="h-4 w-4" /> {minutesOf(l)} min</>}
+                            </span>
+                          </button>
+                        </li>
                       );
                     })}
-                  </div>
-                </div>
-              ))}
+                  </ol>
+                </section>
+              )}
             </div>
-          </aside>
+          )}
+        </>
+      ) : (
+        <div className="space-y-5">
+          <div className="cd-topbar">
+            <button type="button" onClick={() => openLesson(null)} className="cd-back cd-back-inline">
+              <ArrowLeft className="h-4 w-4" />
+              <span className="truncate">{course.title}</span>
+            </button>
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <span className="hidden tabular-nums sm:inline">{completed}/{total} aulas</span>
+              <span className="cd-topbar-bar"><span style={{ width: `${progress}%` }} /></span>
+              <span className="font-semibold tabular-nums text-foreground">{progress}%</span>
+            </div>
+          </div>
+
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+            <div className="min-w-0 space-y-5">
+              <div className="cd-player">
+                {isLocked ? (
+                  <div className="relative flex aspect-video w-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-border p-8 text-center">
+                    {course.cover_url && <img src={course.cover_url} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25 blur-sm" />}
+                    <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/40" />
+                    <div className="relative z-10 flex flex-col items-center">
+                      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-amber-500/25 bg-amber-500/10">
+                        <Lock className="h-7 w-7 text-amber-400" />
+                      </div>
+                      <h3 className="text-lg font-semibold">
+                        {accessDenied ? `Conteúdo ${courseAccessLevel.charAt(0).toUpperCase() + courseAccessLevel.slice(1)}` : "Conteúdo exclusivo"}
+                      </h3>
+                      <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+                        {accessDenied
+                          ? `Este curso faz parte do plano ${courseAccessLevel.charAt(0).toUpperCase() + courseAccessLevel.slice(1)}.`
+                          : premiumOffer?.description || "Seu plano atual não inclui esta aula."}
+                      </p>
+                      {accessDenied && (
+                        <Link to="/settings" className="nfx-btn nfx-btn-play mt-5 !h-11 !text-sm">Ver meu plano</Link>
+                      )}
+                    </div>
+                  </div>
+                ) : pwTarget ? (
+                  <PasswordGate
+                    key={`${pwTarget.type}-${pwTarget.id}`}
+                    type={pwTarget.type}
+                    id={pwTarget.id}
+                    onUnlocked={() => qc.invalidateQueries({ queryKey: ["course", courseId] })}
+                  />
+                ) : (
+                  <LessonPlayer lesson={activeLesson} lessons={ordered} onNextLesson={(nextId) => openLesson(nextId)} />
+                )}
+              </div>
+
+              <section className="cd-lesson-head">
+                <div className="min-w-0">
+                  <p className="nb-eyebrow">
+                    {moduleLabel(activeModule ?? null)} · Aula {activeIndex + 1} de {total}
+                    {minutesOf(activeLesson) > 0 && ` · ${minutesOf(activeLesson)} min`}
+                  </p>
+                  <h1 className="font-course-display mt-1.5 text-2xl font-bold leading-tight sm:text-3xl">{activeLesson.title}</h1>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" size="icon" disabled={!prevLesson} onClick={() => prevLesson && openLesson(prevLesson.id)} aria-label="Aula anterior" title="Aula anterior">
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={activeDone ? "outline" : "secondary"}
+                    onClick={() => toggle.mutate({ lessonId: activeLesson.id, completed: activeDone })}
+                    disabled={toggle.isPending}
+                    className="cd-done-btn"
+                    data-done={activeDone || undefined}
+                  >
+                    <Check className="h-4 w-4" />
+                    {activeDone ? "Concluída" : "Marcar como concluída"}
+                  </Button>
+                  {nextInOrder && (
+                    <Button type="button" onClick={completeAndNext} disabled={toggle.isPending} title={activeDone ? "Próxima aula" : "Concluir e ir para a próxima"}>
+                      {activeDone ? "Próxima aula" : "Concluir e avançar"} <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+              </section>
+
+              {(activeLesson.description || activeLesson.content) && (
+                <section className="nb-panel p-5 sm:p-6">
+                  <p className="nb-eyebrow mb-2">Sobre esta aula</p>
+                  {activeLesson.description && <LessonDescription html={activeLesson.description} />}
+                  {activeLesson.content && <div className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{activeLesson.content}</div>}
+                </section>
+              )}
+
+              <LessonAttachments lessonId={activeLesson.id} />
+              <LessonQuestions lessonId={activeLesson.id} />
+            </div>
+
+            <CourseSidebar
+              grouped={grouped}
+              activeLessonId={activeLesson.id}
+              activeModuleId={activeLesson.module_id ?? "orphans"}
+              done={done}
+              completed={completed}
+              total={total}
+              progress={progress}
+              moduleLabel={moduleLabel}
+              isLessonLocked={lessonLocked}
+              moduleBadge={(mod) =>
+                !isAdminUser && !allowedBy(mod.access_levels, mod.access_level) ? (
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                ) : isRestricted(mod.access_levels, mod.access_level) ? (
+                  <span className="shrink-0 rounded-full bg-foreground/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">{planBadgeLabel(mod.access_levels, mod.access_level)}</span>
+                ) : null
+              }
+              onOpen={openLesson}
+            />
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+function stripHtml(html: string): string {
+  return html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+}
+
+function CourseSidebar({ grouped, activeLessonId, activeModuleId, done, completed, total, progress, moduleLabel, isLessonLocked, moduleBadge, onOpen }: {
+  grouped: Array<{ mod: Module | null; items: Lesson[] }>;
+  activeLessonId: string;
+  activeModuleId: string;
+  done: Set<string>;
+  completed: number;
+  total: number;
+  progress: number;
+  moduleLabel: (m: Module | null) => string;
+  isLessonLocked: (l: Lesson) => boolean;
+  moduleBadge: (m: Module) => ReactNode;
+  onOpen: (id: string) => void;
+}) {
+  const [open, setOpen] = useState<Set<string>>(() => new Set([activeModuleId]));
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setOpen((s) => (s.has(activeModuleId) ? s : new Set(s).add(activeModuleId))); }, [activeModuleId]);
+  useEffect(() => {
+    const el = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [activeLessonId]);
+  const toggleMod = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const r = 17, len = 2 * Math.PI * r;
+
+  return (
+    <aside className="cd-side">
+      <header className="flex items-center gap-3 border-b border-border/60 px-4 py-4">
+        <svg width="44" height="44" viewBox="0 0 44 44" className="-rotate-90 shrink-0" aria-hidden>
+          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" className="stroke-foreground/10" />
+          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="4" strokeLinecap="round" className="stroke-primary transition-all duration-700" strokeDasharray={len} strokeDashoffset={len * (1 - progress / 100)} />
+        </svg>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Conteúdo do curso</p>
+          <p className="text-xs text-muted-foreground">{completed} de {total} aulas · {progress}%</p>
+        </div>
+      </header>
+      <div ref={listRef} className="cd-side-list">
+        {grouped.map(({ mod, items }) => {
+          const id = mod?.id ?? "orphans";
+          const isOpen = open.has(id);
+          const modDone = items.filter((l) => done.has(l.id)).length;
+          return (
+            <div key={id} className="border-b border-border/40 last:border-0">
+              <button type="button" onClick={() => toggleMod(id)} aria-expanded={isOpen} className="cd-side-mod">
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{moduleLabel(mod)} · {modDone}/{items.length}</span>
+                  <span className="flex items-center gap-2 truncate text-sm font-semibold">
+                    <span className="truncate">{mod?.title ?? "Aulas sem módulo"}</span>
+                    {mod && moduleBadge(mod)}
+                  </span>
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform" style={{ transform: isOpen ? "rotate(180deg)" : undefined }} />
+              </button>
+              {isOpen && (
+                <ol className="pb-2">
+                  {items.map((l, i) => {
+                    const isDone = done.has(l.id);
+                    const active = l.id === activeLessonId;
+                    const locked = isLessonLocked(l);
+                    const mins = Number(l.duration ?? l.duration_min ?? 0) || 0;
+                    return (
+                      <li key={l.id}>
+                        <button type="button" onClick={() => onOpen(l.id)} aria-current={active || undefined} className="cd-side-lesson" data-active={active || undefined}>
+                          <span className="cd-side-state" data-done={isDone || undefined} data-locked={locked || undefined}>
+                            {locked ? <Lock className="h-3 w-3" /> : isDone ? <Check className="h-3.5 w-3.5" /> : active ? <span className="cd-eq" aria-hidden><i /><i /><i /></span> : <span className="text-[11px] font-semibold">{i + 1}</span>}
+                          </span>
+                          <span className="min-w-0 flex-1 text-left">
+                            <span className="block truncate text-[13px] font-medium">{l.title}</span>
+                            {mins > 0 && <span className="block text-[11px] text-muted-foreground">{mins} min</span>}
+                          </span>
+                          {l.is_free && <span className="cd-pill">Grátis</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </aside>
   );
 }
 
