@@ -56,4 +56,6 @@
 
 - Organização (/organizer) is split into src/components/organizer/* with rules in the pure src/lib/organizer.ts (tests/organizer.mjs: due dates, drop position, Eisenhower quadrants, filters, stats). Board data stays in the same per-project localStorage keys, read only after mount by `useOrganizer` (SSR renders a skeleton); array order is the card order inside each column, so drops go through `placeTask`. The team list is local labels for assigning tasks, never invitations.
 
+- Course progress, next lesson, watch order (modules by position, then lessons) and catalog sorting come only from src/lib/course-progress.ts (tests/course-progress.mjs), used by `useCourses` and the course page; "Continuar" links open `/courses/$courseId?aula=<next lesson id>`, applied once on load.
+
 - MailMKT: see src/components/mailmkt/AGENTS.md.

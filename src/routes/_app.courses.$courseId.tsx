@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { orderLessons, nextLesson } from "@/lib/course-progress";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Play, ArrowLeft, Lock, Download, Paperclip, Clock, ChevronRight, Copy, CheckCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +22,8 @@ import {
 } from "@/hooks/use-player-settings";
 
 export const Route = createFileRoute("/_app/courses/$courseId")({
+  validateSearch: (search: Record<string, unknown>): { aula?: string } =>
+    typeof search.aula === "string" && search.aula ? { aula: search.aula } : {},
   component: CourseDetail,
   head: () => ({
     meta: [
@@ -114,6 +117,8 @@ function CourseDetail() {
   const qc = useQueryClient();
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
+  const { aula } = Route.useSearch();
+  const appliedAula = useRef<string | null>(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["course", courseId, user?.id],
@@ -151,6 +156,13 @@ function CourseDetail() {
   });
 
   const addXp = useAddXp();
+
+  // ?aula=<id> (vindo de "Continuar" no catálogo) abre direto a aula, uma vez.
+  useEffect(() => {
+    if (!aula || appliedAula.current === aula || !data) return;
+    appliedAula.current = aula;
+    if (data.lessons.some((l) => l.id === aula)) setActiveLessonId(aula);
+  }, [aula, data]);
 
   const toggle = useMutation({
     mutationFn: async ({ lessonId, completed }: { lessonId: string; completed: boolean }) => {
@@ -249,7 +261,7 @@ function CourseDetail() {
     ...(orphans.length ? [{ mod: null as Module | null, items: orphans }] : []),
   ].filter((g) => g.items.length > 0);
 
-  const firstUncompletedLesson = lessons.find((l) => !done.has(l.id)) ?? lessons[0];
+  const firstUncompletedLesson = nextLesson(orderLessons(lessons, modules), done) ?? lessons[0];
   const isStarted = completed > 0;
 
   const currentModuleId = selectedModuleId ?? (grouped[0]?.mod?.id ?? "orphans");
