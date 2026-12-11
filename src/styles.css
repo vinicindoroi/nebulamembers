@@ -4187,3 +4187,79 @@
 .ft-delta-bad { color: oklch(0.7 0.18 25); }
 @media (max-width: 767px) { .ft-toolbar { position: static; } }
 @media (prefers-reduced-motion: reduce) { .ft-live-dot::after { animation: none; } .ft-custom { animation: none; } }
+
+/* ===== Uptime ===== */
+.up-add {
+  display: flex; flex-direction: column; gap: 0.6rem; padding: 0.6rem; border-radius: 1.1rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--background) 30%, transparent); backdrop-filter: blur(18px) saturate(150%);
+}
+@media (min-width: 640px) { .up-add { flex-direction: row; align-items: center; } }
+.up-field {
+  display: flex; align-items: center; gap: 0.6rem; height: 2.75rem; padding: 0 0.85rem; border-radius: 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--background) 45%, transparent);
+  transition: border-color 0.2s ease;
+}
+.up-field:focus-within { border-color: color-mix(in oklab, var(--primary) 50%, transparent); }
+.up-field input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 0.9375rem; }
+.up-field input::placeholder { color: var(--muted-foreground); }
+.up-site {
+  padding: 1.1rem 1.25rem; border-radius: 1.25rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--background) 26%, transparent); backdrop-filter: blur(20px) saturate(150%);
+  transition: border-color 0.25s ease;
+}
+.up-site:hover { border-color: color-mix(in oklab, var(--primary) 25%, transparent); }
+.up-site[data-state="down"] {
+  border-color: oklch(0.65 0.2 25 / 0.45);
+  background: radial-gradient(120% 140% at 0% 0%, oklch(0.65 0.2 25 / 0.1), transparent 55%), color-mix(in oklab, var(--background) 26%, transparent);
+}
+.up-site[data-state="paused"] { opacity: 0.7; }
+.up-dot { position: relative; width: 0.7rem; height: 0.7rem; flex-shrink: 0; border-radius: 999px; background: var(--muted-foreground); }
+.up-dot[data-state="up"] { background: oklch(0.78 0.16 160); box-shadow: 0 0 12px oklch(0.78 0.16 160 / 0.7); }
+.up-dot[data-state="up"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ft-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+.up-dot[data-state="down"] { background: oklch(0.65 0.21 25); box-shadow: 0 0 12px oklch(0.65 0.21 25 / 0.8); animation: up-blink 1.2s ease-in-out infinite; }
+@keyframes up-blink { 50% { opacity: 0.35; } }
+.up-badge { padding: 0.12rem 0.55rem; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--muted-foreground); background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.up-badge[data-state="up"] { color: oklch(0.82 0.14 160); background: oklch(0.78 0.16 160 / 0.14); }
+.up-badge[data-state="down"] { color: oklch(0.78 0.16 25); background: oklch(0.65 0.21 25 / 0.18); text-transform: uppercase; }
+.up-tile-down { border-color: oklch(0.65 0.2 25 / 0.45) !important; }
+.up-bars { display: flex; flex: 1; gap: 3px; height: 1.6rem; }
+.up-bars > span { flex: 1; border-radius: 3px; background: color-mix(in oklab, var(--foreground) 7%, transparent); transition: transform 0.15s ease, filter 0.15s ease; }
+.up-bars > span[data-ok="1"] { background: oklch(0.72 0.15 160); }
+.up-bars > span[data-ok="0"] { background: oklch(0.62 0.21 25); }
+.up-bars > span[data-ok]:not([data-ok="none"]):hover { transform: scaleY(1.2); filter: brightness(1.2); }
+@media (prefers-reduced-motion: reduce) { .up-dot::after, .up-dot[data-state="down"] { animation: none; } }
+
+/* ===== Stripe Health ===== */
+.sh-refresh {
+  display: inline-flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 1rem; border-radius: 999px; font-size: 0.875rem; font-weight: 500;
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  background: color-mix(in oklab, var(--background) 40%, transparent);
+  transition: border-color 0.2s ease;
+}
+.sh-refresh:hover { border-color: color-mix(in oklab, var(--primary) 45%, transparent); }
+.sh-refresh:disabled { opacity: 0.6; }
+.dash .dash-card.shx-hero {
+  border-color: color-mix(in oklab, var(--st) 35%, transparent) !important;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--st) 13%, transparent), transparent 60%), color-mix(in oklab, var(--background) 24%, transparent) !important;
+}
+.sh-next {
+  margin-top: 0.75rem; padding: 0.7rem 0.85rem; border-radius: 0.8rem; font-size: 0.8125rem; line-height: 1.5; text-align: left;
+  color: var(--muted-foreground); border-left: 3px solid var(--st);
+  background: color-mix(in oklab, var(--st) 8%, transparent);
+}
+.sh-h2 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; }
+.sh-chip {
+  display: inline-flex; align-items: center; gap: 0.35rem; height: 1.85rem; padding: 0 0.7rem; border-radius: 999px; font-size: 12px; font-weight: 500;
+  color: var(--muted-foreground); border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  transition: all 0.15s ease;
+}
+.sh-chip:hover { color: var(--foreground); }
+.sh-chip[aria-pressed="true"] { color: var(--foreground); border-color: color-mix(in oklab, var(--primary) 50%, transparent); background: color-mix(in oklab, var(--primary) 12%, transparent); }
+.sh-kind { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.65rem; color: var(--muted-foreground); background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.sh-kind[data-kind="dispute"] { color: oklch(0.72 0.18 25); background: oklch(0.65 0.21 25 / 0.14); }
+.sh-kind[data-kind="efw"] { color: oklch(0.82 0.15 75); background: oklch(0.8 0.15 75 / 0.14); }
+.sh-more { display: block; width: 100%; margin-top: 0.75rem; padding: 0.55rem; border-radius: 0.75rem; font-size: 0.8125rem; color: var(--muted-foreground); transition: background-color 0.15s ease, color 0.15s ease; }
+.sh-more:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5%, transparent); }

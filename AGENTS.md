@@ -62,4 +62,6 @@
 
 - Funnel Tracker windows and their comparison window come only from src/lib/funnel-tracker/period.ts (tests/funnel-tracker-period.mjs); an incomplete or inverted custom range queries nothing and shows "—" instead of numbers, and `deltaTone` colors deltas (refusals are lower-is-better). Counts render without decimals.
 
+- Uptime display helpers (relative time, interval label, site state/ordering with down first, summary tiles) live in src/lib/uptime-ui.ts (tests/uptime-ui.mjs); removing a monitored site always asks first. Stripe Health shows a status-tinted hero with a next step per HealthStatus and filters occurrences by kind client-side.
+
 - MailMKT: see src/components/mailmkt/AGENTS.md.

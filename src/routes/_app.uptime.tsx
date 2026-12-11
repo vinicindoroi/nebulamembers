@@ -2,18 +2,20 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Trash2, RefreshCw, Pencil, HeartPulse } from "lucide-react";
+import { Plus, Trash2, RefreshCw, Pencil, HeartPulse, Globe, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BetaBadge, EmptyState, PageHeader } from "@/components/members/PageHeader";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { agoLabel, intervalLabel, pctLabel, siteState, sortSites, uptimeSummary, type SiteState } from "@/lib/uptime-ui";
+
+const errMsg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 import {
   listMonitoredSites, addMonitoredSite, removeMonitoredSite, toggleMonitoredSite, getUptimeStats, checkSiteNow,
   updateMonitoredSite,
@@ -43,13 +45,21 @@ export const Route = createFileRoute("/_app/uptime")({
   }),
 });
 
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="text-center">
+      <div className="text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-sm font-semibold tabular-nums">{value}</div>
+    </div>
+  );
+}
+
 function UptimePage() {
   const { user } = useAuth();
   const workspaceId = user?.id ?? "";
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
-  const showUrl = (u: string) => u;
 
   const listSites = useServerFn(listMonitoredSites);
   const fetchStats = useServerFn(getUptimeStats);
@@ -77,12 +87,14 @@ function UptimePage() {
   const addMut = useMutation({
     mutationFn: () => addSite({ data: { workspaceId, url, label: label || undefined } }),
     onSuccess: () => { setUrl(""); setLabel(""); invalidate(); toast.success("Domínio adicionado — primeira verificação feita agora."); },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao adicionar"),
+    onError: (e) => toast.error(errMsg(e, "Erro ao adicionar")),
   });
 
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const removeMut = useMutation({
     mutationFn: (siteId: string) => removeSite({ data: { siteId } }),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); toast.success("Domínio removido do monitoramento."); },
+    onError: (e) => toast.error(errMsg(e, "Erro ao remover")),
   });
   const toggleMut = useMutation({
     mutationFn: (v: { siteId: string; active: boolean }) => toggleSite({ data: v }),
@@ -91,8 +103,8 @@ function UptimePage() {
   const checkNowFn = useServerFn(checkSiteNow);
   const checkMut = useMutation({
     mutationFn: (siteId: string) => checkNowFn({ data: { siteId } }),
-    onSuccess: (r) => { invalidate(); toast.success(r.ok ? "Domínio no ar" : "Domínio FORA DO AR"); },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao verificar"),
+    onSuccess: (r) => { invalidate(); if (r.ok) toast.success("Domínio no ar"); else toast.error("Domínio FORA DO AR"); },
+    onError: (e) => toast.error(errMsg(e, "Erro ao verificar")),
   });
 
   const updateSite = useServerFn(updateMonitoredSite);
@@ -113,139 +125,147 @@ function UptimePage() {
   const editMut = useMutation({
     mutationFn: () => updateSite({ data: { siteId: editing.id, ...form, label: form.label || undefined } }),
     onSuccess: () => { setEditing(null); invalidate(); toast.success("Domínio atualizado."); },
-    onError: (e: any) => toast.error(e?.message ?? "Erro ao salvar"),
+    onError: (e) => toast.error(errMsg(e, "Erro ao salvar")),
   });
 
+  const rows = useMemo(() => {
+    const list = (sites ?? []).map((site: any) => {
+      const st = stats?.[site.id];
+      return { site, st, state: siteState(site.active, st?.last?.ok) as SiteState };
+    });
+    return sortSites(list, (r) => r.state);
+  }, [sites, stats]);
+  const summary = useMemo(() => uptimeSummary(rows.map((r) => ({ state: r.state, uptime24h: r.st?.uptime24h }))), [rows]);
+  const checkingId = checkMut.isPending ? (checkMut.variables as string | undefined) : undefined;
+  const submit = (e: FormEvent) => { e.preventDefault(); if (url.trim() && !addMut.isPending) addMut.mutate(); };
+
   return (
-    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6">
-      <PageHeader icon={HeartPulse} eyebrow="Ferramentas" title="Uptime" badge={<BetaBadge />} subtitle="Verificamos seus domínios a cada 5 minutos e guardamos 7 dias de histórico." />
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <PageHeader icon={HeartPulse} eyebrow="Ferramentas" title="Uptime" badge={<BetaBadge />} subtitle="Verificamos seus domínios no intervalo que você escolher e guardamos 7 dias de histórico." />
 
-      <Card className="mb-6">
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label className="mb-1 block text-xs text-muted-foreground">Domínio ou URL</label>
-            <Input placeholder="minhaoferta.com.br" value={url} onChange={(e) => setUrl(e.target.value)} />
+      {rows.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="nb-tile">
+            <p className="nb-eyebrow">Monitorados</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{summary.total}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{summary.paused ? `${summary.paused} pausado(s)` : "todos ativos"}</p>
           </div>
-          <div className="sm:w-48">
-            <label className="mb-1 block text-xs text-muted-foreground">Apelido (opcional)</label>
-            <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+          <div className="nb-tile">
+            <p className="nb-eyebrow">No ar</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums text-emerald-400">{summary.up}</p>
+            <p className="mt-1 text-xs text-muted-foreground">na última verificação</p>
           </div>
-          <Button disabled={!url.trim() || addMut.isPending} onClick={() => addMut.mutate()}>
-            <Plus className="mr-1 h-4 w-4" /> Monitorar
-          </Button>
-        </CardContent>
-      </Card>
+          <div className={cn("nb-tile", summary.down > 0 && "up-tile-down")}>
+            <p className="nb-eyebrow">Fora do ar</p>
+            <p className={cn("mt-1.5 text-2xl font-semibold tabular-nums", summary.down > 0 && "text-red-400")}>{summary.down}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{summary.down ? "precisam de atenção" : "nenhum problema"}</p>
+          </div>
+          <div className="nb-tile nb-tile-accent">
+            <p className="nb-eyebrow">Uptime médio 24h</p>
+            <p className="mt-1.5 text-2xl font-semibold tabular-nums">{pctLabel(summary.avg24h)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">entre os domínios medidos</p>
+          </div>
+        </div>
+      )}
 
-      {isLoading && <div className="text-sm text-muted-foreground">Carregando…</div>}
+      <form onSubmit={submit} className="up-add">
+        <label className="up-field flex-1">
+          <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <input placeholder="minhaoferta.com.br" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Domínio ou URL" />
+        </label>
+        <label className="up-field sm:w-56">
+          <input placeholder="Apelido (opcional)" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Apelido" />
+        </label>
+        <Button type="submit" disabled={!url.trim() || addMut.isPending} className="h-11">
+          {addMut.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Monitorar
+        </Button>
+      </form>
+
+      {isLoading && (
+        <div className="space-y-3" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-foreground/[0.05]" />)}</div>
+      )}
       {!isLoading && !sites?.length && (
         <EmptyState icon={HeartPulse} title="Nenhum domínio monitorado ainda" text="Adicione o primeiro domínio acima para começar a receber o histórico de disponibilidade." />
       )}
 
       <div className="space-y-3">
-        {sites?.map((site: any) => {
-          const s = stats?.[site.id];
-          const up = s?.last?.ok;
+        {rows.map(({ site, st: s, state }) => {
+          const recent: any[] = s?.recent ?? [];
+          const total = 48;
+          const empty = Math.max(0, total - recent.length);
+          const pct = recent.length ? (recent.filter((r: any) => r.ok).length / recent.length) * 100 : null;
+          const name = site.label || site.url;
           return (
-            <Card key={site.id}>
-              <CardContent className="p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className={cn(
-                      "relative flex h-2.5 w-2.5 shrink-0",
-                    )}>
-                      <span className={cn(
-                        "absolute inline-flex h-full w-full rounded-full opacity-60",
-                        !s ? "bg-muted-foreground" : up ? "animate-ping bg-emerald-500" : "bg-destructive",
-                      )} />
-                      <span className={cn(
-                        "relative inline-flex h-2.5 w-2.5 rounded-full",
-                        !s ? "bg-muted-foreground" : up ? "bg-emerald-500" : "bg-destructive",
-                      )} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-medium">{site.label || showUrl(site.url)}</span>
-                        {s && (
-                          <Badge variant={up ? "default" : "destructive"} className={cn(up && "bg-emerald-600 hover:bg-emerald-600")}>
-                            {!s ? "aguardando" : up ? "No ar" : "FORA DO AR"}
-                          </Badge>
-                        )}
-                        {!site.active && <Badge variant="secondary">Pausado</Badge>}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {showUrl(site.url)}
-                        {s?.last?.status_code ? ` · HTTP ${s.last.status_code}` : ""}
-                        {s?.last?.error ? ` · ${s.last.error}` : ""}
-                        {s?.last?.checked_at ? ` · há ${Math.max(0, Math.round((Date.now() - new Date(s.last.checked_at).getTime()) / 60000))} min` : ""}
-                      </div>
+            <article key={site.id} className="up-site" data-state={state}>
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="up-dot" data-state={state} aria-hidden />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-semibold">{name}</span>
+                      <span className="up-badge" data-state={state}>
+                        {state === "up" ? "No ar" : state === "down" ? "Fora do ar" : state === "paused" ? "Pausado" : "Aguardando"}
+                      </span>
                     </div>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 truncate text-xs text-muted-foreground">
+                      <a href={/^https?:/i.test(site.url) ? site.url : `https://${site.url}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-primary">
+                        {site.url} <ExternalLink className="h-3 w-3" />
+                      </a>
+                      {s?.last?.status_code ? <span>· HTTP {s.last.status_code}</span> : null}
+                      {s?.last?.error ? <span className="text-red-400">· {s.last.error}</span> : null}
+                      {s?.last?.checked_at ? <span>· verificado {agoLabel(s.last.checked_at)}</span> : null}
+                      <span>· {intervalLabel(site.check_interval_seconds)}</span>
+                    </p>
                   </div>
-                  <div className="flex items-center gap-4">
-                    <div className="flex gap-4 text-xs">
-                      <div className="text-center">
-                        <div className="text-muted-foreground">24h</div>
-                        <div className="font-semibold">{s?.uptime24h != null ? `${s.uptime24h.toFixed(2)}%` : "—"}</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-muted-foreground">7 dias</div>
-                        <div className="font-semibold">{s?.uptime7d != null ? `${s.uptime7d.toFixed(2)}%` : "—"}</div>
-                      </div>
-                      <div className="text-center">
-                        <div className="text-muted-foreground">Resp.</div>
-                        <div className="font-semibold">{s?.avgMs24h != null ? `${s.avgMs24h}ms` : "—"}</div>
-                      </div>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="Verificar agora"
-                      disabled={checkMut.isPending}
-                      onClick={() => checkMut.mutate(site.id)}
-                    >
-                      <RefreshCw className={cn("h-4 w-4 text-muted-foreground", checkMut.isPending && "animate-spin")} />
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex gap-5 text-xs">
+                    <Metric label="24h" value={pctLabel(s?.uptime24h)} />
+                    <Metric label="7 dias" value={pctLabel(s?.uptime7d)} />
+                    <Metric label="Resposta" value={s?.avgMs24h != null ? `${s.avgMs24h} ms` : "—"} />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" title="Verificar agora" aria-label={`Verificar ${name} agora`} disabled={checkingId === site.id} onClick={() => checkMut.mutate(site.id)}>
+                      <RefreshCw className={cn("h-4 w-4", checkingId === site.id && "animate-spin")} />
                     </Button>
-                    <Button variant="ghost" size="sm" title="Editar" onClick={() => openEdit(site)}>
-                      <Pencil className="h-4 w-4 text-muted-foreground" />
+                    <Button variant="ghost" size="icon" title="Editar" aria-label={`Editar ${name}`} onClick={() => openEdit(site)}>
+                      <Pencil className="h-4 w-4" />
                     </Button>
                     <Switch
                       checked={site.active}
                       onCheckedChange={(active) => toggleMut.mutate({ siteId: site.id, active })}
+                      aria-label={site.active ? `Pausar ${name}` : `Retomar ${name}`}
+                      className="mx-1"
                     />
-                    <Button variant="ghost" size="sm" onClick={() => removeMut.mutate(site.id)}>
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                    <Button variant="ghost" size="icon" title="Remover" aria-label={`Remover ${name}`} onClick={() => setRemoving({ id: site.id, name })} className="hover:text-red-400">
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
-                {(() => {
-                  const total = 48;
-                  const recent: any[] = s?.recent ?? [];
-                  const empty = Math.max(0, total - recent.length);
-                  const pct = recent.length ? (recent.filter((r: any) => r.ok).length / recent.length) * 100 : null;
-                  return (
-                    <div className="mt-3 flex items-center gap-2">
-                      <div className="flex flex-1 gap-0.5">
-                        {Array.from({ length: empty }).map((_, i) => (
-                          <span key={`e${i}`} className="h-5 flex-1 rounded-sm bg-muted/40" />
-                        ))}
-                        {recent.map((r: any, i: number) => (
-                          <span
-                            key={i}
-                            title={`${new Date(r.at).toLocaleString("pt-BR")} — ${r.ok ? "no ar" : "fora do ar"}`}
-                            className={cn("h-5 flex-1 rounded-sm", r.ok ? "bg-emerald-500" : "bg-destructive")}
-                          />
-                        ))}
-                      </div>
-                      <span className="w-12 shrink-0 text-right text-xs text-muted-foreground">
-                        {pct != null ? `${pct.toFixed(2).replace(".", ",")}%` : "—"}
-                      </span>
-                    </div>
-                  );
-                })()}
-              </CardContent>
-            </Card>
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="up-bars" role="img" aria-label={`Últimas ${recent.length} verificações: ${pct != null ? pctLabel(pct) : "sem dados"} no ar`}>
+                  {Array.from({ length: empty }).map((_, i) => <span key={`e${i}`} data-ok="none" />)}
+                  {recent.map((r: any, i: number) => (
+                    <span key={i} data-ok={r.ok ? "1" : "0"} title={`${new Date(r.at).toLocaleString("pt-BR")} — ${r.ok ? "no ar" : "fora do ar"}`} />
+                  ))}
+                </div>
+                <span className="w-14 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{pctLabel(pct)}</span>
+              </div>
+            </article>
           );
         })}
       </div>
+
+      <ConfirmDialog
+        open={!!removing}
+        title={`Parar de monitorar ${removing?.name ?? ""}?`}
+        description="O histórico desse domínio deixa de aparecer aqui."
+        confirmLabel="Remover"
+        cancelLabel="Manter"
+        onConfirm={() => { if (removing) removeMut.mutate(removing.id); setRemoving(null); }}
+        onCancel={() => setRemoving(null)}
+      />
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-md">

@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { agoLabel, intervalLabel, pctLabel, siteState, sortSites, uptimeSummary } from "../src/lib/uptime-ui.ts";
+
+const now = new Date("2026-12-11T15:00:00Z");
+assert.equal(agoLabel("2026-12-11T14:59:30Z", now), "agora há pouco");
+assert.equal(agoLabel("2026-12-11T14:48:00Z", now), "há 12 min");
+assert.equal(agoLabel("2026-12-11T10:00:00Z", now), "há 5 h");
+assert.equal(agoLabel("2026-12-10T15:00:00Z", now), "há 1 dia");
+assert.equal(agoLabel(null, now), "");
+assert.equal(intervalLabel(300), "a cada 5 min");
+assert.equal(intervalLabel(3600), "a cada 1 hora");
+assert.equal(intervalLabel(86400), "a cada 24 horas");
+assert.equal(intervalLabel(172800), "a cada 48 horas");
+assert.equal(pctLabel(99.5), "99,50%");
+assert.equal(pctLabel(null), "—");
+assert.equal(siteState(false, true), "paused");
+assert.equal(siteState(true, undefined), "waiting");
+assert.equal(siteState(true, false), "down");
+const sorted = sortSites(["a:up", "b:down", "c:paused", "d:waiting", "e:down"], (x) => x.split(":")[1]);
+assert.deepEqual(sorted, ["b:down", "e:down", "d:waiting", "a:up", "c:paused"]);
+assert.deepEqual(uptimeSummary([{ state: "up", uptime24h: 100 }, { state: "down", uptime24h: 90 }, { state: "paused", uptime24h: null }]), { total: 3, up: 1, down: 1, paused: 1, avg24h: 95 });
+console.log("uptime-ui: ok");

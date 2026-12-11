@@ -23,11 +23,11 @@ export const Route = createFileRoute("/_app/stripe-health")({
   }),
 });
 
-const STATUS: Record<HealthStatus, { label: string; tone: string; stroke: string; hint: string }> = {
-  EXCELLENT: { label: "Saudável", tone: "text-primary", stroke: "var(--primary)", hint: "Taxa de contestação dentro do padrão das bandeiras." },
-  MONITORING: { label: "Em observação", tone: "text-warning", stroke: "var(--warning)", hint: "Taxa acima de 0,7%, mas com poucas contestações." },
-  WARNING: { label: "Atenção", tone: "text-warning", stroke: "var(--warning)", hint: "Taxa acima de 0,7% com volume relevante de contestações." },
-  CRITICAL: { label: "Crítico", tone: "text-destructive", stroke: "var(--destructive)", hint: "Risco alto de bloqueio — aja agora." },
+const STATUS: Record<HealthStatus, { label: string; tone: string; stroke: string; hint: string; next: string }> = {
+  EXCELLENT: { label: "Saudável", tone: "text-primary", stroke: "var(--primary)", hint: "Taxa de contestação dentro do padrão das bandeiras.", next: "Mantenha: responda toda contestação com comprovantes e deixe o nome na fatura fácil de reconhecer." },
+  MONITORING: { label: "Em observação", tone: "text-warning", stroke: "var(--warning)", hint: "Taxa acima de 0,7%, mas com poucas contestações.", next: "Responda as contestações abertas e reembolse pedidos com reclamação antes que virem contestação." },
+  WARNING: { label: "Atenção", tone: "text-warning", stroke: "var(--warning)", hint: "Taxa acima de 0,7% com volume relevante de contestações.", next: "Responda todas as contestações abertas com evidências, reembolse pedidos problemáticos e reveja a oferta com mais reclamações." },
+  CRITICAL: { label: "Crítico", tone: "text-destructive", stroke: "var(--destructive)", hint: "Risco alto de bloqueio — aja agora.", next: "Priorize as contestações abertas hoje, reembolse quem reclamou e pause o que está gerando contestação até entender a causa." },
 };
 
 const KIND: Record<Occurrence["kind"], { label: string; icon: typeof Gavel }> = {
@@ -61,13 +61,12 @@ function StripeHealthPage() {
   const d = q.data;
 
   return (
-    <div className="dash mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="dash sh mx-auto w-full max-w-6xl space-y-6">
       <PageHeader
         icon={ShieldCheck}
         eyebrow="Stripe"
         title="Saúde da conta"
         badge={<BetaBadge />}
-        className="!mb-0"
         subtitle={
           d && d.connected && "syncedAt" in d && d.syncedAt
             ? `${d.accountName ?? "Sua conta"} · ${d.livemode ? "produção" : "teste"} · atualizado ${new Date(d.syncedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
@@ -78,7 +77,7 @@ function StripeHealthPage() {
             type="button"
             onClick={() => q.refetch()}
             disabled={q.isFetching}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border px-4 py-2 text-sm hover:border-primary/40 disabled:opacity-60"
+            className="sh-refresh"
           >
             <RefreshCw className={cn("h-4 w-4", q.isFetching && "animate-spin")} />
             <span className="hidden sm:inline">Atualizar</span>
@@ -142,7 +141,7 @@ function HealthView({ data }: { data: Loaded }) {
       )}
 
       <section className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <div className="dash-card flex flex-col items-center gap-6 p-6 sm:flex-row">
+        <div className="dash-card shx-hero flex flex-col items-center gap-6 p-6 sm:flex-row" data-status={h.status} style={{ ["--st" as string]: st.stroke }}>
           <RiskRing rate={h.disputeRate} stroke={st.stroke} />
           <div className="min-w-0 space-y-2 text-center sm:text-left">
             <div className={cn("inline-flex items-center gap-2 text-sm font-medium", st.tone)}>
@@ -156,6 +155,7 @@ function HealthView({ data }: { data: Loaded }) {
             {h.salesToSafe > 0 && (
               <p className="text-xs text-muted-foreground">Faltam ~{h.salesToSafe} vendas sem contestação para voltar abaixo de 0,7%.</p>
             )}
+            <p className="sh-next"><span className="font-semibold text-foreground">Próximo passo:</span> {st.next}</p>
           </div>
         </div>
 
@@ -174,7 +174,7 @@ function HealthView({ data }: { data: Loaded }) {
 
       <section className="grid gap-4 lg:grid-cols-2">
         <div className="dash-card space-y-5 p-6">
-          <h2 className="text-sm font-medium">Limites das bandeiras</h2>
+          <h2 className="sh-h2">Limites das bandeiras</h2>
           <Bar label="Contestações no mês" value={`${h.disputesCount} / ${NETWORK_LIMIT}`} ratio={h.disputesCount / NETWORK_LIMIT} marks={[0.5, 0.8]} />
           <Bar label="Taxa de contestação" value={pct(h.disputeRate)} ratio={h.disputeRate / 2} marks={[DISPUTE_SAFE / 2, DISPUTE_WARN / 2]} />
           <p className="text-xs text-muted-foreground">Marcas em 0,70% (seguro) e 0,90% (limite das bandeiras). Restam {h.disputesLeft} contestações até o teto mensal.</p>
@@ -183,31 +183,10 @@ function HealthView({ data }: { data: Loaded }) {
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
-        <div className="dash-card p-6">
-          <h2 className="mb-4 text-sm font-medium">Ocorrências recentes</h2>
-          {h.occurrences.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma contestação, alerta ou reembolso. 🎉</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {h.occurrences.slice(0, 12).map((o) => {
-                const k = KIND[o.kind];
-                return (
-                  <li key={`${o.kind}-${o.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
-                    <k.icon className={cn("h-4 w-4", o.kind === "dispute" ? "text-destructive" : o.kind === "efw" ? "text-warning" : "text-muted-foreground")} />
-                    <div className="min-w-0">
-                      <div className="truncate">{k.label}{o.reason ? <span className="text-muted-foreground"> · {o.reason.replace(/_/g, " ")}</span> : null}</div>
-                      <div className="text-xs text-muted-foreground">{date(o.created)} · {o.status.replace(/_/g, " ")}</div>
-                    </div>
-                    <span className="shrink-0 tabular-nums">{o.amount ? money(o.amount, o.currency) : "—"}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        <Occurrences items={h.occurrences} />
 
         <div className="dash-card p-6">
-          <h2 className="mb-4 flex items-center gap-2 text-sm font-medium"><Banknote className="h-4 w-4 text-primary" /> Saques (90 dias)</h2>
+          <h2 className="sh-h2 mb-4"><Banknote className="h-4 w-4 text-primary" /> Saques (90 dias)</h2>
           {data.payouts == null ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Sem leitura de saques nesta chave.</p>
           ) : data.payouts.length === 0 ? (
@@ -238,6 +217,71 @@ function HealthView({ data }: { data: Loaded }) {
         </div>
       </section>
     </>
+  );
+}
+
+type Kind = Occurrence["kind"] | "all";
+
+function Occurrences({ items }: { items: Occurrence[] }) {
+  const [kind, setKind] = useState<Kind>("all");
+  const [all, setAll] = useState(false);
+  const counts = useMemo(() => {
+    const c: Record<Kind, number> = { all: items.length, dispute: 0, efw: 0, refund: 0 };
+    items.forEach((o) => { c[o.kind]++; });
+    return c;
+  }, [items]);
+  const list = kind === "all" ? items : items.filter((o) => o.kind === kind);
+  const shown = all ? list : list.slice(0, 12);
+  const chips: { value: Kind; label: string }[] = [
+    { value: "all", label: "Todas" },
+    { value: "dispute", label: "Contestações" },
+    { value: "efw", label: "Alertas" },
+    { value: "refund", label: "Reembolsos" },
+  ];
+  return (
+    <div className="dash-card p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="sh-h2">Ocorrências recentes</h2>
+        {items.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar ocorrências">
+            {chips.filter((c) => c.value === "all" || counts[c.value] > 0).map((c) => (
+              <button key={c.value} type="button" className="sh-chip" aria-pressed={kind === c.value} onClick={() => { setKind(c.value); setAll(false); }}>
+                {c.label} <span className="tabular-nums opacity-70">{counts[c.value]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {items.length === 0 ? (
+        <div className="py-8 text-center">
+          <ShieldCheck className="mx-auto h-7 w-7 text-primary" />
+          <p className="mt-2 text-sm text-muted-foreground">Nenhuma contestação, alerta ou reembolso no período.</p>
+        </div>
+      ) : (
+        <>
+          <ul className="divide-y divide-border/60">
+            {shown.map((o) => {
+              const k = KIND[o.kind];
+              return (
+                <li key={`${o.kind}-${o.id}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-sm">
+                  <span className="sh-kind" data-kind={o.kind}><k.icon className="h-4 w-4" /></span>
+                  <div className="min-w-0">
+                    <div className="truncate">{k.label}{o.reason ? <span className="text-muted-foreground"> · {o.reason.replace(/_/g, " ")}</span> : null}</div>
+                    <div className="text-xs text-muted-foreground">{date(o.created)} · {o.status.replace(/_/g, " ")}</div>
+                  </div>
+                  <span className="shrink-0 font-medium tabular-nums">{o.amount ? money(o.amount, o.currency) : "—"}</span>
+                </li>
+              );
+            })}
+          </ul>
+          {list.length > 12 && (
+            <button type="button" onClick={() => setAll(!all)} className="sh-more">
+              {all ? "Mostrar menos" : `Ver todas as ${list.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -290,7 +334,7 @@ function Simulator({ disputes, sales }: { disputes: number; sales: number }) {
   const tone = rate >= DISPUTE_WARN ? "text-destructive" : rate >= DISPUTE_SAFE ? "text-warning" : "text-primary";
   return (
     <div className="dash-card space-y-5 p-6">
-      <h2 className="text-sm font-medium">Simulador de diluição</h2>
+      <h2 className="sh-h2">Simulador de diluição</h2>
       <p className="text-xs text-muted-foreground">Quantas vendas limpas a mais você precisa para diluir as contestações deste mês.</p>
       <div className="flex items-baseline justify-between">
         <span className="text-sm">+<span className="font-semibold tabular-nums">{extra}</span> vendas</span>
