@@ -4164,3 +4164,26 @@
 @media (prefers-reduced-motion: reduce) { .pcard, .pcard > img, .pcard-go { transition: none; } }
 .nfx-tile-card .nfx-tile-blur { height: 62%; }
 .nfx-tile-info, .nfx-tile-badge, .nfx-tile-progress { z-index: 2; }
+
+/* ===== Funnel Tracker ===== */
+.ft-live {
+  display: inline-flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 0.9rem; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 600; color: oklch(0.82 0.14 163);
+  border: 1px solid oklch(0.76 0.15 163 / 0.35); background: oklch(0.76 0.15 163 / 0.1);
+}
+.ft-live-dot { position: relative; width: 0.5rem; height: 0.5rem; border-radius: 999px; background: oklch(0.8 0.15 163); }
+.ft-live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ft-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes ft-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+.ft-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;
+  padding: 0.6rem; border-radius: 1.1rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--background) 30%, transparent); backdrop-filter: blur(18px) saturate(150%);
+  position: sticky; top: 4.75rem; z-index: 15;
+}
+.ft-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; flex-basis: 100%; padding: 0.25rem 0.25rem 0; animation: nfx-rise 0.3s ease both; }
+.ft-delta { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ft-delta-good { color: oklch(0.8 0.15 163); }
+.ft-delta-bad { color: oklch(0.7 0.18 25); }
+@media (max-width: 767px) { .ft-toolbar { position: static; } }
+@media (prefers-reduced-motion: reduce) { .ft-live-dot::after { animation: none; } .ft-custom { animation: none; } }

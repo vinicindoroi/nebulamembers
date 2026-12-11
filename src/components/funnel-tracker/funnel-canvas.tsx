@@ -41,7 +41,7 @@ export function FunnelCanvas({ steps, workspaceId, funnelId, live, readOnly = fa
         <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Diminuir zoom" title="Diminuir zoom" onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}>
           <Minus className="h-3.5 w-3.5" />
         </Button>
-        <span className="w-14 text-center text-[11px] tabular-nums text-muted-foreground">{num(zoom * 100, 2)}%</span>
+        <span className="w-14 text-center text-[11px] tabular-nums text-muted-foreground">{num(zoom * 100, 0)}%</span>
         <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Aumentar zoom" title="Aumentar zoom" onClick={() => setZoom((z) => Math.min(1.5, z + 0.1))}>
           <Plus className="h-3.5 w-3.5" />
         </Button>
@@ -93,7 +93,7 @@ export function FunnelCanvas({ steps, workspaceId, funnelId, live, readOnly = fa
                             : "border-primary/40 bg-primary/10 text-primary",
                         )}
                       >
-                        {next.retention === null ? "—" : `${num(next.retention, 2)}%`}
+                        {next.retention === null ? "—" : `${num(next.retention, 1)}%`}
                       </span>
                     </div>
                   </foreignObject>
@@ -110,7 +110,7 @@ export function FunnelCanvas({ steps, workspaceId, funnelId, live, readOnly = fa
                       />
                       <foreignObject x={mid - 40} y={y + 72} width="110" height="26">
                         <span className="whitespace-nowrap text-[11px] tabular-nums text-destructive/80">
-                          saíram {num(next.dropped, 2)}
+                          saíram {num(next.dropped, 0)}
                         </span>
                       </foreignObject>
                     </>
@@ -143,7 +143,7 @@ export function FunnelCanvas({ steps, workspaceId, funnelId, live, readOnly = fa
                 <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="grid h-5 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
-                      {num(i + 1, 2)}
+                      {i + 1}
                     </span>
                     <span className="truncate text-sm font-semibold">{step.label}</span>
                   </div>
@@ -168,9 +168,9 @@ export function FunnelCanvas({ steps, workspaceId, funnelId, live, readOnly = fa
                 </div>
                 <div className="space-y-2 px-3 py-2.5">
                   <div className="flex items-baseline justify-between">
-                    <span className="text-xl font-bold tabular-nums">{num(step.sessions, 2)}</span>
+                    <span className="text-xl font-bold tabular-nums">{num(step.sessions, 0)}</span>
                     <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {num(step.ofTotal, 2)}% do total
+                      {num(step.ofTotal, 1)}% do total
                     </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-muted">

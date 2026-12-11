@@ -40,6 +40,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { OfferScope } from "@/lib/funnel-tracker/offer-scope";
 
 import { PageHeader, BetaBadge } from "@/components/members/PageHeader";
+import { PeriodPill } from "@/components/dashboard/DashUI";
+import { customRangeError, deltaTone, trackerRange, type TrackerPeriod } from "@/lib/funnel-tracker/period";
 export const Route = createFileRoute("/_app/funnel-tracker")({
   head: () => ({
     meta: [
@@ -54,48 +56,24 @@ export const Route = createFileRoute("/_app/funnel-tracker")({
   component: FunnelsPage,
 });
 
-type Period = "today" | "yesterday" | "7d" | "30d" | "custom";
+type Period = TrackerPeriod;
 
 const FUNNEL_PUBLIC_ORIGIN = "https://nebulamembers.online";
 
-function startOfDay(d: Date) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+const PERIODS: { value: Period; label: string }[] = [
+  { value: "today", label: "Hoje" },
+  { value: "yesterday", label: "Ontem" },
+  { value: "7d", label: "7 dias" },
+  { value: "30d", label: "30 dias" },
+  { value: "custom", label: "Datas" },
+];
 
-function ranges(period: Period, customFrom: string, customTo: string) {
-  const now = new Date();
-  if (period === "custom" && customFrom && customTo) {
-    const from = new Date(`${customFrom}T00:00:00`);
-    const to = new Date(`${customTo}T23:59:59.999`);
-    return { from: from.toISOString(), to: to.toISOString(), compare: null as null | { from: string; to: string } };
-  }
-  if (period === "today") {
-    const from = startOfDay(now);
-    // comparação justa: ontem até a MESMA hora do dia
-    const cFrom = new Date(from); cFrom.setDate(cFrom.getDate() - 1);
-    const cTo = new Date(now); cTo.setDate(cTo.getDate() - 1);
-    return { from: from.toISOString(), to: now.toISOString(), compare: { from: cFrom.toISOString(), to: cTo.toISOString() } };
-  }
-  if (period === "yesterday") {
-    const from = startOfDay(now); from.setDate(from.getDate() - 1);
-    const to = new Date(from.getTime() + 86_399_999);
-    const cFrom = new Date(from); cFrom.setDate(cFrom.getDate() - 1);
-    const cTo = new Date(cFrom.getTime() + 86_399_999);
-    return { from: from.toISOString(), to: to.toISOString(), compare: { from: cFrom.toISOString(), to: cTo.toISOString() } };
-  }
-  const days = period === "7d" ? 7 : 30;
-  const from = startOfDay(now); from.setDate(from.getDate() - (days - 1));
-  const cFrom = new Date(from); cFrom.setDate(cFrom.getDate() - days);
-  const cTo = new Date(from.getTime() - 1);
-  return { from: from.toISOString(), to: now.toISOString(), compare: { from: cFrom.toISOString(), to: cTo.toISOString() } };
-}
-
-function Delta({ current, previous, suffix = "" }: { current: number; previous: number | undefined; suffix?: string }) {
-  if (previous === undefined) return null;
-  const diff = current - previous;
-  const rel = previous > 0 ? (diff / previous) * 100 : null;
-  const up = diff >= 0;
+function Delta({ current, previous, suffix = "", lowerIsBetter = false }: { current: number; previous: number | undefined; suffix?: string; lowerIsBetter?: boolean }) {
+  const d = deltaTone(current, previous, lowerIsBetter);
+  if (!d) return null;
   return (
-    <span className={cn("text-xs font-medium", up ? "text-emerald-400" : "text-destructive")}>
-      {up ? "▲" : "▼"} {rel === null ? `${num(Math.abs(diff), 0)}${suffix}` : `${num(Math.abs(rel), 1)}%`}
+    <span className={cn("ft-delta", d.good ? "ft-delta-good" : "ft-delta-bad")} title="Contra o período anterior">
+      {d.diff >= 0 ? "▲" : "▼"} {d.rel === null ? `${num(Math.abs(d.diff), 0)}${suffix}` : `${num(Math.abs(d.rel), 1)}%`}
     </span>
   );
 }
@@ -134,13 +112,15 @@ function FunnelsPage() {
     if (funnelId) localStorage.setItem(`trkly:funnel:${workspaceId}`, funnelId);
   }, [funnelId, workspaceId]);
 
-  const r = useMemo(() => ranges(period, customFrom, customTo), [period, customFrom, customTo]);
+  const r = useMemo(() => trackerRange(period, customFrom, customTo), [period, customFrom, customTo]);
+  const rangeReady = r !== null;
+  const customError = period === "custom" ? customRangeError(customFrom, customTo) : null;
 
   const reportFn = useServerFn(getFunnelReport);
   const { data, isFetching, refetch } = useQuery<FunnelReport>({
     queryKey: ["funnel-report", workspaceId, funnelId, period, customFrom, customTo, source, offer],
     queryFn: () => {
-      const currentRange = ranges(period, customFrom, customTo);
+      const currentRange = trackerRange(period, customFrom, customTo)!;
       return reportFn({
         data: {
           workspaceId,
@@ -156,19 +136,21 @@ function FunnelsPage() {
     },
     refetchInterval: 3_000,
     refetchIntervalInBackground: false,
-    enabled: !!funnelId && !!workspaceId && !checkoutActive,
+    // troca de período/filtro mantém os números anteriores até chegar a resposta nova
+    placeholderData: (prev) => prev,
+    enabled: !!funnelId && !!workspaceId && !checkoutActive && rangeReady,
   });
 
   const trafficFn = useServerFn(getFunnelTrafficQuality);
   const { data: traffic } = useQuery({
     queryKey: ["funnel-traffic", funnelId, period, customFrom, customTo, offer, source],
+    enabled: !!funnelId && !!workspaceId && !checkoutActive && rangeReady,
     queryFn: () => {
-      const cr = ranges(period, customFrom, customTo);
+      const cr = trackerRange(period, customFrom, customTo)!;
       return trafficFn({ data: { funnelId, from: cr.from, to: cr.to, offer, source: source === "all" ? null : source } });
     },
     refetchInterval: 3_000,
     refetchIntervalInBackground: false,
-    enabled: !!funnelId && !!workspaceId && !checkoutActive,
   });
 
   const liveFn = useServerFn(getFunnelLive);
@@ -205,10 +187,13 @@ function FunnelsPage() {
 
   const currency = data?.currency ?? "BRL";
   const fmt = (n: number) => money(n, currency);
-  const s = data?.summary;
-  const cmp = data?.compare ?? undefined;
+  // período personalizado incompleto: nada de números (nem os do período anterior)
+  const s = rangeReady ? data?.summary : undefined;
+  const cmp = rangeReady ? data?.compare ?? undefined : undefined;
+  const show = (v: string) => (rangeReady ? v : "—");
+  const steps = rangeReady ? (data?.steps ?? []) : [];
 
-  const maxSessions = Math.max(1, data?.steps?.[0]?.sessions ?? 1);
+  const maxSessions = Math.max(1, steps[0]?.sessions ?? 1);
 
   const creatives = useMemo(() => {
     const list = data?.byCreative ?? [];
@@ -218,85 +203,69 @@ function FunnelsPage() {
   return (
     <>
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
-          <PageHeader
-            icon={Activity}
-            eyebrow="Ferramentas"
-            title="Funnel Tracker"
-            badge={<BetaBadge />}
-            subtitle="Cada passagem do funil, o gargalo e quem paga — por criativo e origem."
-            className="!mb-0"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              title="Sessões com atividade nos últimos 5 minutos"
-              className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400"
-            >
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-              </span>
-              {live?.total ?? 0} ao vivo
+        <PageHeader
+          icon={Activity}
+          eyebrow="Ferramentas"
+          title="Funnel Tracker"
+          badge={<BetaBadge />}
+          subtitle="Cada passagem do funil, o gargalo e quem paga — por criativo e origem."
+          actions={
+            <span title="Sessões com atividade nos últimos 5 minutos" className="ft-live">
+              <span className="ft-live-dot" />
+              <span className="tabular-nums">{live?.total ?? 0}</span> ao vivo
             </span>
-            <FunnelPicker
-              workspaceId={workspaceId}
-              funnels={funnels ?? []}
-              funnelId={funnelId}
-              onChange={setFunnelId}
-            />
-            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
-              <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="today">Hoje</SelectItem>
-                <SelectItem value="yesterday">Ontem</SelectItem>
-                <SelectItem value="7d">7 dias</SelectItem>
-                <SelectItem value="30d">30 dias</SelectItem>
-                <SelectItem value="custom">Personalizado</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={source} onValueChange={setSource}>
-              <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as origens</SelectItem>
-                <SelectItem value="tiktok">TikTok</SelectItem>
-                <SelectItem value="fb">Facebook / Meta</SelectItem>
-                <SelectItem value="ig">Instagram</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={offer} onValueChange={(value) => setOffer(value as OfferScope)}>
-              <SelectTrigger className="w-[150px]" aria-label="Oferta do funil"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as ofertas</SelectItem>
-                <SelectItem value="SPY">SPY + UncoverAI</SelectItem>
-                <SelectItem value="Outras">SPOT2 e demais</SelectItem>
-              </SelectContent>
-            </Select>
-            {period === "custom" && (
-              <>
-                <Input type="date" className="w-[150px]" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
-                <Input type="date" className="w-[150px]" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
-              </>
-            )}
-            <Button variant="outline" size="sm" onClick={() => funnelId && refetch()} disabled={isFetching}>
+          }
+        />
+
+        <div className="ft-toolbar">
+          <FunnelPicker workspaceId={workspaceId} funnels={funnels ?? []} funnelId={funnelId} onChange={setFunnelId} />
+          <PeriodPill options={PERIODS} value={period} onChange={setPeriod} label="Período" />
+          <Select value={source} onValueChange={setSource}>
+            <SelectTrigger className="h-9 w-[150px]" aria-label="Origem do tráfego"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as origens</SelectItem>
+              <SelectItem value="tiktok">TikTok</SelectItem>
+              <SelectItem value="fb">Facebook / Meta</SelectItem>
+              <SelectItem value="ig">Instagram</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={offer} onValueChange={(value) => setOffer(value as OfferScope)}>
+            <SelectTrigger className="h-9 w-[160px]" aria-label="Oferta do funil"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as ofertas</SelectItem>
+              <SelectItem value="SPY">SPY + UncoverAI</SelectItem>
+              <SelectItem value="Outras">SPOT2 e demais</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => funnelId && rangeReady && refetch()} disabled={isFetching || !rangeReady} aria-label="Atualizar agora" title="Atualiza sozinho a cada 3 segundos">
               <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
             </Button>
             <StepsDialog workspaceId={workspaceId} funnelId={funnelId} onSaved={() => funnelId && refetch()} />
           </div>
+          {period === "custom" && (
+            <div className="ft-custom">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">De <Input type="date" className="h-9 w-[150px]" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} /></label>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">até <Input type="date" className="h-9 w-[150px]" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} /></label>
+              {customError && <span className="text-xs text-amber-400">{customError}</span>}
+            </div>
+          )}
         </div>
 
         {period === "today" && (
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Info className="h-3.5 w-3.5" /> Comparando com ontem até a mesma hora — dia parcial vs dia fechado engana.
+            <Info className="h-3.5 w-3.5" /> Comparando com ontem até a mesma hora — dia parcial contra dia fechado engana.
           </p>
         )}
 
         {/* KPIs */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          <Kpi label="Chegou" value={num(s?.arrived ?? 0, 0)} delta={<Delta current={s?.arrived ?? 0} previous={cmp?.arrived} />} />
-          <Kpi label="Pagou" value={num(s?.paid ?? 0, 0)} delta={<Delta current={s?.paid ?? 0} previous={cmp?.paid} />} />
-          <Kpi label="Vendas recusadas" value={num(s?.refused ?? 0, 0)} delta={<Delta current={s?.refused ?? 0} previous={cmp?.refused} />} />
-          <Kpi label="Conversão geral" value={`${num(s?.convOverall ?? 0, 2)}%`} delta={<Delta current={s?.convOverall ?? 0} previous={cmp?.convOverall} />} />
-          <Kpi label="Gerado → pago" value={`${num(s?.payRate ?? 0, 2)}%`} delta={<Delta current={s?.payRate ?? 0} previous={cmp?.payRate} />} />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <Kpi label="Chegou" value={show(num(s?.arrived ?? 0, 0))} delta={<Delta current={s?.arrived ?? 0} previous={cmp?.arrived} />} />
+          <Kpi label="Pagou" value={show(num(s?.paid ?? 0, 0))} delta={<Delta current={s?.paid ?? 0} previous={cmp?.paid} />} accent />
+          <Kpi label="Faturamento" value={show(fmt(s?.revenue ?? 0))} delta={<Delta current={s?.revenue ?? 0} previous={cmp?.revenue} />} />
+          <Kpi label="Conversão geral" value={show(`${num(s?.convOverall ?? 0, 2)}%`)} delta={<Delta current={s?.convOverall ?? 0} previous={cmp?.convOverall} />} />
+          <Kpi label="Gerado → pago" value={show(`${num(s?.payRate ?? 0, 2)}%`)} delta={<Delta current={s?.payRate ?? 0} previous={cmp?.payRate} />} />
+          <Kpi label="Recusadas" value={show(num(s?.refused ?? 0, 0))} delta={<Delta current={s?.refused ?? 0} previous={cmp?.refused} lowerIsBetter />} />
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -314,20 +283,17 @@ function FunnelsPage() {
                   <CardTitle className="text-base">Etapa por etapa</CardTitle>
                   <TrafficQualityBadge traffic={traffic} />
                 </div>
-                <div className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border p-0.5">
-                  <Button variant={view === "canvas" ? "secondary" : "ghost"} size="sm" onClick={() => setView("canvas")}>
-                    Canvas
-                  </Button>
-                  <Button variant={view === "chart" ? "secondary" : "ghost"} size="sm" onClick={() => setView("chart")}>
-                    Gráfico
-                  </Button>
-                  <Button variant={view === "bars" ? "secondary" : "ghost"} size="sm" onClick={() => setView("bars")}>
-                    Barras
-                  </Button>
-                  <Button variant={view === "hourly" ? "secondary" : "ghost"} size="sm" onClick={() => setView("hourly")}>
-                    Por hora
-                  </Button>
-                </div>
+                <PeriodPill
+                  options={[
+                    { value: "canvas", label: "Canvas" },
+                    { value: "chart", label: "Gráfico" },
+                    { value: "bars", label: "Barras" },
+                    { value: "hourly", label: "Por hora" },
+                  ]}
+                  value={view}
+                  onChange={setView}
+                  label="Visualização"
+                />
               </CardHeader>
               <CardContent className="space-y-3">
                 {view === "hourly" ? (
@@ -345,17 +311,22 @@ function FunnelsPage() {
                   </div>
                 ) : (
                   <>
-                {(data?.steps ?? []).length === 0 && (
-                  <p className="text-sm text-muted-foreground">Nenhuma etapa configurada.</p>
-                )}
-                {view === "canvas" && <FunnelCanvas steps={data?.steps ?? []} workspaceId={workspaceId} funnelId={funnelId} live={live?.byStep} />}
-                {view === "chart" && <FunnelChart steps={data?.steps ?? []} />}
-                {view === "bars" && (data?.steps ?? []).map((step) => (
+                {!rangeReady ? (
+                  <p className="nb-empty text-sm text-muted-foreground">{customError}</p>
+                ) : steps.length === 0 && !isFetching ? (
+                  <div className="nb-empty">
+                    <p className="font-semibold">Nenhuma etapa configurada neste funil</p>
+                    <p className="mt-1 text-sm text-muted-foreground">Use “Etapas” no topo para escolher um modelo ou montar as etapas, e depois instale o script na aba Instrumentação.</p>
+                  </div>
+                ) : null}
+                {view === "canvas" && <FunnelCanvas steps={steps} workspaceId={workspaceId} funnelId={funnelId} live={live?.byStep} />}
+                {view === "chart" && <FunnelChart steps={steps} />}
+                {view === "bars" && steps.map((step) => (
                   <div key={step.key} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="truncate font-medium">{step.label}</span>
-                        {step.bottleneck && <Badge variant="destructive" className="shrink-0 text-[10px]">gargalo</Badge>}
+                        {step.bottleneck && <Badge variant="destructive" className="shrink-0 text-[11px]">gargalo</Badge>}
                       </div>
                       <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
                         <span className="text-foreground">{num(step.sessions, 0)}</span>
@@ -574,17 +545,13 @@ function FunnelPicker({
   );
 }
 
-function Kpi({ label, value, delta }: { label: string; value: string; delta?: React.ReactNode }) {
+function Kpi({ label, value, delta, accent }: { label: string; value: string; delta?: React.ReactNode; accent?: boolean }) {
   return (
-    <Card>
-      <CardContent className="py-4">
-        <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-        <div className="mt-1 flex items-baseline gap-2">
-          <div className="font-display text-2xl font-semibold">{value}</div>
-          {delta}
-        </div>
-      </CardContent>
-    </Card>
+    <div className={cn("nb-tile", accent && "nb-tile-accent")}>
+      <p className="nb-eyebrow">{label}</p>
+      <p className="mt-1.5 truncate text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <div className="mt-1 h-4">{delta}</div>
+    </div>
   );
 }
 
@@ -1168,6 +1135,7 @@ function TrafficQualityBadge({
   const bot = traffic?.botSessions ?? 0;
   const total = human + bot;
   const humanPct = total > 0 ? (human / total) * 100 : 0;
+  const botPct = total > 0 ? 100 - humanPct : 0;
 
   return (
     <Popover>
@@ -1182,7 +1150,7 @@ function TrafficQualityBadge({
           <span className="text-amber-400">{num(bot, 0)} robôs</span>
           <span className="flex h-1.5 w-12 overflow-hidden rounded-full bg-muted">
             <span className="h-full bg-emerald-500" style={{ width: `${humanPct}%` }} />
-            <span className="h-full bg-amber-500" style={{ width: `${100 - humanPct}%` }} />
+            <span className="h-full bg-amber-500" style={{ width: `${botPct}%` }} />
           </span>
         </button>
       </PopoverTrigger>
@@ -1193,11 +1161,11 @@ function TrafficQualityBadge({
         <div className="grid grid-cols-3 gap-2 text-center">
           <div>
             <p className="font-display text-lg font-semibold text-emerald-400">{num(human, 0)}</p>
-            <p className="text-[10px] text-muted-foreground">humanos ({num(humanPct, 2)}%)</p>
+            <p className="text-[11px] text-muted-foreground">humanos ({num(humanPct, 2)}%)</p>
           </div>
           <div>
             <p className="font-display text-lg font-semibold text-amber-400">{num(bot, 0)}</p>
-            <p className="text-[10px] text-muted-foreground">robôs ({num(traffic?.botRate ?? 0, 2)}%)</p>
+            <p className="text-[11px] text-muted-foreground">robôs ({num(traffic?.botRate ?? 0, 2)}%)</p>
           </div>
           <div>
             <p className="font-display text-lg font-semibold">{num(total, 0)}</p>

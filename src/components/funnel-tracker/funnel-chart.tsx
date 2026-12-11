@@ -108,17 +108,17 @@ export function FunnelChart({ steps }: { steps: FunnelStepRow[] }) {
             className="flex items-center justify-end gap-2 tabular-nums sm:gap-4"
             style={{ height: BAND }}
           >
-            <span className="text-sm font-semibold">{num(step.sessions, 2)}</span>
+            <span className="text-sm font-semibold">{num(step.sessions, 0)}</span>
             <span
               className={cn(
                 "w-14 text-right text-xs",
                 step.bottleneck ? "text-destructive" : "text-muted-foreground",
               )}
             >
-              {step.retention === null ? "—" : `${num(step.retention, 2)}%`}
+              {step.retention === null ? "—" : `${num(step.retention, 1)}%`}
             </span>
             <span className="hidden w-12 text-right text-xs text-muted-foreground sm:inline">
-              {step.dropped ? `-${num(step.dropped, 2)}` : "—"}
+              {step.dropped ? `-${num(step.dropped, 0)}` : "—"}
             </span>
           </div>
         ))}
