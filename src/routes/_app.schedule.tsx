@@ -415,7 +415,7 @@ function UpcomingCall({ booking, tz, onCancel }: { booking: Booking; tz: string;
         <DateTile date={booking.starts_at} tz={tz} />
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2">
-            <span className="text-lg font-semibold first-letter:uppercase">{fmtDate(booking.starts_at, tz)}</span>
+            <span className="inline-block text-lg font-semibold first-letter:uppercase">{fmtDate(booking.starts_at, tz)}</span>
             <span className="sch-countdown">{live ? "Acontecendo agora" : countdownLabel(booking.starts_at, now)}</span>
           </p>
           <p className="text-sm text-muted-foreground">{fmtTime(booking.starts_at, tz)} – {fmtTime(booking.ends_at, tz)} · horário de Brasília</p>
