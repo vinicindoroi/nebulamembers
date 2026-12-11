@@ -96,6 +96,12 @@ export function effectivePlanList(
   return plans.filter((p) => (p.level ?? 0) >= min).map((p) => p.slug.toLowerCase());
 }
 
+/** Abas ocultas para todos (inclusive admins) por enquanto: somem do menu e a URL direta mostra o bloqueio. */
+export const HIDDEN_TABS = ["/community", "/forum", "/saved", "/notes"];
+export function isTabHidden(path: string): boolean {
+  return HIDDEN_TABS.includes(path);
+}
+
 /** Abas em teste: só admins veem até o admin torná-las públicas (app_settings "tab_visibility"). */
 export const PRIVATE_BY_DEFAULT_TABS = ["/campaigns", "/automation"];
 export type TabVisibility = Record<string, boolean> | null | undefined;

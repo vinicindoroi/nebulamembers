@@ -18,7 +18,7 @@ import { RevenueGoalBar } from "@/components/stripe/RevenueGoalBar";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPlans, isPendingPlan, NO_ACCESS_FEATURES, FULL_ACCESS_FEATURES } from "@/hooks/use-plans";
-import { isTabAllowed, isTabPublic, type TabVisibility } from "@/lib/plan-access";
+import { isTabAllowed, isTabHidden, isTabPublic, type TabVisibility } from "@/lib/plan-access";
 import brandLogo from "@/assets/nebula-wordmark.png.asset.json";
 import brandMark from "@/assets/nebula-mark-n.png.asset.json";
 import { EdgesBackground } from "@/components/members/EdgesBackground";
@@ -147,6 +147,7 @@ export function AppShell() {
   const isLocked = useMemo(() => {
     const features = userPlanFeatures || fallbackFeatures;
     return (to: string) => {
+      if (isTabHidden(to)) return true;
       if (isAdmin) return false;
       if (ALWAYS_ALLOWED.includes(to)) return false;
       if (planPending) return true;
@@ -178,6 +179,11 @@ export function AppShell() {
     return !isLocked(base);
   }, [path, isLocked]);
 
+
+  // Abas ocultas: quem cair nelas pela URL volta para a dashboard.
+  useEffect(() => {
+    if (isTabHidden("/" + (path.split("/")[1] ?? ""))) navigate({ to: "/dashboard", replace: true });
+  }, [path, navigate]);
 
   usePresence();
 
@@ -754,8 +760,8 @@ export function AppShell() {
           {[
             { to: "/dashboard", label: "Início", icon: LayoutDashboard },
             { to: "/courses", label: "Cursos", icon: GraduationCap },
-            { to: "/community", label: "Comunidade", icon: Users },
-            { to: "/notes", label: "Notas", icon: StickyNote },
+            { to: "/offers", label: "Ofertas", icon: Package },
+            { to: "/organizer", label: "Organização", icon: Trello },
             { to: "/profile", label: "Perfil", icon: User },
           ].filter((item) => !isLocked(item.to)).map((item) => {
             const active = path === item.to || path.startsWith(item.to + "/");

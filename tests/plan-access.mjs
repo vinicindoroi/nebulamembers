@@ -45,3 +45,9 @@ console.log("plan-access: ok");
   assert.equal(isTabPublic({ "/automation": true }, "/automation"), true);
   console.log("tab visibility ok");
 }
+
+// Abas ocultas por enquanto.
+import { isTabHidden } from "../src/lib/plan-access.ts";
+for (const t of ["/community", "/forum", "/saved", "/notes"]) assert.equal(isTabHidden(t), true);
+assert.equal(isTabHidden("/courses"), false);
+console.log("hidden tabs ok");
