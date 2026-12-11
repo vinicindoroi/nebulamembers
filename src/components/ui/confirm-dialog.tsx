@@ -15,13 +15,14 @@ interface ConfirmDialogProps {
   title: string;
   description?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   variant?: "destructive" | "default";
 }
 
 export function ConfirmDialog({
-  open, title, description, confirmLabel = "Confirmar",
+  open, title, description, confirmLabel = "Confirmar", cancelLabel = "Cancelar",
   onConfirm, onCancel, variant = "destructive",
 }: ConfirmDialogProps) {
   return (
@@ -32,7 +33,7 @@ export function ConfirmDialog({
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={onCancel}>Cancelar</AlertDialogCancel>
+          <AlertDialogCancel onClick={onCancel}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
             className={variant === "destructive" ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : ""}

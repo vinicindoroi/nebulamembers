@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, Clock, Loader2, Video, X } from "lucide-react";
+import { CalendarClock, CalendarPlus, Clock, Loader2, MessageSquareText, RotateCcw, Users, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -20,7 +20,9 @@ import { CallFeedbackCard } from "@/components/schedule/CallFeedbackCard";
 import { PastCallItem } from "@/components/schedule/PastCallItem";
 import { WaitlistToggle } from "@/components/schedule/WaitlistToggle";
 
-import { PageHeader } from "@/components/members/PageHeader";
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { buildCallIcs, countdownLabel, nextOpenDays } from "@/lib/schedule-ui";
 async function fetchMemberSchedule(userId: string) {
   const cfgPromise = fetchScheduleConfig();
   const busyPromise = cfgPromise.then((cfg) => {
@@ -81,6 +83,7 @@ function SchedulePage() {
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [waitlistOverride, setWaitlistOverride] = useState<boolean | null>(null);
+  const [cancelId, setCancelId] = useState<string | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const scheduleQuery = useQuery({
     queryKey: ["member-schedule", user?.id],
@@ -155,7 +158,7 @@ function SchedulePage() {
     load(); notifyOthers();
   }
   async function cancel(id: string) {
-    if (!confirm("Cancelar esta call?")) return;
+    setCancelId(null);
     const { error } = await supabase.rpc("cancel_mentor_booking", { _id: id });
     if (error) return toast.error(error.message);
     toast.success("Call cancelada.");
@@ -164,12 +167,31 @@ function SchedulePage() {
   }
 
   if (scheduleQuery.isError && !data) {
-    return <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar a agenda. <button className="text-primary" onClick={() => void load()}>Tentar novamente</button></p>;
+    return (
+      <EmptyState
+        icon={CalendarClock}
+        title="Não foi possível carregar a agenda"
+        text="Verifique sua conexão e tente de novo."
+        action={<Button variant="outline" onClick={() => void load()}><RotateCcw className="h-4 w-4" /> Tentar novamente</Button>}
+      />
+    );
   }
-  if (scheduleQuery.isPending) return <p role="status" className="text-sm text-muted-foreground">Carregando agenda...</p>;
+  if (scheduleQuery.isPending)
+    return (
+      <div className="mx-auto max-w-5xl space-y-6" aria-hidden>
+        <div className="h-20 w-2/3 animate-pulse rounded-2xl bg-foreground/[0.05]" />
+        <div className="grid gap-4 lg:grid-cols-[auto_1fr]">
+          <div className="h-96 w-full animate-pulse rounded-2xl bg-foreground/[0.05] lg:w-[26rem]" />
+          <div className="h-96 animate-pulse rounded-2xl bg-foreground/[0.04]" />
+        </div>
+      </div>
+    );
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const lastDay = new Date(today.getTime() + (settings?.max_days_ahead ?? 30) * 86400_000);
+  const quickDays = allowed && settings?.enabled && upcoming.length === 0
+    ? nextOpenDays(today, settings?.max_days_ahead ?? 30, (d) => freeSlots(ymdFromLocal(d)).length, 7)
+    : [];
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 animate-fade-up">
@@ -200,36 +222,23 @@ function SchedulePage() {
 
       {upcoming.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Sua próxima call</h2>
+          <h2 className="nb-eyebrow">Sua próxima call</h2>
           {upcoming.map((b) => (
-            <div key={b.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
-              <div className="flex items-center gap-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary"><CalendarClock className="h-5 w-5" /></div>
-                <div>
-                  <p className="font-semibold capitalize">{fmtDate(b.starts_at, tz)}</p>
-                  <p className="text-sm text-muted-foreground">{fmtTime(b.starts_at, tz)} – {fmtTime(b.ends_at, tz)}</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <CallLinkButton bookingId={b.id} startsAt={b.starts_at} endsAt={b.ends_at} />
-
-                <Button size="sm" variant="outline" onClick={() => cancel(b.id)}><X className="h-4 w-4" /> Cancelar</Button>
-              </div>
-            </div>
+            <UpcomingCall key={b.id} booking={b} tz={tz} onCancel={() => setCancelId(b.id)} />
           ))}
         </section>
       )}
 
       {groupCalls.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Call do seu grupo</h2>
+          <h2 className="nb-eyebrow">Call do seu grupo</h2>
           {groupCalls.map((b) => (
-            <div key={b.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
+            <div key={b.id} className="sch-row">
               <div className="flex items-center gap-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary"><CalendarClock className="h-5 w-5" /></div>
+                <DateTile date={b.starts_at} tz={tz} />
                 <div>
-                  <p className="font-semibold capitalize">{fmtDate(b.starts_at, tz)}</p>
-                  <p className="text-sm text-muted-foreground">{fmtTime(b.starts_at, tz)} – {fmtTime(b.ends_at, tz)} · marcada por {b.booked_by}</p>
+                  <p className="font-semibold first-letter:uppercase">{fmtDate(b.starts_at, tz)}</p>
+                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="h-3.5 w-3.5" /> {fmtTime(b.starts_at, tz)} – {fmtTime(b.ends_at, tz)} · marcada por {b.booked_by}</p>
                 </div>
               </div>
               <CallLinkButton bookingId={b.id} startsAt={b.starts_at} endsAt={b.ends_at} />
@@ -239,20 +248,34 @@ function SchedulePage() {
       )}
 
       {!allowed ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          O agendamento de calls é exclusivo da mentoria individual.
-        </div>
+        <EmptyState icon={CalendarClock} title="Agendamento exclusivo da mentoria individual" text="Seu plano atual não inclui calls com o mentor." />
       ) : !settings?.enabled ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Os agendamentos estão fechados no momento. Volte mais tarde.
+        <div className="nb-empty">
+          <p className="font-semibold text-foreground">Os agendamentos estão fechados no momento</p>
+          <p className="mt-1 text-sm text-muted-foreground">Volte mais tarde ou entre na lista de espera para ser avisado.</p>
           {isAdmin && <span className="mt-2 block text-primary">Você é admin: abra em Admin → Agendamentos → Disponibilidade → "Abrir agendamentos".</span>}
         </div>
       ) : upcoming.length > 0 ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          Você só pode ter uma call marcada por vez. Cancele a call acima para escolher outro horário.
-        </div>
+        <p className="sch-note">Você pode ter uma call marcada por vez. Para escolher outro horário, cancele a call acima.</p>
       ) : (
-        <section className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-[auto_minmax(0,1fr)]">
+        <section className="sch-book grid overflow-hidden lg:grid-cols-[auto_minmax(0,1fr)]">
+          {quickDays.length > 0 && (
+            <div className="sch-quick lg:col-span-2">
+              <span className="shrink-0 text-xs font-semibold text-muted-foreground">Próximos dias livres</span>
+              <div className="no-scrollbar flex gap-2 overflow-x-auto">
+                {quickDays.map(({ date, count }) => {
+                  const selected = day ? ymdFromLocal(day) === ymdFromLocal(date) : false;
+                  return (
+                    <button key={date.getTime()} type="button" className="sch-day" aria-pressed={selected} onClick={() => { setDay(date); setSlot(null); }}>
+                      <span className="text-[11px] font-semibold uppercase tracking-wider opacity-70">{date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
+                      <span className="text-lg font-bold leading-none">{date.getDate()}</span>
+                      <span className="text-[11px] opacity-70">{count} {count === 1 ? "horário" : "horários"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="border-b border-border p-5 sm:p-7 lg:border-b-0 lg:border-r">
             <StepLabel n={1} label="Escolha o dia" done={!!day} />
             <div className="mt-5 flex justify-center">
@@ -287,7 +310,7 @@ function SchedulePage() {
               ) : (
                 <>
                   <div className="flex items-baseline justify-between gap-3">
-                    <h3 className="text-lg font-semibold capitalize">{day.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</h3>
+                    <h3 className="text-lg font-semibold first-letter:uppercase">{day.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</h3>
                     {daySlots.length > 0 && <span className="shrink-0 text-xs text-muted-foreground">{daySlots.length} {daySlots.length === 1 ? "horário" : "horários"}</span>}
                   </div>
                   {daySlots.length === 0 ? (
@@ -298,9 +321,9 @@ function SchedulePage() {
                         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5">
                           {items.map((d) => (
-                            <Button key={d.getTime()} variant={slot?.getTime() === d.getTime() ? "default" : "outline"} className="h-11 text-sm" onClick={() => setSlot(d)}>
+                            <button key={d.getTime()} type="button" className="sch-slot" aria-pressed={slot?.getTime() === d.getTime()} onClick={() => setSlot(d)}>
                               {fmtTime(d, tz)}
-                            </Button>
+                            </button>
                           ))}
                         </div>
                       </div>
@@ -310,10 +333,10 @@ function SchedulePage() {
               )}
 
               {slot && (
-                <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-4">
+                <div className="sch-confirm space-y-3">
                   <StepLabel n={3} label="Confirme" done={false} />
                   <p className="text-sm">
-                    <span className="font-semibold capitalize">{fmtDate(slot, tz)}</span> · {fmtTime(slot, tz)} – {fmtTime(new Date(slot.getTime() + settings.slot_minutes * 60000), tz)}
+                    <span className="font-semibold first-letter:uppercase">{fmtDate(slot, tz)}</span> · {fmtTime(slot, tz)} – {fmtTime(new Date(slot.getTime() + settings.slot_minutes * 60000), tz)}
                   </p>
                   <Textarea placeholder="Sobre o que você quer falar? (opcional)" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
                   <Button onClick={book} disabled={saving} className="h-11 w-full">
@@ -334,9 +357,19 @@ function SchedulePage() {
         <WaitlistToggle userId={user.id} joined={onWaitlist} onChange={(joined) => { setWaitlistOverride(joined); void load(); }} />
       )}
 
+      <ConfirmDialog
+        open={!!cancelId}
+        title="Cancelar esta call?"
+        description="O horário volta a ficar livre para outros alunos."
+        confirmLabel="Cancelar call"
+        cancelLabel="Manter"
+        onConfirm={() => { if (cancelId) void cancel(cancelId); }}
+        onCancel={() => setCancelId(null)}
+      />
+
       {past.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Histórico</h2>
+          <h2 className="nb-eyebrow">Histórico · {past.length} {past.length === 1 ? "call" : "calls"}</h2>
           {past.map((b) => (
             <PastCallItem key={b.id} startsAt={b.starts_at} status={b.status} tz={tz} notes={notesMap[b.id]} rating={ratings[b.id]} />
           ))}
@@ -346,10 +379,66 @@ function SchedulePage() {
   );
 }
 
+function DateTile({ date, tz }: { date: string | Date; tz: string }) {
+  const d = new Date(date);
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { timeZone: tz, ...o }).format(d);
+  return (
+    <span className="sch-date" aria-hidden>
+      <span className="sch-date-month">{part({ month: "short" }).replace(".", "")}</span>
+      <span className="sch-date-day">{part({ day: "2-digit" })}</span>
+    </span>
+  );
+}
+
+function UpcomingCall({ booking, tz, onCancel }: { booking: Booking; tz: string; onCancel: () => void }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const iv = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(iv); }, []);
+  const live = now >= new Date(booking.starts_at) && now <= new Date(booking.ends_at);
+  const addToCalendar = () => {
+    const ics = buildCallIcs({
+      id: booking.id,
+      start: booking.starts_at,
+      end: booking.ends_at,
+      title: "Call de mentoria — Nebula",
+      description: `O link da call aparece na aba Agendamento 5 minutos antes.${booking.notes ? `\n\nPauta: ${booking.notes}` : ""}`,
+    });
+    const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "call-mentoria.ics";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+  return (
+    <div className="sch-next" data-live={live || undefined}>
+      <div className="flex min-w-0 items-center gap-4">
+        <DateTile date={booking.starts_at} tz={tz} />
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="text-lg font-semibold first-letter:uppercase">{fmtDate(booking.starts_at, tz)}</span>
+            <span className="sch-countdown">{live ? "Acontecendo agora" : countdownLabel(booking.starts_at, now)}</span>
+          </p>
+          <p className="text-sm text-muted-foreground">{fmtTime(booking.starts_at, tz)} – {fmtTime(booking.ends_at, tz)} · horário de Brasília</p>
+          {booking.notes && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-muted-foreground">
+              <MessageSquareText className="mt-0.5 h-3.5 w-3.5 shrink-0" /> <span className="line-clamp-2">{booking.notes}</span>
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <CallLinkButton bookingId={booking.id} startsAt={booking.starts_at} endsAt={booking.ends_at} />
+        <Button size="sm" variant="outline" onClick={addToCalendar}><CalendarPlus className="h-4 w-4" /> Adicionar à agenda</Button>
+        <Button size="sm" variant="ghost" onClick={onCancel} className="text-muted-foreground hover:text-red-400"><X className="h-4 w-4" /> Cancelar</Button>
+      </div>
+    </div>
+  );
+}
+
 function StepLabel({ n, label, done }: { n: number; label: string; done: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{n}</span>
+      <span className="sch-step" data-done={done || undefined}>{n}</span>
       <span className="text-sm font-semibold">{label}</span>
     </div>
   );

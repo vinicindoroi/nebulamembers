@@ -21,7 +21,7 @@ export function PastCallItem({ startsAt, status, tz, notes, rating }: {
         aria-expanded={hasNotes ? open : undefined}
         className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left text-sm enabled:hover:bg-muted/40"
       >
-        <span className="capitalize">{fmtDate(startsAt, tz)} · {fmtTime(startsAt, tz)}</span>
+        <span className="first-letter:uppercase">{fmtDate(startsAt, tz)} · {fmtTime(startsAt, tz)}</span>
         <span className="flex items-center gap-3">
           {rating ? <StarRating value={rating} size="sm" /> : null}
           {hasNotes && (
