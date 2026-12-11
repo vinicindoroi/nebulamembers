@@ -3979,3 +3979,79 @@
   .cd-theater .cd-topbar { padding: 0 var(--bleed); }
   .cd-theater .cd-player { border-radius: 0; }
 }
+
+/* ===== Ofertas ===== */
+.offers-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.offers-search {
+  display: flex; align-items: center; gap: 0.5rem; height: 2.5rem; padding: 0 0.4rem 0 0.8rem; border-radius: 0.85rem;
+  flex: 1 1 16rem; max-width: 24rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--background) 35%, transparent); backdrop-filter: blur(16px);
+}
+.offers-search:focus-within { border-color: color-mix(in oklab, var(--primary) 45%, transparent); }
+.offers-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 0.875rem; }
+.offers-search input::placeholder { color: var(--muted-foreground); }
+.offers-clear { display: inline-flex; padding: 0.35rem; border-radius: 0.5rem; color: var(--muted-foreground); }
+.offers-clear:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.offer-card {
+  overflow: hidden; border-radius: 1.1rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  background: color-mix(in oklab, var(--background) 26%, transparent); backdrop-filter: blur(20px) saturate(150%);
+  transition: border-color 0.25s ease, box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.offer-card:hover { border-color: color-mix(in oklab, var(--primary) 30%, transparent); }
+.offer-card:not([data-open]):hover { transform: translateY(-2px); box-shadow: 0 18px 40px -28px var(--primary); }
+.offer-card[data-open] { border-color: color-mix(in oklab, var(--primary) 40%, transparent); }
+.offer-card-head { display: flex; align-items: flex-start; gap: 0.9rem; width: 100%; padding: 1.1rem 1.2rem; text-align: left; }
+.offer-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.55rem; border-radius: 999px;
+  font-size: 11px; font-weight: 600; color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.offer-row {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; border-radius: 0.85rem;
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  background: color-mix(in oklab, var(--background) 30%, transparent);
+  transition: border-color 0.2s ease;
+}
+.offer-row:hover { border-color: color-mix(in oklab, var(--primary) 30%, transparent); }
+
+/* Montador */
+.ob-safe { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 12px; font-weight: 500; color: oklch(0.82 0.14 163); background: oklch(0.76 0.15 163 / 0.1); border: 1px solid oklch(0.76 0.15 163 / 0.25); }
+.ob-steps { display: flex; align-items: center; gap: 0.5rem; }
+.ob-step {
+  display: flex; align-items: center; gap: 0.65rem; flex: 1 1 0; min-width: 0; padding: 0.55rem 0.75rem; border-radius: 0.9rem;
+  color: var(--muted-foreground); border: 1px solid transparent;
+  transition: all 0.25s ease;
+}
+.ob-step:hover { color: var(--foreground); }
+.ob-step[data-active] { color: var(--foreground); border-color: color-mix(in oklab, var(--primary) 45%, transparent); background: color-mix(in oklab, var(--primary) 10%, transparent); }
+.ob-step-dot {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 2.1rem; height: 2.1rem; border-radius: 999px;
+  border: 1.5px solid color-mix(in oklab, var(--foreground) 16%, transparent);
+  transition: all 0.25s ease;
+}
+.ob-step[data-active] .ob-step-dot { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); box-shadow: 0 0 18px -4px var(--primary); }
+.ob-step[data-done] { color: var(--foreground); }
+.ob-step[data-done] .ob-step-dot { color: oklch(0.15 0 0); background: oklch(0.76 0.15 163); border-color: transparent; }
+.ob-step-line { flex: 0 1 3rem; height: 2px; border-radius: 2px; background: color-mix(in oklab, var(--foreground) 12%, transparent); transition: background-color 0.3s ease; }
+.ob-step-line[data-done] { background: oklch(0.76 0.15 163); }
+@media (max-width: 639px) {
+  .ob-step { flex-direction: column; gap: 0.35rem; padding: 0.5rem 0.25rem; text-align: center; }
+  .ob-step > span:last-child { text-align: center; }
+  .ob-step-line { display: none; }
+}
+.ob-choice {
+  display: flex; flex-direction: column; align-items: flex-start; padding: 1rem 1.1rem; border-radius: 1rem; text-align: left;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  background: color-mix(in oklab, var(--background) 30%, transparent);
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.25s ease;
+}
+.ob-choice:hover { transform: translateY(-1px); border-color: color-mix(in oklab, var(--primary) 35%, transparent); }
+.ob-choice[aria-pressed="true"] { border-color: color-mix(in oklab, var(--primary) 60%, transparent); background: color-mix(in oklab, var(--primary) 10%, transparent); box-shadow: 0 14px 34px -24px var(--primary); }
+.ob-note {
+  padding: 0.85rem 1rem; border-radius: 0.9rem; font-size: 0.8125rem; line-height: 1.55; color: var(--muted-foreground);
+  border-left: 3px solid color-mix(in oklab, var(--primary) 60%, transparent);
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
+}
+.ob input[aria-invalid="true"] { border-color: oklch(0.65 0.2 25 / 0.7); }

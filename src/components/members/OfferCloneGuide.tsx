@@ -34,7 +34,7 @@ Conta GitHub: ${github.trim() || "pergunte meu usuário antes de configurar a pu
 Comece analisando a referência e perguntando apenas o que faltar para criar minha versão.`;
 
   return (
-    <section className="space-y-6 border-t border-border pt-7" aria-labelledby="clone-guide-title">
+    <section className="nb-panel space-y-6 p-5 sm:p-6" aria-labelledby="clone-guide-title">
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-glass-border bg-glass text-primary"><Sparkles className="h-5 w-5" /></span>
         <div>

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Download,
   FileText,
@@ -9,6 +9,8 @@ import {
   ExternalLink,
   Link as LinkIcon,
   ChevronDown,
+  MessageSquareText,
+  X,
 } from "lucide-react";
 import { offerLinkLabel, readOfferLinks, readOfferPrompts, type OfferLink, type OfferPrompt } from "@/lib/offer-link";
 import { PromptCard } from "@/components/members/OfferPromptCard";
@@ -23,9 +25,9 @@ import {
   type OfferFile,
 } from "@/hooks/use-member-offers";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
-import { PageHeader } from "@/components/members/PageHeader";
+import { EmptyState, PageHeader } from "@/components/members/PageHeader";
+import { PeriodPill } from "@/components/dashboard/DashUI";
 export const Route = createFileRoute("/_app/offers")({
   head: () => ({
     meta: [
@@ -48,15 +50,22 @@ export const Route = createFileRoute("/_app/offers")({
 
 type Offer = MemberOffer;
 
+type Tab = "materials" | "builder" | "clone";
+const TAB_KEY = "nebula_offers_tab";
+
 function OffersPage() {
   const { data: offers = [], isPending, error, refetch } = useMemberOffers();
   const [search, setSearch] = useState("");
   const [downloading, setDownloading] = useState<string | null>(null);
-  const filtered = offers.filter((o) =>
-    `${o.title} ${o.description}`
-      .toLocaleLowerCase("pt-BR")
-      .includes(search.toLocaleLowerCase("pt-BR")),
-  );
+  const [tab, setTab] = useState<Tab>("materials");
+  useEffect(() => {
+    const saved = localStorage.getItem(TAB_KEY) as Tab | null;
+    if (saved === "materials" || saved === "builder" || saved === "clone") setTab(saved);
+  }, []);
+  const changeTab = (t: Tab) => { setTab(t); try { localStorage.setItem(TAB_KEY, t); } catch { /* ignore */ } };
+
+  const q = search.trim().toLocaleLowerCase("pt-BR");
+  const filtered = offers.filter((o) => `${o.title} ${o.description ?? ""}`.toLocaleLowerCase("pt-BR").includes(q));
   async function download(file: OfferFile) {
     setDownloading(file.id);
     try {
@@ -67,56 +76,58 @@ function OffersPage() {
       setDownloading(null);
     }
   }
+  const tabs: { value: Tab; label: string }[] = [
+    { value: "materials", label: offers.length ? `Materiais · ${offers.length}` : "Materiais" },
+    { value: "builder", label: "Montar oferta" },
+    { value: "clone", label: "Recriar página" },
+  ];
+
   return (
-    <div className="mx-auto max-w-6xl space-y-7 animate-fade-up">
-      <PageHeader icon={Package} eyebrow="Materiais" title="Ofertas" subtitle="Ofertas e materiais prontos do seu mentor, disponíveis para o seu plano." />
-      <OfferBuilder />
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-        <Input
-          aria-label="Buscar ofertas"
-          placeholder="Buscar ofertas e materiais..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
+    <div className="offers mx-auto max-w-6xl space-y-6">
+      <PageHeader icon={Package} eyebrow="Materiais" title="Ofertas" subtitle="Materiais do mentor, montador de oferta e prompt para recriar páginas." />
+
+      <div className="offers-toolbar">
+        <PeriodPill options={tabs} value={tab} onChange={changeTab} label="Seção" />
+        {tab === "materials" && offers.length > 0 && (
+          <label className="offers-search">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input aria-label="Buscar ofertas" placeholder="Buscar materiais" value={search} onChange={(e) => setSearch(e.target.value)} />
+            {search && <button type="button" onClick={() => setSearch("")} aria-label="Limpar busca" className="offers-clear"><X className="h-3.5 w-3.5" /></button>}
+          </label>
+        )}
       </div>
-      {isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Carregando ofertas...
-        </p>
-      ) : error ? (
-        <div role="alert" className="rounded-xl border border-border p-6">
-          <p>Não foi possível carregar as ofertas.</p>
-          <Button variant="outline" className="mt-3" onClick={() => refetch()}>
-            Tentar novamente
-          </Button>
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border py-16 text-center">
-          <Package className="mx-auto mb-4 h-10 w-10 text-primary/50" />
-          <h2 className="font-semibold">
-            {search ? "Nenhuma oferta encontrada" : "Nenhuma oferta disponível ainda"}
-          </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {search
-              ? "Tente outro termo de busca."
-              : "As ofertas liberadas para o seu plano aparecerão aqui."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid items-start gap-4 md:grid-cols-2">
-          {filtered.map((offer) => (
-            <OfferCard
-              key={offer.id}
-              offer={offer}
-              downloading={downloading}
-              onDownload={download}
-            />
-          ))}
-        </div>
-      )}
-      <OfferCloneGuide offers={offers} />
+
+      <div key={tab} className="org-view">
+        {tab === "builder" ? (
+          <OfferBuilder />
+        ) : tab === "clone" ? (
+          <OfferCloneGuide offers={offers} />
+        ) : isPending ? (
+          <div className="grid gap-4 md:grid-cols-2" aria-hidden>
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-foreground/[0.05]" />)}
+          </div>
+        ) : error ? (
+          <EmptyState
+            icon={Package}
+            title="Não foi possível carregar as ofertas"
+            text="Verifique sua conexão e tente de novo."
+            action={<Button variant="outline" onClick={() => refetch()}>Tentar novamente</Button>}
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={search ? Search : Package}
+            title={search ? `Nada encontrado para “${search.trim()}”` : "Nenhuma oferta disponível ainda"}
+            text={search ? "Tente outro termo de busca." : "As ofertas liberadas para o seu plano aparecem aqui."}
+            action={search ? <Button variant="outline" onClick={() => setSearch("")}>Limpar busca</Button> : undefined}
+          />
+        ) : (
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            {filtered.map((offer) => (
+              <OfferCard key={offer.id} offer={offer} downloading={downloading} onDownload={download} />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -134,39 +145,27 @@ function OfferCard({
   const links: OfferLink[] = readOfferLinks(offer.links, offer.link_url);
   const prompts: OfferPrompt[] = readOfferPrompts(offer.prompts);
   const files = offer.member_offer_files;
-  const summary = [
-    links.length ? `${links.length} link(s)` : files.length ? `${files.length} arquivo(s)` : "",
-    prompts.length ? `${prompts.length} prompt(s)` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
-    <article className="overflow-hidden rounded-lg border border-glass-border bg-glass backdrop-blur-xl">
-      <Button
-        variant="ghost"
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="grid h-auto w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 whitespace-normal rounded-none bg-primary/5 px-5 py-4 text-left transition-colors hover:bg-primary/10"
-      >
-        <span className="flex min-w-0 items-center gap-3">
-          <Package className="h-5 w-5 shrink-0 text-primary" />
-          <span className="min-w-0">
-            <span className="block text-xs font-medium text-primary">MATERIAL DO MENTOR</span>
-            <span className="block truncate text-base font-semibold">{offer.title}</span>
+    <article className="offer-card" data-open={open || undefined}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="offer-card-head">
+        <span className="nb-head-icon shrink-0"><Package className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block truncate text-base font-semibold">{offer.title}</span>
+          {offer.description && !open && (
+            <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{offer.description}</span>
+          )}
+          <span className="mt-2 flex flex-wrap gap-1.5">
+            {links.length > 0 && <span className="offer-chip"><LinkIcon className="h-3 w-3" /> {links.length} {links.length === 1 ? "link" : "links"}</span>}
+            {files.length > 0 && <span className="offer-chip"><FileText className="h-3 w-3" /> {files.length} {files.length === 1 ? "arquivo" : "arquivos"}</span>}
+            {prompts.length > 0 && <span className="offer-chip"><MessageSquareText className="h-3 w-3" /> {prompts.length} {prompts.length === 1 ? "prompt" : "prompts"}</span>}
           </span>
         </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {summary && <span className="hidden text-xs text-muted-foreground sm:inline">{summary}</span>}
-          <ChevronDown
-            className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-          />
-        </span>
-      </Button>
+        <ChevronDown className={`mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
 
       {open && (
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 border-t border-border/60 p-5">
           {offer.description && (
             <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
               {offer.description}
@@ -177,7 +176,7 @@ function OfferCard({
               {links.map((link, i) => (
                 <li
                   key={i}
-                  className="flex items-center gap-3 rounded-xl border border-border p-3"
+                  className="offer-row"
                 >
                   <LinkIcon className="h-5 w-5 shrink-0 text-primary/70" />
                   <div className="min-w-0 flex-1">
@@ -210,7 +209,7 @@ function OfferCard({
                 {files.map((file) => (
                   <li
                     key={file.id}
-                    className="flex items-center gap-3 rounded-xl border border-border p-3"
+                    className="offer-row"
                   >
                     <FileText className="h-5 w-5 shrink-0 text-primary/70" />
                     <div className="min-w-0 flex-1">

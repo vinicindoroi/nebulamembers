@@ -70,6 +70,18 @@ function extractHost(url: string): string {
   }
 }
 
+/** Domínio aceitável: http(s), host com ponto e sem espaços. */
+function isValidDomain(raw: string): boolean {
+  const url = cleanUrl(raw);
+  if (!url || /\s/.test(url)) return false;
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) && u.hostname.includes(".") && !u.hostname.endsWith(".");
+  } catch {
+    return false;
+  }
+}
+
 export function OfferBuilder() {
   const [step, setStep] = useState<Step>(1);
   const [selectedOffer, setSelectedOffer] = useState<OfferKey>("grok-reviews");
@@ -102,12 +114,15 @@ export function OfferBuilder() {
   const [safeBrand, setSafeBrand] = useState("Digital Course Hub");
   const [membersUrl, setMembersUrl] = useState("");
 
+  const domainsOk = isValidDomain(funnelUrl) && isValidDomain(checkoutUrl);
+  const [touched, setTouched] = useState({ funnel: false, checkout: false });
+
   function goToStep(next: Step) {
-    if (next > 1) {
-      if (!cleanUrl(funnelUrl) || !cleanUrl(checkoutUrl)) {
-        toast.error("Preencha o Domínio do Funil e o Domínio do Checkout antes de avançar.");
-        return;
-      }
+    if (next > 1 && !domainsOk) {
+      setTouched({ funnel: true, checkout: true });
+      toast.error("Confira os dois domínios do Passo 1 antes de avançar.");
+      setStep(1);
+      return;
     }
     setStep(next);
   }
@@ -218,9 +233,9 @@ export function OfferBuilder() {
 
       setLastGenerated(template.outputName);
       toast.success("Pacote pronto baixado! Siga o guia rápido abaixo para publicar.");
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      toast.error(err?.message || "Erro ao gerar o pacote da oferta.");
+      toast.error(err instanceof Error && err.message ? err.message : "Erro ao gerar o pacote da oferta.");
     } finally {
       setGenerating(false);
     }
@@ -233,57 +248,51 @@ export function OfferBuilder() {
   ];
 
   return (
-    <section className="overflow-hidden rounded-xl border border-glass-border bg-glass backdrop-blur-xl">
-      {/* Cabeçalho */}
-      <div className="border-b border-border/60 bg-primary/5 px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="ob nb-panel overflow-hidden !p-0">
+      <div className="border-b border-border/60 px-5 py-5 sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/15 text-primary">
-              <Wand2 className="h-5 w-5" />
-            </div>
+            <span className="nb-head-icon"><Wand2 className="h-5 w-5" /></span>
             <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                Montador Guiado
-              </span>
-              <h2 className="text-lg font-bold tracking-tight">
-                Configure e Baixe Sua Oferta em 3 Passos
-              </h2>
+              <p className="nb-eyebrow">Montador guiado</p>
+              <h2 className="text-lg font-semibold tracking-tight">Configure e baixe sua oferta em 3 passos</h2>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
+          <span className="ob-safe">
             <ShieldCheck className="h-3.5 w-3.5" />
-            100% seguro no navegador — suas chaves nunca são salvas
-          </div>
+            Tudo acontece no seu navegador. Nada é salvo.
+          </span>
         </div>
 
-        {/* Barra de etapas clicável */}
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          {stepsInfo.map((s) => {
+        <ol className="ob-steps mt-5" aria-label="Etapas">
+          {stepsInfo.map((s, i) => {
             const Icon = s.icon;
             const active = step === s.num;
             const done = step > s.num;
             return (
-              <button
-                key={s.num}
-                type="button"
-                onClick={() => goToStep(s.num)}
-                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-semibold transition-all sm:text-sm ${
-                  active
-                    ? "border-primary bg-primary/15 text-primary shadow-sm"
-                    : done
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                      : "border-border/60 bg-background/30 text-muted-foreground hover:border-primary/40"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{s.label}</span>
-              </button>
+              <li key={s.num} className="contents">
+                {i > 0 && <span className="ob-step-line" data-done={step > i || undefined} aria-hidden />}
+                <button
+                  type="button"
+                  onClick={() => goToStep(s.num)}
+                  className="ob-step"
+                  data-active={active || undefined}
+                  data-done={done || undefined}
+                  aria-current={active ? "step" : undefined}
+                >
+                  <span className="ob-step-dot">{done ? <CheckCircle2 className="h-4 w-4" /> : <Icon className="h-4 w-4" />}</span>
+                  <span className="min-w-0 text-left">
+                    <span className="block text-[11px] font-semibold uppercase tracking-wider opacity-70">Passo {s.num}</span>
+                    <span className="block truncate text-sm font-semibold">{s.label.replace(/^\d\.\s*/, "")}</span>
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </div>
 
-      <form onSubmit={handleGenerate} className="space-y-6 p-6">
+      <form onSubmit={handleGenerate} className="space-y-6 p-5 sm:p-6">
         {/* PASSO 1: OFERTA E DOMÍNIOS */}
         {step === 1 && (
           <div className="space-y-6">
@@ -298,11 +307,8 @@ export function OfferBuilder() {
                       key={key}
                       type="button"
                       onClick={() => setSelectedOffer(key)}
-                      className={`flex flex-col items-start rounded-lg border p-4 text-left transition-all ${
-                        active
-                          ? "border-primary bg-primary/10 shadow-sm"
-                          : "border-border/70 bg-background/40 hover:border-primary/40"
-                      }`}
+                      aria-pressed={active}
+                      className="ob-choice"
                     >
                       <div className="flex w-full items-center justify-between">
                         <span className="font-semibold">{item.name}</span>
@@ -315,8 +321,8 @@ export function OfferBuilder() {
               </div>
             </div>
 
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-muted-foreground">
-              <strong className="text-amber-300">Como funciona:</strong> Digite abaixo os
+            <div className="ob-note">
+              <strong className="text-foreground">Como funciona:</strong> Digite abaixo os
               domínios que você já comprou e vai conectar na sua{" "}
               <strong className="text-foreground">Cloudflare / hospedagem</strong>. Este gerador
               configura os links <em>por dentro do código</em> para tudo conversar entre si — depois
@@ -335,7 +341,12 @@ export function OfferBuilder() {
                   placeholder="https://meusite.com"
                   value={funnelUrl}
                   onChange={(e) => setFunnelUrl(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, funnel: true }))}
+                  aria-invalid={touched.funnel && !isValidDomain(funnelUrl)}
                 />
+                {touched.funnel && !isValidDomain(funnelUrl) && (
+                  <p className="text-xs text-red-400">Digite um domínio válido, como meusite.com</p>
+                )}
                 <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
                   Onde o cliente cai ao clicar no anúncio (Quiz e VSL).
@@ -352,7 +363,12 @@ export function OfferBuilder() {
                   placeholder="https://pay.meusite.com"
                   value={checkoutUrl}
                   onChange={(e) => setCheckoutUrl(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, checkout: true }))}
+                  aria-invalid={touched.checkout && !isValidDomain(checkoutUrl)}
                 />
+                {touched.checkout && !isValidDomain(checkoutUrl) && (
+                  <p className="text-xs text-red-400">Digite um domínio válido, como pay.meusite.com</p>
+                )}
                 <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
                   Subdomínio onde o Worker da Stripe vai processar o cartão.
@@ -361,7 +377,7 @@ export function OfferBuilder() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button type="button" onClick={() => goToStep(2)} className="gap-2">
+              <Button type="button" onClick={() => goToStep(2)} className="gap-2" disabled={!domainsOk}>
                 Próximo: Configurar Pixels
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -372,19 +388,10 @@ export function OfferBuilder() {
         {/* PASSO 2: PIXELS */}
         {step === 2 && (
           <div className="space-y-5">
-            <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-xs text-muted-foreground">
+            <div className="ob-note">
               <strong className="text-foreground">Dica rápida:</strong> Se você só roda tráfego no
               Facebook/Meta, pode deixar o TikTok em branco (e vice-versa). Você encontra o ID no
               Gerenciador de Eventos da sua conta de anúncios.
-            </div>
-
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-muted-foreground">
-              <strong className="text-amber-300">Como funciona:</strong> Digite abaixo os
-              domínios que você já comprou e vai conectar na sua{" "}
-              <strong className="text-foreground">Cloudflare / hospedagem</strong>. Este gerador
-              configura os links <em>por dentro do código</em> para tudo conversar entre si — depois
-              de baixar o <code>.zip</code>, você só precisa subir os arquivos e apontar esses
-              mesmos domínios lá na sua Cloudflare.
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
@@ -473,7 +480,7 @@ export function OfferBuilder() {
         {/* PASSO 3: STRIPE & DOWNLOAD */}
         {step === 3 && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3.5 text-xs text-muted-foreground">
+            <div className="ob-note flex flex-wrap items-center justify-between gap-2">
               <span>
                 <strong className="text-foreground">Onde pegar na Stripe:</strong> Acesse{" "}
                 <em>Desenvolvedores → Chaves de API</em> e copie a chave publicável (
