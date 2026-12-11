@@ -2,7 +2,7 @@
  * Saúde da conta Stripe do aluno (contestações, estornos, alertas de fraude, saques).
  * Puro, para ser coberto por tests/stripe-health.mjs.
  */
-import { toMajor } from "./stripe-sales";
+import { toMajor } from "./stripe-sales.ts";
 
 export type HealthStatus = "EXCELLENT" | "MONITORING" | "WARNING" | "CRITICAL";
 export type Occurrence = { kind: "dispute" | "efw" | "refund"; id: string; created: number; amount: number; currency: string; reason: string; status: string };
