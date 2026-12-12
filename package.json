@@ -27,6 +27,7 @@
     "test:no-same-day": "node tests/mentor-no-same-day.mjs",
     "test:stripe-sales": "node tests/stripe-sales.mjs",
     "test:mock-sales": "bun tests/mock-sales.mjs",
+    "test:demo-mode": "node tests/demo-mode.mjs",
     "test:stripe-health": "node tests/stripe-health.mjs",
     "test:campaign-label": "node tests/campaign-label.mjs",
     "test:country-relief": "node tests/country-relief.mjs"

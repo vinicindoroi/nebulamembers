@@ -16,8 +16,11 @@ import { StripeAlertsBanner } from "@/components/stripe/StripeAlertsBanner";
 import { useScrollReveal, revealDelay } from "@/hooks/use-scroll-reveal";
 import { DashboardMotion } from "@/components/DashboardMotion";
 import { MetaCampaignPanel } from "@/components/meta/MetaCampaignPanel";
+import { canShowDemoMode } from "@/lib/demo-mode";
 
 export const Route = createFileRoute("/_app/dashboard")({
+  validateSearch: (search: Record<string, unknown>): { dev?: number } =>
+    search["dev"] === 1 || search["dev"] === "1" ? { dev: 1 } : {},
   component: Dashboard,
   head: () => ({
     meta: [
@@ -210,15 +213,13 @@ function Dashboard() {
   };
   const [showMockToggle, setShowMockToggle] = useState(false);
   const { isAdmin } = useAdmin();
+  const { dev } = Route.useSearch();
 
   useEffect(() => {
-    const host = window.location.hostname;
-    const isProduction =
-      host === "nebulamembers.lovable.app" ||
-      host === "nebulamembers.online" ||
-      host === "www.nebulamembers.online";
-    setShowMockToggle(!isProduction);
-  }, []);
+    const allowed = canShowDemoMode(window.location.hostname, dev, isAdmin === true);
+    setShowMockToggle(allowed);
+    if (!allowed) setMockSales(false);
+  }, [dev, isAdmin]);
 
   const heroCopy = (extra?: ReactNode, compact = false) => (
     <div className="min-w-0 flex-1 space-y-4">
