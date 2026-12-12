@@ -276,6 +276,7 @@ function Dashboard() {
         <button
           onClick={() => setMockSales((v) => !v)}
           aria-pressed={mockSales}
+          aria-label={mockSales ? "Voltar aos dados reais" : "Ativar devmode"}
           title={mockSales ? "Voltar aos dados reais" : "Ativar dados fictícios"}
           className={`fixed bottom-20 right-5 z-[9999] inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-xs shadow-lg backdrop-blur transition-colors ${
             mockSales
@@ -284,7 +285,6 @@ function Dashboard() {
           }`}
         >
           {"</>"}
-          {mockSales && <span className="font-sans text-xs uppercase tracking-wide">devmode</span>}
         </button>,
         document.body,
       )}
