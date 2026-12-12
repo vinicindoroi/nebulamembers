@@ -108,6 +108,11 @@ export function StepSnippetDialog({
             <Where>
               em qualquer código JavaScript da página (onClick, callback, etc.), depois que o script base carregou.
             </Where>
+            <p className="text-xs font-medium">Se esta etapa for a compra aprovada, envie também o valor:</p>
+            <Snippet value={`trkFunnel.step('${stepKey}', { amount: 27.90, currency: 'USD' });`} />
+            <p className="text-xs text-muted-foreground">
+              Troque 27.90 pelo valor real da compra. Sem o valor, a venda é contada, mas o faturamento fica zerado.
+            </p>
           </TabsContent>
 
           <TabsContent value="typebot" className="mt-3 space-y-2">

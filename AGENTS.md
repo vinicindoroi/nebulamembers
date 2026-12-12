@@ -60,8 +60,9 @@
 
 - An empty funnel canvas shows FunnelStarter: templates from the pure src/lib/funnel-templates.ts (tests/funnel-templates.mjs) become regular `funnel` nodes joined right-source → left-target, saved by the normal autosave. Student scheduling helpers (countdown, .ics export, next open days) live in src/lib/schedule-ui.ts (tests/schedule-ui.mjs); the .ics file is built in the browser and never syncs anything by itself.
 
-- Funnel Tracker windows and their comparison window come only from src/lib/funnel-tracker/period.ts (tests/funnel-tracker-period.mjs); an incomplete or inverted custom range queries nothing and shows "—" instead of numbers, and `deltaTone` colors deltas (refusals are lower-is-better). Counts render without decimals.
 
 - Uptime display helpers (relative time, interval label, site state/ordering with down first, summary tiles) live in src/lib/uptime-ui.ts (tests/uptime-ui.mjs); removing a monitored site always asks first. Stripe Health shows a status-tinted hero with a next step per HealthStatus and filters occurrences by kind client-side.
 
 - MailMKT: see src/components/mailmkt/AGENTS.md.
+
+- Funnel Tracker rules: see src/lib/funnel-tracker/AGENTS.md.

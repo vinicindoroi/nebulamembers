@@ -21,6 +21,7 @@
     "test:schedule-ui": "node tests/schedule-ui.mjs",
     "test:funnel-templates": "node tests/funnel-templates.mjs",
     "test:funnel-tracker-period": "node tests/funnel-tracker-period.mjs",
+    "test:funnel-tracker-conversion": "node tests/funnel-tracker-conversion.mjs",
     "test:uptime-ui": "node tests/uptime-ui.mjs",
     "test:plan-access": "node tests/plan-access.mjs",
     "test:payments": "node tests/payment-reminders.mjs",

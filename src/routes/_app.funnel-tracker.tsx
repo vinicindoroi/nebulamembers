@@ -707,7 +707,7 @@ Regras de marcação:
 - Não remova nem altere parâmetros de URL (utm_*, sessionId, src, xcod, fbclid) — o script os repassa para o checkout automaticamente.
 - Se um link levar para checkout/Typebot em outro domínio, deixe o href normal: o script já injeta a sessão.
 
-3) A última etapa da lista é o pagamento aprovado e a penúltima é o pagamento iniciado; se elas acontecerem no gateway (fora do site), não marque no HTML — elas chegam pelo webhook.
+3) A última etapa da lista é o pagamento aprovado e a penúltima é o pagamento iniciado; se elas acontecerem no gateway (fora do site), não marque no HTML — elas chegam pelo webhook. Se a compra aprovada for marcada no próprio site, envie o valor junto: trkFunnel.step('CHAVE', { amount: VALOR_DA_COMPRA, currency: 'USD' }) — sem o valor, a venda conta mas o faturamento fica zerado.
 
 Ao final, liste em qual elemento você colocou cada chave.`;
 

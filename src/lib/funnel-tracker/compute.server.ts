@@ -1,3 +1,4 @@
+import { resolveConversionSteps } from "./conversion-steps";
 import { creativeKey, parseCreative } from "./creative";
 import { scopeJourney, type OfferScope } from "./offer-scope";
 import type { FunnelBreakdownRow, FunnelReport, FunnelStepRow, FunnelSummary } from "./types";
@@ -93,24 +94,6 @@ function eventContainsClickId(event: EventRow, clickId: string) {
 
 function pct(a: number, b: number) {
   return b > 0 ? (a / b) * 100 : 0;
-}
-
-function normalizedStepName(step: StepDef) {
-  return `${step.key} ${step.label}`.toLocaleLowerCase("pt-BR").replace(/[^a-z0-9]+/g, "_");
-}
-
-function resolveConversionSteps(stepDefs: StepDef[]) {
-  const paidStep = [...stepDefs].reverse().find((step) =>
-    /(?:^|_)(?:pagamento_)?(?:aprovado|pago|pagou|paid)(?:_|$)/.test(normalizedStepName(step)),
-  );
-  const generatedStep = [...stepDefs].reverse().find((step) =>
-    /checkout|pagamento_iniciado|iniciou_pagamento|gerou_pagamento|gerado/.test(normalizedStepName(step)),
-  );
-
-  return {
-    paidKey: paidStep?.key ?? null,
-    generatedKey: generatedStep?.key ?? paidStep?.key ?? stepDefs[stepDefs.length - 1]?.key ?? "pagamento_aprovado",
-  };
 }
 
 interface Group {
