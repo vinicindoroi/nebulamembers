@@ -421,7 +421,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         {hovered?.country && (
           <div ref={popupRef} role="tooltip" className="pointer-events-none absolute left-2 top-2 z-30 w-56 max-w-[calc(100%-16px)] rounded-lg border border-primary/25 bg-popover/95 p-3.5 text-popover-foreground shadow-xl backdrop-blur-xl">
             <div className="flex items-center gap-2.5">
-              <Flag code={hovered.country} className="!h-5 !w-7" />
+              <Flag code={hovered.country} size="md" />
               <div className="min-w-0">
                 <p className="text-sm font-semibold break-words">{countryName(hovered.country)}</p>
                 <p className="text-xs text-muted-foreground">{windowLabel(period)}</p>
