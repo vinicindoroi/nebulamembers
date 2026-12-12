@@ -69,15 +69,20 @@ assert.equal(uniqueOutputFilename("CV12.mov", "mp4"), "unique-CV12.mp4");
   assert.ok(pixels.every((p) => p.x >= 1 && p.x < 1080 && p.y >= 1 && p.y < 1080));
 }
 
-// 6. Text homoglyph uniqueizer
+// 6. Text homoglyph uniqueizer (including PT-BR accents + invisible stealth joiners)
 {
-  const original = "Ganhe dinheiro avaliando videos online";
-  const aggressive = uniqueizeText(original, { mode: "aggressive", seed: 7 });
+  const original = "Ganhe dinheiro avaliando vídeos online";
+  const aggressive = uniqueizeText(original, { mode: "aggressive", seed: 7, stealthTokens: true });
   assert.notEqual(aggressive.output, original);
   assert.equal(aggressive.replacedChars, aggressive.eligibleChars);
+  assert.ok(aggressive.zeroWidthCount > 0, "Expected stealth zero-width joiners to be inserted");
+  assert.equal(aggressive.shieldedWords, aggressive.totalWords);
+  // Ensure accented word "vídeos" had its 'í' replaced too (100% shielded, zero raw substring match)
+  assert.equal(aggressive.output.toLowerCase().includes("vídeos"), false);
+  assert.equal(aggressive.output.toLowerCase().includes("dinheiro"), false);
 
   const basic = uniqueizeText(original, { mode: "basic", seed: 7 });
-  assert.ok(basic.ratio > 0.1 && basic.ratio < 0.6);
+  assert.ok(basic.ratio > 0.1 && basic.ratio < 0.7);
 
   // Max 50,000 chars cap
   const huge = "a".repeat(60_000);

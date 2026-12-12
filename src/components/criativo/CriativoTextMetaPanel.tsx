@@ -34,6 +34,7 @@ export function CriativoTextPanel({
 }) {
   const [input, setInput] = useState("Ganhe dinheiro avaliando vídeos online");
   const [mode, setMode] = useState<UniqueizerMode>("normal");
+  const [stealthTokens, setStealthTokens] = useState(true);
   const [seed, setSeed] = useState<number>(() => randomSeed());
   const [highlightHomoglyphs, setHighlightHomoglyphs] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -41,18 +42,28 @@ export function CriativoTextPanel({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const result = useMemo(
-    () => uniqueizeText(input, { mode, seed }),
-    [input, mode, seed],
+    () => uniqueizeText(input, { mode, seed, stealthTokens }),
+    [input, mode, seed, stealthTokens],
   );
 
-  const replacedSet = useMemo(() => new Set(result.replacedIndices), [result.replacedIndices]);
+  const rawEscapePreview = useMemo(() => {
+    return Array.from(result.output.slice(0, 140))
+      .map((ch) => {
+        const cp = ch.codePointAt(0) ?? 0;
+        if (cp === 0x2060 || cp === 0x200c || cp === 0x034f) {
+          return `[ZW:${cp.toString(16).toUpperCase()}]`;
+        }
+        return cp > 0x7f ? `${ch}(U+${cp.toString(16).toUpperCase()})` : ch;
+      })
+      .join("");
+  }, [result.output]);
 
   const handleCopy = () => {
     if (!result.output) return;
     void navigator.clipboard.writeText(result.output);
     setCopied(true);
     onProcessedCount?.(1);
-    toast.success("Texto com homóglifos copiado! Visualmente idêntico, hash/Unicode únicos.");
+    toast.success("Texto blindado copiado! Homóglifos + quebras invisíveis aplicados.");
     window.setTimeout(() => setCopied(false), 1800);
   };
 
@@ -62,20 +73,33 @@ export function CriativoTextPanel({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Type className="h-4 w-4 text-primary" />
-            <h2 className="text-sm font-semibold">Homóglifos Unicode</h2>
+            <h2 className="text-sm font-semibold">Blindagem de Texto</h2>
           </div>
           <span className="text-[10px] font-mono text-muted-foreground">Máx. 50.000 chars</span>
         </div>
 
         <ModeSelector
           value={mode}
-          onChange={setMode}
+          onChange={(nextMode) => {
+            setMode(nextMode);
+            if (nextMode === "aggressive" || nextMode === "normal") setStealthTokens(true);
+          }}
           descriptions={{
-            basic: "Substitui ~30% das letras elegíveis aleatoriamente (cirílico/grego/armênio).",
-            normal: "Substitui ~60% das letras elegíveis — equilíbrio ideal para headlines e copys.",
-            aggressive: "Substitui 100% das letras elegíveis mantendo leitura humana idêntica.",
+            basic: "Substitui ~40% das letras elegíveis (inclui acentos PT-BR) mantendo alta naturalidade.",
+            normal: "Substitui ~75% das letras + acentos + quebras invisíveis dentro das palavras.",
+            aggressive: "Substitui 100% das letras elegíveis e acentos + quebra invisível em toda palavra.",
           }}
         />
+
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-2.5">
+          <div className="min-w-0">
+            <span className="block text-xs font-medium text-foreground">Quebra invisível anti-detector (CGJ / ZWJ)</span>
+            <span className="block text-[10.5px] text-muted-foreground">
+              Injeta codepoints invisíveis (\u2060, \u200C, \u034F) entre letras para quebrar leitura de robôs e buscas.
+            </span>
+          </div>
+          <Switch checked={stealthTokens} onCheckedChange={setStealthTokens} />
+        </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
@@ -119,7 +143,11 @@ export function CriativoTextPanel({
           <div>
             <h3 className="text-sm font-semibold">Resultado Camuflado</h3>
             <p className="text-[11px] text-muted-foreground">
-              {result.replacedChars} de {result.eligibleChars} caracteres trocados ({Math.round(result.ratio * 100)}%)
+              {result.replacedChars}/{result.eligibleChars} letras ({Math.round(result.ratio * 100)}%) ·{" "}
+              {result.zeroWidthCount} quebras invisíveis ·{" "}
+              <span className="text-primary font-medium">
+                {result.shieldedWords}/{result.totalWords} palavras blindadas
+              </span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -151,22 +179,34 @@ export function CriativoTextPanel({
 
         <div className="rounded-xl border border-primary/30 bg-background/80 p-4 min-h-[160px] max-h-[360px] overflow-y-auto text-sm leading-relaxed whitespace-pre-wrap break-words select-all">
           {highlightHomoglyphs ? (
-            Array.from(result.output).map((ch, idx) =>
-              replacedSet.has(idx) ? (
-                <span key={idx} className="text-primary font-medium" title={`Homóglifo U+${ch.codePointAt(0)?.toString(16).toUpperCase()}`}>
-                  {ch}
-                </span>
-              ) : (
-                <span key={idx}>{ch}</span>
-              ),
-            )
+            result.tokens.map((tok, idx) => {
+              if (tok.stealth) return <span key={idx}>{tok.text}</span>;
+              if (tok.replaced) {
+                const cp = tok.text.codePointAt(0)?.toString(16).toUpperCase();
+                return (
+                  <span key={idx} className="text-primary font-medium" title={`Homóglifo U+${cp}`}>
+                    {tok.text}
+                  </span>
+                );
+              }
+              return <span key={idx}>{tok.text}</span>;
+            })
           ) : (
             result.output
           )}
         </div>
 
+        <details className="rounded-lg border border-border/70 bg-background/50 p-3 text-[11px]">
+          <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+            Raio-X Unicode: ver exatamente o que algoritmos / Google leem
+          </summary>
+          <p className="mt-2 font-mono text-[10.5px] leading-relaxed text-primary/90 break-all">
+            {rawEscapePreview || "—"}
+          </p>
+        </details>
+
         <p className="text-[11px] text-muted-foreground">
-          O destaque em ciano é apenas visual aqui no painel — ao clicar em <strong>Copiar resultado</strong>, vai o texto puro pronto para colar no Meta/TikTok/Google Ads.
+          O destaque em ciano e o Raio-X não vão na cópia — ao clicar em <strong>Copiar resultado</strong>, vai o texto limpo com homóglifos e quebras invisíveis ativos.
         </p>
       </section>
     </div>

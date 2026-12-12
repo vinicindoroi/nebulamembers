@@ -42,6 +42,14 @@ export interface AudioUniqueizeOptions {
 export interface TextUniqueizeOptions {
   mode: UniqueizerMode;
   seed?: number;
+  /** Inserts invisible Word Joiner / CGJ / ZWNJ characters inside words to break keyword detection */
+  stealthTokens?: boolean;
+}
+
+export interface TextUniqueizeToken {
+  text: string;
+  replaced: boolean;
+  stealth?: boolean;
 }
 
 export interface TextUniqueizeResult {
@@ -49,8 +57,12 @@ export interface TextUniqueizeResult {
   totalChars: number;
   eligibleChars: number;
   replacedChars: number;
+  zeroWidthCount: number;
+  totalWords: number;
+  shieldedWords: number;
   ratio: number;
   replacedIndices: number[];
+  tokens: TextUniqueizeToken[];
 }
 
 export interface OverlayPixel {
@@ -90,33 +102,69 @@ export const DEFAULT_AUDIO_OPTIONS: AudioUniqueizeOptions = {
 
 export const HOMOGLYPHS: Record<string, string> = {
   a: "\u0430", // Cyrillic Small A
+  c: "\u0441", // Cyrillic Small ES
+  d: "\u0501", // Cyrillic Small Komi DE
   e: "\u0435", // Cyrillic Small IE
+  g: "\u0261", // Latin Small Script G
+  h: "\u04BB", // Cyrillic Small Shha
+  i: "\u0456", // Cyrillic Small Byelorussian-Ukrainian I
+  j: "\u0458", // Cyrillic Small JE
+  l: "\u217C", // Small Roman Numeral Fifty
+  n: "\u0578", // Armenian Small Now
   o: "\u043E", // Cyrillic Small O
   p: "\u0440", // Cyrillic Small ER
-  c: "\u0441", // Cyrillic Small ES
+  q: "\u051B", // Cyrillic Small QA
+  s: "\u0455", // Cyrillic Small DZE
+  u: "\u057D", // Armenian Small Seh
+  v: "\u03BD", // Greek Small Nu (visually matches v in sans-serif)
+  w: "\u051D", // Cyrillic Small WE
   x: "\u0445", // Cyrillic Small HA
   y: "\u0443", // Cyrillic Small U
-  i: "\u0456", // Cyrillic Small Byelorussian-Ukrainian I
-  s: "\u0455", // Cyrillic Small DZE
   A: "\u0410", // Cyrillic Capital A
   B: "\u0412", // Cyrillic Capital VE
   C: "\u0421", // Cyrillic Capital ES
   E: "\u0415", // Cyrillic Capital IE
   H: "\u041D", // Cyrillic Capital EN
+  I: "\u2160", // Roman Numeral One
+  J: "\u0408", // Cyrillic Capital JE
   K: "\u041A", // Cyrillic Capital KA
   M: "\u041C", // Cyrillic Capital EM
+  N: "\u039D", // Greek Capital Nu
   O: "\u041E", // Cyrillic Capital O
   P: "\u0420", // Cyrillic Capital ER
+  S: "\u0405", // Cyrillic Capital DZE
   T: "\u0422", // Cyrillic Capital TE
   X: "\u0425", // Cyrillic Capital HA
-  j: "\u0458", // Cyrillic Small JE
-  g: "\u0261", // Latin Small Script G
-  l: "\u217C", // Small Roman Numeral Fifty
-  I: "\u2160", // Roman Numeral One
-  d: "\u0501", // Cyrillic Small Komi DE
-  n: "\u0578", // Armenian Small Now
-  u: "\u057D", // Armenian Small Seh
+  Y: "\u04AE", // Cyrillic Capital Straight U
+  Z: "\u0396", // Greek Capital Zeta
+  // PT-BR accented letters (homoglyph base + Unicode combining diacritic)
+  "\u00E1": "\u0430\u0301", // á
+  "\u00E0": "\u0430\u0300", // à
+  "\u00E2": "\u0430\u0302", // â
+  "\u00E3": "\u0430\u0303", // ã
+  "\u00E9": "\u0435\u0301", // é
+  "\u00EA": "\u0435\u0302", // ê
+  "\u00ED": "\u0456\u0301", // í
+  "\u00F3": "\u043E\u0301", // ó
+  "\u00F4": "\u043E\u0302", // ô
+  "\u00F5": "\u043E\u0303", // õ
+  "\u00FA": "\u057D\u0301", // ú
+  "\u00E7": "\u0441\u0327", // ç
+  "\u00C1": "\u0410\u0301", // Á
+  "\u00C0": "\u0410\u0300", // À
+  "\u00C2": "\u0410\u0302", // Â
+  "\u00C3": "\u0410\u0303", // Ã
+  "\u00C9": "\u0415\u0301", // É
+  "\u00CA": "\u0415\u0302", // Ê
+  "\u00CD": "\u2160\u0301", // Í
+  "\u00D3": "\u041E\u0301", // Ó
+  "\u00D4": "\u041E\u0302", // Ô
+  "\u00D5": "\u041E\u0303", // Õ
+  "\u00DA": "\u0423\u0301", // Ú
+  "\u00C7": "\u0421\u0327", // Ç
 };
+
+const STEALTH_JOINERS = ["\u2060", "\u200C", "\u034F"] as const; // Word Joiner, ZWNJ, Combining Grapheme Joiner
 
 const PIXEL_PALETTE: Record<Exclude<PixelColor, "multi">, { rgb: [number, number, number]; hex: string }> = {
   white: { rgb: [255, 255, 255], hex: "white" },
@@ -361,44 +409,81 @@ export function generateOverlayPixels(params: {
 }
 
 /**
- * Replaces eligible Latin characters with visually identical Unicode homoglyphs.
- * Modes: basic (~30%), normal (~60%), aggressive (100%). Max 50,000 chars.
+ * Replaces eligible Latin/PT-BR characters with visually identical Unicode homoglyphs,
+ * and optionally inserts zero-width/CGJ stealth joiners inside words to break keyword matchers.
+ * Modes: basic (~40%), normal (~75%), aggressive (100%). Max 50,000 chars.
  */
 export function uniqueizeText(input: string, options: TextUniqueizeOptions): TextUniqueizeResult {
   const safeInput = (input ?? "").slice(0, 50_000);
   const ratioTarget =
-    options.mode === "basic" ? 0.3 : options.mode === "aggressive" ? 1.0 : 0.6;
+    options.mode === "basic" ? 0.4 : options.mode === "aggressive" ? 1.0 : 0.75;
+  const useStealth = options.stealthTokens ?? false;
   const prng = createPrng(options.seed);
 
   let eligibleChars = 0;
   let replacedChars = 0;
+  let zeroWidthCount = 0;
   const replacedIndices: number[] = [];
-  const outChars: string[] = [];
+  const tokens: TextUniqueizeToken[] = [];
+  const parts = safeInput.split(/(\s+)/);
 
-  for (let i = 0; i < safeInput.length; i++) {
-    const ch = safeInput[i];
-    const sub = HOMOGLYPHS[ch];
-    if (!sub) {
-      outChars.push(ch);
+  let totalWords = 0;
+  let shieldedWords = 0;
+
+  for (const part of parts) {
+    if (!part) continue;
+    if (/^\s+$/.test(part)) {
+      tokens.push({ text: part, replaced: false });
       continue;
     }
-    eligibleChars++;
-    if (options.mode === "aggressive" || prng.next() < ratioTarget) {
-      outChars.push(sub);
-      replacedChars++;
-      replacedIndices.push(i);
-    } else {
-      outChars.push(ch);
+
+    totalWords++;
+    let wordAltered = false;
+    const chars = Array.from(part);
+
+    for (let idx = 0; idx < chars.length; idx++) {
+      const ch = chars[idx];
+      const sub = HOMOGLYPHS[ch];
+      if (!sub) {
+        tokens.push({ text: ch, replaced: false });
+      } else {
+        eligibleChars++;
+        if (options.mode === "aggressive" || prng.next() < ratioTarget) {
+          replacedIndices.push(tokens.length);
+          tokens.push({ text: sub, replaced: true });
+          replacedChars++;
+          wordAltered = true;
+        } else {
+          tokens.push({ text: ch, replaced: false });
+        }
+      }
+
+      if (useStealth && idx < chars.length - 1 && /[\p{L}\p{N}]/u.test(ch) && /[\p{L}\p{N}]/u.test(chars[idx + 1])) {
+        const shouldInsert =
+          options.mode === "aggressive" || idx === 0 || prng.next() < 0.65;
+        if (shouldInsert) {
+          const joiner = STEALTH_JOINERS[Math.floor(prng.next() * STEALTH_JOINERS.length)];
+          tokens.push({ text: joiner, replaced: false, stealth: true });
+          zeroWidthCount++;
+          wordAltered = true;
+        }
+      }
     }
+
+    if (wordAltered) shieldedWords++;
   }
 
   return {
-    output: outChars.join(""),
+    output: tokens.map((t) => t.text).join(""),
     totalChars: safeInput.length,
     eligibleChars,
     replacedChars,
+    zeroWidthCount,
+    totalWords,
+    shieldedWords,
     ratio: eligibleChars > 0 ? replacedChars / eligibleChars : 0,
     replacedIndices,
+    tokens,
   };
 }
 
