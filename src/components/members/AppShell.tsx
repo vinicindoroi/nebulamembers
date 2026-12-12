@@ -3,7 +3,7 @@ import {
   LayoutDashboard, GraduationCap, Users, User, Settings, Search, Bell,
   Menu, X, Orbit, LogOut, Shield, MessageSquare, Bookmark, GitBranch,
   PanelLeftClose, PanelLeftOpen, StickyNote, HelpCircle, Trello, Mic, Lock, Package, Flame, CalendarClock, Activity, HeartPulse, Zap, ShieldCheck,
-  Megaphone, Workflow, Mail,
+  Megaphone, Workflow, Mail, Wand2,
 } from "lucide-react";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useMobileDrawer } from "@/hooks/use-mobile-drawer";
@@ -54,6 +54,7 @@ const navGroups: NavGroup[] = [
       { to: "/pixel-feeder", label: "Pixel Feeder", icon: Flame, badge: "BETA" },
       { to: "/gurufucker", label: "Gurufucker", icon: Zap, badge: "BETA" },
       { to: "/mailmkt", label: "MailMKT", icon: Mail, badge: "BETA" },
+      { to: "/criativo", label: "Criativo", icon: Wand2, badge: "BETA" },
       { to: "/transcript", label: "Transcrição", icon: Mic },
     ],
   },

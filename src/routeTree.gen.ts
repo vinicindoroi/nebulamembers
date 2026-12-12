@@ -27,6 +27,7 @@ import { Route as AppAutomationRouteImport } from './routes/_app.automation'
 import { Route as AppCampaignsRouteImport } from './routes/_app.campaigns'
 import { Route as AppCommunityRouteImport } from './routes/_app.community'
 import { Route as AppCoursesRouteImport } from './routes/_app.courses'
+import { Route as AppCriativoRouteImport } from './routes/_app.criativo'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppForumRouteImport } from './routes/_app.forum'
 import { Route as AppFunnelTrackerRouteImport } from './routes/_app.funnel-tracker'
@@ -160,6 +161,11 @@ const AppCommunityRoute = AppCommunityRouteImport.update({
 const AppCoursesRoute = AppCoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCriativoRoute = AppCriativoRouteImport.update({
+  id: '/criativo',
+  path: '/criativo',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
@@ -411,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/campaigns': typeof AppCampaignsRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
+  '/criativo': typeof AppCriativoRoute
   '/dashboard': typeof AppDashboardRoute
   '/forum': typeof AppForumRoute
   '/funnel-tracker': typeof AppFunnelTrackerRoute
@@ -475,6 +482,7 @@ export interface FileRoutesByTo {
   '/campaigns': typeof AppCampaignsRoute
   '/community': typeof AppCommunityRoute
   '/courses': typeof AppCoursesRouteWithChildren
+  '/criativo': typeof AppCriativoRoute
   '/dashboard': typeof AppDashboardRoute
   '/forum': typeof AppForumRoute
   '/funnel-tracker': typeof AppFunnelTrackerRoute
@@ -541,6 +549,7 @@ export interface FileRoutesById {
   '/_app/campaigns': typeof AppCampaignsRoute
   '/_app/community': typeof AppCommunityRoute
   '/_app/courses': typeof AppCoursesRouteWithChildren
+  '/_app/criativo': typeof AppCriativoRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/forum': typeof AppForumRoute
   '/_app/funnel-tracker': typeof AppFunnelTrackerRoute
@@ -607,6 +616,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/community'
     | '/courses'
+    | '/criativo'
     | '/dashboard'
     | '/forum'
     | '/funnel-tracker'
@@ -671,6 +681,7 @@ export interface FileRouteTypes {
     | '/campaigns'
     | '/community'
     | '/courses'
+    | '/criativo'
     | '/dashboard'
     | '/forum'
     | '/funnel-tracker'
@@ -736,6 +747,7 @@ export interface FileRouteTypes {
     | '/_app/campaigns'
     | '/_app/community'
     | '/_app/courses'
+    | '/_app/criativo'
     | '/_app/dashboard'
     | '/_app/forum'
     | '/_app/funnel-tracker'
@@ -933,6 +945,13 @@ declare module '@tanstack/react-router' {
       path: '/courses'
       fullPath: '/courses'
       preLoaderRoute: typeof AppCoursesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/criativo': {
+      id: '/_app/criativo'
+      path: '/criativo'
+      fullPath: '/criativo'
+      preLoaderRoute: typeof AppCriativoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/dashboard': {
@@ -1270,6 +1289,7 @@ interface AppRouteChildren {
   AppCampaignsRoute: typeof AppCampaignsRoute
   AppCommunityRoute: typeof AppCommunityRoute
   AppCoursesRoute: typeof AppCoursesRouteWithChildren
+  AppCriativoRoute: typeof AppCriativoRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppForumRoute: typeof AppForumRoute
   AppFunnelTrackerRoute: typeof AppFunnelTrackerRoute
@@ -1294,6 +1314,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCampaignsRoute: AppCampaignsRoute,
   AppCommunityRoute: AppCommunityRoute,
   AppCoursesRoute: AppCoursesRouteWithChildren,
+  AppCriativoRoute: AppCriativoRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppForumRoute: AppForumRoute,
   AppFunnelTrackerRoute: AppFunnelTrackerRoute,

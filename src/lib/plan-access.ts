@@ -29,6 +29,7 @@ export const MEMBER_TABS: MemberTab[] = [
   { path: "/pixel-feeder", label: "Pixel Feeder" },
   { path: "/gurufucker", label: "Gurufucker" },
   { path: "/mailmkt", label: "MailMKT" },
+  { path: "/criativo", label: "Criativo" },
   { path: "/transcript", label: "Transcrição" },
 ];
 
