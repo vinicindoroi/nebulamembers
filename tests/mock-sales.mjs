@@ -24,6 +24,14 @@ for (const date of ["2026-12-12", "2027-01-01", "2027-03-01"]) {
       assert.ok(Math.max(...completeDays) / Math.min(...completeDays) > 1.2, "daily fluctuation must be noticeable");
       assert.ok(sales.every(s => s.created >= from && s.created <= now));
       assert.deepEqual(mockSalesForRange(from, now, now), sales);
+      assert.ok(summary.countries.length >= 8, "demo sales must reach multiple countries");
+      const shares = summary.countries.map(country => country.orders / summary.orders);
+      assert.ok(Math.max(...shares) - Math.min(...shares) > 0.12, "countries must not all have nearly equal shares");
+      assert.ok(new Set(summary.countries.map(country => country.orders)).size >= 6, "country order counts must vary");
+      assert.equal(summary.countries.reduce((sum, country) => sum + country.revenue, 0), summary.revenue);
+      if (days === 30) {
+        assert.deepEqual(sales.filter(sale => sale.created >= now - 7 * 86400), mockSalesForRange(now - 7 * 86400, now, now), "country assignments must agree across periods");
+      }
     }
   }
 }

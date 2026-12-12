@@ -5,6 +5,7 @@ import { dailySeries, previousTotals, previousWindow, summarizeDeclines, summari
 // One shared rolling demo dataset keeps the globe and history consistent.
 
 const COUNTRIES = ["BR", "US", "PT", "MX", "AR", "ES", "GB", "AU", "CA", "DE"];
+const COUNTRY_WEIGHTS = [12, 30, 8, 10, 4, 7, 11, 3, 9, 6];
 const CAMPAIGNS = [
   "[CBO]-[GROK]-[13/11] CTV 018 LEVA 09/11",
   "remarketing-7d",
@@ -19,6 +20,21 @@ function seed(str: string): number {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
+}
+
+function demoCountry(date: string, index: number): string {
+  // Avalanche the seed so neighboring sales don't cycle evenly through countries.
+  let h = seed(`${date}#${index}:country`);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  const random = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  const weights = COUNTRY_WEIGHTS.map((weight, i) => weight * (0.65 + (seed(`${date}:${COUNTRIES[i]}:share`) % 701) / 1000));
+  let pick = random * weights.reduce((sum, weight) => sum + weight, 0);
+  for (let i = 0; i < weights.length; i++) {
+    pick -= weights[i] ?? 0;
+    if (pick < 0) return COUNTRIES[i]!;
+  }
+  return COUNTRIES[COUNTRIES.length - 1]!;
 }
 
 export function mockSalesForRange(fromUnix: number, toUnix: number, nowUnix = Math.floor(Date.now() / 1000)): Sale[] {
@@ -45,7 +61,7 @@ export function mockSalesForRange(fromUnix: number, toUnix: number, nowUnix = Ma
       sales.push({
         amount: ticket + (seed(`${date}#${i}:price`) % 161) - 80,
         currency: "usd",
-        country: COUNTRIES[si % COUNTRIES.length]!,
+        country: demoCountry(date, i),
         campaign: si % 4 === 0 ? null : CAMPAIGNS[si % CAMPAIGNS.length]!,
         created,
       });
