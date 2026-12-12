@@ -141,7 +141,7 @@ export async function uniqueizeImageFile(
         color: options.pixelColor,
         seed: seed + 17,
       });
-      const radius = Math.max(0.25, options.pixelSize / 2);
+      const radius = Math.max(0.55, options.pixelSize / 2);
       for (const px of list) {
         ctx.fillStyle = `rgb(${px.rgb[0]}, ${px.rgb[1]}, ${px.rgb[2]})`;
         ctx.beginPath();

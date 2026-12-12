@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Archive,
   Clapperboard,
   Download,
   Film,
@@ -22,7 +23,7 @@ import {
   type VideoUniqueizeOptions,
 } from "@/lib/criativo/core";
 import { uniqueizeVideoFile, type ProcessedMediaResult } from "@/lib/criativo/ffmpeg-processor";
-import { HashDiffRow, ModeSelector, triggerBlobDownload } from "./shared";
+import { downloadItemsAsZip, HashDiffRow, ModeSelector, triggerBlobDownload } from "./shared";
 
 const PIXEL_COLORS: PixelColor[] = ["white", "red", "green", "blue", "multi"];
 
@@ -362,7 +363,19 @@ export function CriativoVideoPanel({
 
         {results.length > 0 && (
           <div className="nb-panel p-5 space-y-4">
-            <h3 className="text-sm font-semibold">Vídeos Prontos ({results.length})</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">Vídeos Prontos ({results.length})</h3>
+              {results.length > 1 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 text-xs gap-1.5 bg-primary text-primary-foreground"
+                  onClick={() => void downloadItemsAsZip(results, `nebula-videos-${Date.now()}.zip`)}
+                >
+                  <Archive className="h-3.5 w-3.5" /> Baixar ZIP
+                </Button>
+              )}
+            </div>
             <div className="space-y-4">
               {results.map((item) => (
                 <article key={item.id} className="rounded-xl border border-border bg-background/60 p-4 space-y-3">

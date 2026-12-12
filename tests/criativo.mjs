@@ -33,6 +33,13 @@ assert.equal(uniqueOutputFilename("CV12.mov", "mp4"), "unique-CV12.mp4");
   basicBuf.fill(200);
   const basicRes = applyImageNoiseToRgba(basicBuf, "basic", 10, 42);
   assert.equal(basicRes.modifiedChannels, 0);
+
+  // Pure white (#FFFFFF) background must still receive subtle -1/-2 noise (not clamped away to 0 changes)
+  const whiteBuf = new Uint8ClampedArray(2_000 * 4);
+  whiteBuf.fill(255);
+  const whiteRes = applyImageNoiseToRgba(whiteBuf, "normal", 6, 42);
+  const whiteRatio = whiteRes.modifiedChannels / whiteRes.totalChannels;
+  assert.ok(whiteRatio > 0.70, `Expected pure white noise ratio > 70%, got ${whiteRatio}`);
 }
 
 // 4. Aggressive mode applies subtle hue shift too

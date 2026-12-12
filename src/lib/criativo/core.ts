@@ -302,7 +302,11 @@ export function applyImageNoiseToRgba(
           }
         }
         if (delta !== 0) {
-          const nextVal = Math.min(255, Math.max(0, channels[c] + delta));
+          let nextVal = channels[c] + delta;
+          if (nextVal > 255 || nextVal < 0) {
+            nextVal = channels[c] - delta;
+          }
+          nextVal = Math.min(255, Math.max(0, nextVal));
           if (nextVal !== channels[c] && hueShiftDegrees === 0) {
             modifiedChannels++;
           }

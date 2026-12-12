@@ -451,9 +451,10 @@ export function CriativoImagePanel({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span className="truncate font-medium text-foreground">{item.outputName}</span>
                     <span className="shrink-0 font-mono">
+                      {item.modifiedRatio > 0 ? `${(item.modifiedRatio * 100).toFixed(1)}% px · ` : ""}
                       {formatBytes(item.outSize)} · {item.durationMs}ms
                     </span>
                   </div>

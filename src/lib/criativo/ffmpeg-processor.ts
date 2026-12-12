@@ -44,6 +44,84 @@ const CORE_BASES = [
 
 let ffmpegInstance: FFmpeg | null = null;
 let ffmpegLoading: Promise<FFmpeg> | null = null;
+let cachedWorkerUrl: string | null = null;
+
+/**
+ * Self-contained ESM module worker implementing @ffmpeg/ffmpeg's message protocol so
+ * Vite dev (optimizeDeps) and Cloudflare SSR builds never fail to resolve ./worker.js.
+ */
+function getFfmpegWorkerUrl(): string {
+  if (cachedWorkerUrl) return cachedWorkerUrl;
+  const source = `
+    let ffmpeg;
+    const MSG = {
+      LOAD: "LOAD", EXEC: "EXEC", FFPROBE: "FFPROBE", WRITE_FILE: "WRITE_FILE",
+      READ_FILE: "READ_FILE", DELETE_FILE: "DELETE_FILE", RENAME: "RENAME",
+      CREATE_DIR: "CREATE_DIR", LIST_DIR: "LIST_DIR", DELETE_DIR: "DELETE_DIR",
+      ERROR: "ERROR", PROGRESS: "PROGRESS", LOG: "LOG", MOUNT: "MOUNT", UNMOUNT: "UNMOUNT"
+    };
+    const load = async ({ coreURL }) => {
+      const first = !ffmpeg;
+      const mod = await import(coreURL);
+      const createCore = mod.default || self.createFFmpegCore;
+      if (!createCore) throw new Error("failed to import ffmpeg-core.js");
+      ffmpeg = await createCore({ mainScriptUrlOrBlob: coreURL });
+      ffmpeg.setLogger((data) => self.postMessage({ type: MSG.LOG, data }));
+      ffmpeg.setProgress((data) => self.postMessage({ type: MSG.PROGRESS, data }));
+      return first;
+    };
+    self.onmessage = async ({ data: { id, type, data: payload } }) => {
+      const trans = [];
+      let data;
+      try {
+        if (type !== MSG.LOAD && !ffmpeg) throw new Error("ffmpeg is not loaded");
+        switch (type) {
+          case MSG.LOAD: data = await load(payload); break;
+          case MSG.EXEC:
+            ffmpeg.setTimeout(payload.timeout ?? -1);
+            ffmpeg.exec(...payload.args);
+            data = ffmpeg.ret;
+            ffmpeg.reset();
+            break;
+          case MSG.FFPROBE:
+            ffmpeg.setTimeout(payload.timeout ?? -1);
+            ffmpeg.ffprobe(...payload.args);
+            data = ffmpeg.ret;
+            ffmpeg.reset();
+            break;
+          case MSG.WRITE_FILE: ffmpeg.FS.writeFile(payload.path, payload.data); data = true; break;
+          case MSG.READ_FILE: data = ffmpeg.FS.readFile(payload.path, { encoding: payload.encoding }); break;
+          case MSG.DELETE_FILE: ffmpeg.FS.unlink(payload.path); data = true; break;
+          case MSG.RENAME: ffmpeg.FS.rename(payload.oldPath, payload.newPath); data = true; break;
+          case MSG.CREATE_DIR: ffmpeg.FS.mkdir(payload.path); data = true; break;
+          case MSG.LIST_DIR: {
+            const names = ffmpeg.FS.readdir(payload.path);
+            data = names.map((name) => {
+              const stat = ffmpeg.FS.stat(payload.path + "/" + name);
+              return { name, isDir: ffmpeg.FS.isDir(stat.mode) };
+            });
+            break;
+          }
+          case MSG.DELETE_DIR: ffmpeg.FS.rmdir(payload.path); data = true; break;
+          case MSG.MOUNT: {
+            const fs = ffmpeg.FS.filesystems[payload.fsType];
+            data = fs ? (ffmpeg.FS.mount(fs, payload.options, payload.mountPoint), true) : false;
+            break;
+          }
+          case MSG.UNMOUNT: ffmpeg.FS.unmount(payload.mountPoint); data = true; break;
+          default: throw new Error("unknown message type");
+        }
+      } catch (e) {
+        self.postMessage({ id, type: MSG.ERROR, data: String(e) });
+        return;
+      }
+      if (data instanceof Uint8Array) trans.push(data.buffer);
+      self.postMessage({ id, type, data }, trans);
+    };
+  `;
+  cachedWorkerUrl = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+  return cachedWorkerUrl;
+}
 
 async function ensureFfmpeg(hooks?: FfmpegProgressHooks): Promise<FFmpeg> {
   if (typeof window === "undefined") {
@@ -54,18 +132,20 @@ async function ensureFfmpeg(hooks?: FfmpegProgressHooks): Promise<FFmpeg> {
 
   ffmpegLoading = (async () => {
     hooks?.onStatus?.("Baixando e inicializando motor FFmpeg WASM...");
-    const ff = new FFmpeg();
+    const classWorkerURL = getFfmpegWorkerUrl();
     let lastError: unknown;
 
     for (const base of CORE_BASES) {
+      const ff = new FFmpeg();
       try {
         const coreURL = await toBlobURL(`${base}/ffmpeg-core.js`, "text/javascript");
         const wasmURL = await toBlobURL(`${base}/ffmpeg-core.wasm`, "application/wasm");
-        await ff.load({ coreURL, wasmURL });
+        await ff.load({ classWorkerURL, coreURL, wasmURL });
         ffmpegInstance = ff;
         hooks?.onStatus?.("Motor FFmpeg pronto.");
         return ff;
       } catch (err) {
+        ff.terminate();
         lastError = err;
       }
     }
@@ -189,52 +269,125 @@ export async function uniqueizeVideoFile(
     });
 
     const crf = options.mode === "basic" ? "23" : "21";
-    const sampleRateArgs = options.mode === "basic" ? [] : ["-ar", "48000"];
+    const audioRate = options.mode === "basic" ? "44100" : "48000";
 
     const hasSequence = options.sequence && !!extras?.secondVideoFile;
     const hasCover = !!extras?.coverFile;
+    const needsGuaranteedAudio = hasCover || hasSequence;
 
     hooks?.onStatus?.("Re-encodando vídeo principal (H.264 + AAC)...");
     const mainTarget = hasCover || hasSequence ? mainName : finalOut;
 
-    const mainCmd = [
-      "-i",
-      inName,
-      "-vf",
-      vf,
-      "-c:v",
-      "libx264",
-      "-preset",
-      "ultrafast",
-      "-crf",
-      crf,
-      "-pix_fmt",
-      "yuv420p",
-      "-r",
-      "30",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "128k",
-      "-ac",
-      "2",
-      ...sampleRateArgs,
-      "-map_metadata",
-      "-1",
-      "-movflags",
-      "+faststart",
-      "-y",
-      mainTarget,
-    ];
+    const encodeNormalizedVideo = async (
+      srcFile: string,
+      dstFile: string,
+      filterExpr: string,
+      includeFaststart: boolean,
+    ) => {
+      const faststartArgs = includeFaststart ? ["-movflags", "+faststart"] : [];
+      const withAudioCode = await ff.exec([
+        "-i",
+        srcFile,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0",
+        "-vf",
+        filterExpr,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        crf,
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        "30",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-ac",
+        "2",
+        "-ar",
+        audioRate,
+        "-map_metadata",
+        "-1",
+        ...faststartArgs,
+        "-y",
+        dstFile,
+      ]);
+      if (withAudioCode === 0) return;
 
-    let exitCode = await ff.exec(mainCmd);
-    if (exitCode !== 0) {
-      throw new Error(`FFmpeg encerrou com código ${exitCode} ao processar o vídeo principal.`);
-    }
+      // Input has no audio track: add silent audio when concatenating clips, or video-only otherwise
+      const fallbackArgs = needsGuaranteedAudio
+        ? [
+            "-i",
+            srcFile,
+            "-f",
+            "lavfi",
+            "-i",
+            `anullsrc=channel_layout=stereo:sample_rate=${audioRate}`,
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-vf",
+            filterExpr,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            crf,
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            "30",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-shortest",
+            "-map_metadata",
+            "-1",
+            ...faststartArgs,
+            "-y",
+            dstFile,
+          ]
+        : [
+            "-i",
+            srcFile,
+            "-an",
+            "-vf",
+            filterExpr,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            crf,
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            "30",
+            "-map_metadata",
+            "-1",
+            ...faststartArgs,
+            "-y",
+            dstFile,
+          ];
+      const fallbackCode = await ff.exec(fallbackArgs);
+      if (fallbackCode !== 0) {
+        throw new Error(`FFmpeg encerrou com código ${fallbackCode} ao processar ${srcFile}.`);
+      }
+    };
+
+    await encodeNormalizedVideo(inName, mainTarget, vf, !needsGuaranteedAudio);
 
     if (hasCover || hasSequence) {
       const concatList: string[] = [];
-      const audioRate = options.mode === "basic" ? "44100" : "48000";
 
       if (hasCover && extras?.coverFile) {
         hooks?.onStatus?.("Gerando frame inicial de camuflagem (0.5s)...");
@@ -305,37 +458,18 @@ export async function uniqueizeVideoFile(
         concatList.push(`file '${blackClip}'`);
 
         await ff.writeFile(secondIn, await fetchFile(extras.secondVideoFile));
-        const secExit = await ff.exec([
-          "-i",
+        await encodeNormalizedVideo(
           secondIn,
-          "-vf",
-          `scale=${targetWidth}:${targetHeight}:force_original_aspect_ratio=decrease,pad=${targetWidth}:${targetHeight}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p`,
-          "-c:v",
-          "libx264",
-          "-preset",
-          "ultrafast",
-          "-crf",
-          crf,
-          "-c:a",
-          "aac",
-          "-b:a",
-          "128k",
-          "-ac",
-          "2",
-          "-ar",
-          audioRate,
-          "-map_metadata",
-          "-1",
-          "-y",
           secondNorm,
-        ]);
-        if (secExit !== 0) throw new Error("Falha ao normalizar o segundo vídeo da sequência.");
+          `scale=${targetWidth}:${targetHeight}:force_original_aspect_ratio=decrease,pad=${targetWidth}:${targetHeight}:(ow-iw)/2:(oh-ih)/2:black,setsar=1`,
+          false,
+        );
         concatList.push(`file '${secondNorm}'`);
       }
 
       hooks?.onStatus?.("Concatenando blocos do vídeo final...");
       await ff.writeFile(listFile, new TextEncoder().encode(concatList.join("\n")));
-      exitCode = await ff.exec([
+      const concatExit = await ff.exec([
         "-f",
         "concat",
         "-safe",
@@ -361,8 +495,8 @@ export async function uniqueizeVideoFile(
         "-y",
         finalOut,
       ]);
-      if (exitCode !== 0) {
-        throw new Error(`Falha ao concatenar sequência do vídeo (código ${exitCode}).`);
+      if (concatExit !== 0) {
+        throw new Error(`Falha ao concatenar sequência do vídeo (código ${concatExit}).`);
       }
     }
 
