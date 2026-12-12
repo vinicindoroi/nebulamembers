@@ -12,8 +12,6 @@ const CAMPAIGNS = [
   "advantage-plus",
   "teste-criativo-03",
 ];
-const DEMO_TICKET = 2100; // US$21, in cents.
-
 function seed(str: string): number {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -26,18 +24,26 @@ function seed(str: string): number {
 export function mockSalesForRange(fromUnix: number, toUnix: number, nowUnix = Math.floor(Date.now() / 1000)): Sale[] {
   const sales: Sale[] = [];
   const DAY = 86400;
-  const today = Math.floor(nowUnix / DAY) * DAY;
-  for (let t = fromUnix - (fromUnix % DAY); t <= toUnix; t += DAY) {
+  // Rolling 24h buckets share the same reference for every requested range.
+  // Normalize varied daily targets, not the displayed metrics: 7d ≈22.5k,
+  // the preceding 23d ≈22.5k, with all actual sale amounts in US$20–25.
+  const bucketDate = (age: number) => new Date((nowUnix - (age + 1) * DAY) * 1000).toISOString().slice(0, 10);
+  const weight = (age: number) => 0.6 + (seed(`${bucketDate(age)}:volume`) % 801) / 1000;
+  const recentWeight = Array.from({ length: 7 }, (_, age) => weight(age)).reduce((sum, w) => sum + w, 0);
+  const olderWeight = Array.from({ length: 23 }, (_, i) => weight(i + 7)).reduce((sum, w) => sum + w, 0);
+  for (let age = 0; age < Math.ceil((nowUnix - fromUnix) / DAY); age++) {
+    const t = nowUnix - (age + 1) * DAY;
     const date = new Date(t * 1000).toISOString().slice(0, 10);
-    // A recent lift: rolling 7d stays US$20–25k, 30d US$40–50k.
-    const n = t >= today - 6 * DAY ? 160 : 47;
+    const ticket = 2080 + (seed(`${date}:ticket`) % 341);
+    const target = 2250000 * weight(age) / (age < 7 ? recentWeight : olderWeight);
+    const n = Math.round(target / ticket);
     for (let i = 0; i < n; i++) {
       const si = seed(`${date}#${i}`);
       const slot = Math.floor(DAY / n);
       const created = t + i * slot + (si % slot);
       if (created < fromUnix || created > toUnix || created > nowUnix) continue;
       sales.push({
-        amount: DEMO_TICKET,
+        amount: ticket + (seed(`${date}#${i}:price`) % 161) - 80,
         currency: "usd",
         country: COUNTRIES[si % COUNTRIES.length]!,
         campaign: si % 4 === 0 ? null : CAMPAIGNS[si % CAMPAIGNS.length]!,
