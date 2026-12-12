@@ -45,7 +45,7 @@ export function Flag({
   return (
     <span className={`inline-block shrink-0 overflow-hidden rounded bg-black/10 ring-1 ring-white/[.08] ${SIZES[size]} ${className}`}>
       <img
-        src={`https://flagcdn.com/w80/${cc}.svg`}
+        src={`https://flagcdn.com/${cc}.svg`}
         alt=""
         loading="lazy"
         decoding="async"
