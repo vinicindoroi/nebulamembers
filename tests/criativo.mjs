@@ -6,7 +6,10 @@ import {
   buildUniqueizePythonScript,
   buildVideoFilterChain,
   calcImageResize,
+  computeDHash64,
   generateOverlayPixels,
+  hammingDistanceHex,
+  stripImageBinaryMetadata,
   uniqueOutputFilename,
   uniqueizeText,
 } from "../src/lib/criativo/core.ts";
@@ -101,11 +104,15 @@ assert.equal(uniqueOutputFilename("CV12.mov", "mp4"), "unique-CV12.mp4");
     pixelSize: 1,
     pixelColor: "white",
     seed: 55,
+    antiPdq: true,
+    flipHorizontal: true,
   });
   assert.equal(plan.targetWidth, 1074);
   assert.equal(plan.targetHeight, 1914);
   assert.ok(plan.vf.includes("hue=h=10"));
   assert.ok(plan.vf.includes("drawbox="));
+  assert.ok(plan.vf.includes("crop=1074:1914:2:2"));
+  assert.ok(plan.vf.includes("hflip"));
 
   const audioArgs = buildAudioFfmpegArgs({
     inputName: "in.mp3",
@@ -126,6 +133,57 @@ assert.equal(uniqueOutputFilename("CV12.mov", "mp4"), "unique-CV12.mp4");
   const py = buildUniqueizePythonScript();
   assert.ok(py.includes("HOMOGLYPHS"));
   assert.ok(py.includes("argparse"));
+}
+
+// 9. Perceptual dHash & binary JPEG/PNG metadata stripping
+{
+  const w = 18;
+  const h = 16;
+  const bufA = new Uint8ClampedArray(w * h * 4);
+  const bufB = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      bufA[i] = x * 12;
+      bufA[i + 1] = y * 10;
+      bufA[i + 2] = 50;
+      bufA[i + 3] = 255;
+
+      bufB[i] = (w - x) * 12;
+      bufB[i + 1] = y * 10;
+      bufB[i + 2] = 50;
+      bufB[i + 3] = 255;
+    }
+  }
+  const hA = computeDHash64(bufA, w, h);
+  const hB = computeDHash64(bufB, w, h);
+  assert.equal(hA.length, 16);
+  assert.equal(hammingDistanceHex(hA, hA), 0);
+  assert.ok(hammingDistanceHex(hA, hB) > 20);
+
+  // Strip APP2 (ICC) & COM from synthetic JPEG container while keeping APP0 + SOS
+  const fakeJpeg = new Uint8Array([
+    0xff, 0xd8, // SOI
+    0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, // APP0
+    0xff, 0xe2, 0x00, 0x05, 0x49, 0x43, 0x43, // APP2 ICC (strip)
+    0xff, 0xfe, 0x00, 0x04, 0x61, 0x62, // COM (strip)
+    0xff, 0xda, 0x00, 0x03, 0x01, 0x11, 0xff, 0xd9, // SOS + EOI
+  ]);
+  const cleanJpeg = stripImageBinaryMetadata(fakeJpeg, "image/jpeg");
+  assert.deepEqual(
+    cleanJpeg,
+    new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xda, 0x00, 0x03, 0x01, 0x11, 0xff, 0xd9]),
+  );
+
+  // Strip tEXt chunk from synthetic PNG while keeping IHDR + IEND
+  const fakePng = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x01, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x00, 0x00, // IHDR (1 byte)
+    0x00, 0x00, 0x00, 0x02, 0x74, 0x45, 0x58, 0x74, 0x41, 0x42, 0x00, 0x00, 0x00, 0x00, // tEXt (strip)
+    0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82, // IEND
+  ]);
+  const cleanPng = stripImageBinaryMetadata(fakePng, "image/png");
+  assert.equal(cleanPng.length, fakePng.length - 14);
 }
 
 console.log("criativo ok");

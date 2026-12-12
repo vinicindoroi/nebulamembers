@@ -279,6 +279,27 @@ export function CriativoVideoPanel({
             </div>
           )}
         </div>
+
+        {/* Anti-PDQ Video */}
+        <div className="space-y-2.5 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <Label className="text-xs font-semibold">Blindagem Anti-PDQ Vídeo</Label>
+              <p className="text-[10.5px] text-muted-foreground">Zoom 2.5% + crop assimétrico + ajuste sutil de cor/brilho</p>
+            </div>
+            <Switch
+              checked={!!options.antiPdq}
+              onCheckedChange={(antiPdq) => setOptions((prev) => ({ ...prev, antiPdq }))}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/50">
+            <Label className="text-[11px] text-muted-foreground">Espelhar horizontal (hflip — só vídeos sem texto)</Label>
+            <Switch
+              checked={!!options.flipHorizontal}
+              onCheckedChange={(flipHorizontal) => setOptions((prev) => ({ ...prev, flipHorizontal }))}
+            />
+          </div>
+        </div>
       </section>
 
       <section className="space-y-5 lg:col-span-7">

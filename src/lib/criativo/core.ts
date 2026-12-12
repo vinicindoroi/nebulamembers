@@ -5,6 +5,8 @@
 
 export type UniqueizerMode = "basic" | "normal" | "aggressive";
 export type PixelColor = "white" | "red" | "green" | "blue" | "multi";
+export type GeometricShiftLevel = "off" | "subtle" | "medium";
+export type AntiOcrGridLevel = "off" | "subtle" | "strong";
 
 export interface ImageUniqueizeOptions {
   mode: UniqueizerMode;
@@ -18,6 +20,18 @@ export interface ImageUniqueizeOptions {
   coverOpacityPct: number;
   /** Optional numeric seed for deterministic runs; omitted = fresh random seed */
   seed?: number;
+  /** Anti-PDQ / pHash geometric micro-rotation + scale jitter + offset */
+  geometricShift?: GeometricShiftLevel;
+  /** Soft asymmetric low-frequency gradient to shift DCT/PDQ blocks */
+  antiDctGradient?: boolean;
+  /** Fine sub-pixel mesh to disrupt automated OCR character segmentation */
+  antiOcrGrid?: AntiOcrGridLevel;
+  /** Subtle randomized contrast / brightness / saturation jitter */
+  colorJitter?: boolean;
+  /** Strips JPEG APP1/APP2(ICC)/COM and PNG text/EXIF/C2PA binary chunks */
+  deepBinaryStrip?: boolean;
+  /** Optional horizontal mirror (best only when art has no text) */
+  flipHorizontal?: boolean;
 }
 
 export interface VideoUniqueizeOptions {
@@ -32,6 +46,9 @@ export interface VideoUniqueizeOptions {
   pixelSize: number;
   pixelColor: PixelColor;
   seed?: number;
+  /** Breaks PDQ/perceptual video keyframes via micro zoom/crop + subtle color shift */
+  antiPdq?: boolean;
+  flipHorizontal?: boolean;
 }
 
 export interface AudioUniqueizeOptions {
@@ -81,6 +98,12 @@ export const DEFAULT_IMAGE_OPTIONS: ImageUniqueizeOptions = {
   pixelSize: 0.6,
   pixelColor: "white",
   coverOpacityPct: 7,
+  geometricShift: "off",
+  antiDctGradient: false,
+  antiOcrGrid: "off",
+  colorJitter: false,
+  deepBinaryStrip: true,
+  flipHorizontal: false,
 };
 
 export const DEFAULT_VIDEO_OPTIONS: VideoUniqueizeOptions = {
@@ -93,6 +116,8 @@ export const DEFAULT_VIDEO_OPTIONS: VideoUniqueizeOptions = {
   pixelCount: 24,
   pixelSize: 0.6,
   pixelColor: "white",
+  antiPdq: false,
+  flipHorizontal: false,
 };
 
 export const DEFAULT_AUDIO_OPTIONS: AudioUniqueizeOptions = {
@@ -501,13 +526,32 @@ export function buildVideoFilterChain(params: {
   pixelSize: number;
   pixelColor: PixelColor;
   seed?: number;
+  antiPdq?: boolean;
+  flipHorizontal?: boolean;
 }): { targetWidth: number; targetHeight: number; vf: string } {
   const deltaW = params.mode === "basic" ? 4 : 6;
   const deltaH = params.mode === "aggressive" ? 6 : params.mode === "normal" ? 2 : 4;
   const targetWidth = evenDim(params.width, deltaW);
   const targetHeight = evenDim(params.height, deltaH);
 
-  const filters: string[] = [`scale=${targetWidth}:${targetHeight},setsar=1`];
+  const filters: string[] = [];
+
+  if (params.antiPdq) {
+    // Micro-zoom + asymmetric crop shifts macroblocks & keyframes without visibly distorting the creative
+    filters.push(
+      `scale=trunc(${targetWidth}*1.025/2)*2:trunc(${targetHeight}*1.025/2)*2`,
+      `crop=${targetWidth}:${targetHeight}:2:2`,
+      `eq=brightness=0.015:contrast=1.025:saturation=1.03`,
+    );
+  } else {
+    filters.push(`scale=${targetWidth}:${targetHeight}`);
+  }
+
+  filters.push("setsar=1");
+
+  if (params.flipHorizontal) {
+    filters.push("hflip");
+  }
 
   if (params.mode === "aggressive") {
     filters.push("hue=h=10");
@@ -531,6 +575,160 @@ export function buildVideoFilterChain(params: {
   }
 
   return { targetWidth, targetHeight, vf: filters.join(",") };
+}
+
+/**
+ * 64-bit Difference Hash (dHash) over 9x8 downsampled luminance grid -> 16-char hex string.
+ * Lets us measure how strongly a processed creative breaks perceptual hash matching.
+ */
+export function computeDHash64(rgba: Uint8ClampedArray, width: number, height: number): string {
+  const cols = 9;
+  const rows = 8;
+  const lum: number[] = new Array(cols * rows);
+
+  for (let y = 0; y < rows; y++) {
+    const yStart = Math.floor((y * height) / rows);
+    const yEnd = Math.max(yStart + 1, Math.floor(((y + 1) * height) / rows));
+    for (let x = 0; x < cols; x++) {
+      const xStart = Math.floor((x * width) / cols);
+      const xEnd = Math.max(xStart + 1, Math.floor(((x + 1) * width) / cols));
+      let sum = 0;
+      let cnt = 0;
+      for (let py = yStart; py < yEnd; py++) {
+        for (let px = xStart; px < xEnd; px++) {
+          const idx = (py * width + px) * 4;
+          sum += rgba[idx] * 0.299 + rgba[idx + 1] * 0.587 + rgba[idx + 2] * 0.114;
+          cnt++;
+        }
+      }
+      lum[y * cols + x] = cnt > 0 ? sum / cnt : 0;
+    }
+  }
+
+  let hex = "";
+  let nibble = 0;
+  let bitInNibble = 0;
+
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < 8; x++) {
+      const bit = lum[y * cols + x] > lum[y * cols + x + 1] ? 1 : 0;
+      nibble = (nibble << 1) | bit;
+      bitInNibble++;
+      if (bitInNibble === 4) {
+        hex += nibble.toString(16);
+        nibble = 0;
+        bitInNibble = 0;
+      }
+    }
+  }
+  return hex;
+}
+
+export function hammingDistanceHex(a: string, b: string): number {
+  const len = Math.min(a.length, b.length);
+  let dist = 0;
+  for (let i = 0; i < len; i++) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x > 0) {
+      dist += x & 1;
+      x >>= 1;
+    }
+  }
+  return dist;
+}
+
+const JPEG_STRIP_MARKERS = new Set([0xe1, 0xe2, 0xec, 0xed, 0xee, 0xfe]);
+const PNG_STRIP_CHUNKS = new Set(["tEXt", "zTXt", "iTXt", "eXIf", "tIME", "caBX"]);
+
+/**
+ * Removes residual binary metadata segments (EXIF, XMP, ICC profile, Photoshop, Comments, C2PA)
+ * directly from JPEG / PNG byte containers without recompressing pixels.
+ */
+export function stripImageBinaryMetadata(bytes: Uint8Array, mimeType: string): Uint8Array {
+  if (mimeType === "image/jpeg" && bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    const chunks: Uint8Array[] = [bytes.subarray(0, 2)];
+    let pos = 2;
+    while (pos < bytes.length - 1) {
+      if (bytes[pos] !== 0xff) {
+        chunks.push(bytes.subarray(pos));
+        break;
+      }
+      let markerPos = pos + 1;
+      while (markerPos < bytes.length && bytes[markerPos] === 0xff) markerPos++;
+      if (markerPos >= bytes.length) break;
+      const marker = bytes[markerPos];
+      // Start of Scan (0xDA) or EOI (0xD9): copy remainder untouched
+      if (marker === 0xda || marker === 0xd9) {
+        chunks.push(bytes.subarray(pos));
+        break;
+      }
+      // Standalone markers without length
+      if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+        chunks.push(bytes.subarray(pos, markerPos + 1));
+        pos = markerPos + 1;
+        continue;
+      }
+      if (markerPos + 2 >= bytes.length) {
+        chunks.push(bytes.subarray(pos));
+        break;
+      }
+      const segLen = (bytes[markerPos + 1] << 8) | bytes[markerPos + 2];
+      const nextPos = markerPos + 1 + segLen;
+      if (segLen < 2 || nextPos > bytes.length) {
+        chunks.push(bytes.subarray(pos));
+        break;
+      }
+      if (!JPEG_STRIP_MARKERS.has(marker)) {
+        chunks.push(bytes.subarray(pos, nextPos));
+      }
+      pos = nextPos;
+    }
+    const total = chunks.reduce((acc, c) => acc + c.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  }
+
+  if (
+    mimeType === "image/png" &&
+    bytes.length > 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    const chunks: Uint8Array[] = [bytes.subarray(0, 8)];
+    let pos = 8;
+    while (pos + 12 <= bytes.length) {
+      const len =
+        ((bytes[pos] << 24) >>> 0) | (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3];
+      const end = pos + 12 + len;
+      if (end > bytes.length) {
+        chunks.push(bytes.subarray(pos));
+        break;
+      }
+      const type = String.fromCharCode(bytes[pos + 4], bytes[pos + 5], bytes[pos + 6], bytes[pos + 7]);
+      if (!PNG_STRIP_CHUNKS.has(type)) {
+        chunks.push(bytes.subarray(pos, end));
+      }
+      pos = end;
+      if (type === "IEND") break;
+    }
+    const total = chunks.reduce((acc, c) => acc + c.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+    return out;
+  }
+
+  return bytes;
 }
 
 export function buildAudioFfmpegArgs(params: {

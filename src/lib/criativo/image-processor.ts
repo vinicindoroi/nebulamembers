@@ -2,9 +2,13 @@ import {
   applyImageNoiseToRgba,
   calcImageResize,
   clampNumber,
+  computeDHash64,
+  createPrng,
   generateOverlayPixels,
+  hammingDistanceHex,
   imageMimeFromFilename,
   randomSeed,
+  stripImageBinaryMetadata,
   uniqueOutputFilename,
   type ImageUniqueizeOptions,
 } from "./core";
@@ -22,6 +26,7 @@ export interface ProcessedImageResult {
   outSize: number;
   origHash: string;
   outHash: string;
+  perceptualDistance: number;
   modifiedRatio: number;
   seed: number;
   durationMs: number;
@@ -90,6 +95,15 @@ function canvasToBlob(canvas: HTMLCanvasElement, mimeType: string, quality = 0.9
   });
 }
 
+async function hardenOutputBlob(rawBlob: Blob, mimeType: string, deepStrip: boolean): Promise<Blob> {
+  if (!deepStrip) return rawBlob;
+  const arr = new Uint8Array(await rawBlob.arrayBuffer());
+  const cleaned = stripImageBinaryMetadata(arr, mimeType);
+  const copy = new Uint8Array(cleaned.byteLength);
+  copy.set(cleaned);
+  return new Blob([copy.buffer], { type: mimeType });
+}
+
 export async function uniqueizeImageFile(
   file: File,
   options: ImageUniqueizeOptions,
@@ -97,6 +111,7 @@ export async function uniqueizeImageFile(
 ): Promise<ProcessedImageResult> {
   const start = performance.now();
   const seed = typeof options.seed === "number" ? options.seed : randomSeed();
+  const prng = createPrng(seed + 71);
   const origHash = await sha256Hex(file);
   const decoded = await loadImageSource(file);
 
@@ -109,10 +124,82 @@ export async function uniqueizeImageFile(
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) throw new Error("Contexto Canvas 2D indisponível neste navegador.");
 
+    // Baseline capture before anti-PDQ geometry/noise transforms (measures dHash & diff accurately)
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(decoded.source, 0, 0, outWidth, outHeight);
     const baselineSnapshot = ctx.getImageData(0, 0, outWidth, outHeight).data;
+    const origDHash = computeDHash64(baselineSnapshot, outWidth, outHeight);
+
+    const hasGeometry =
+      (options.geometricShift && options.geometricShift !== "off") ||
+      options.flipHorizontal ||
+      options.colorJitter;
+
+    if (hasGeometry) {
+      ctx.clearRect(0, 0, outWidth, outHeight);
+      ctx.save();
+      if (options.colorJitter) {
+        const b = (1 + (prng.next() * 0.05 - 0.025)).toFixed(3);
+        const c = (1 + (prng.next() * 0.06 - 0.03)).toFixed(3);
+        const s = (1 + (prng.next() * 0.08 - 0.04)).toFixed(3);
+        ctx.filter = `brightness(${b}) contrast(${c}) saturate(${s})`;
+      }
+
+      const cx = outWidth / 2;
+      const cy = outHeight / 2;
+      ctx.translate(cx, cy);
+
+      if (options.flipHorizontal) {
+        ctx.scale(-1, 1);
+      }
+
+      if (options.geometricShift && options.geometricShift !== "off") {
+        const maxDeg = options.geometricShift === "medium" ? 1.15 : 0.48;
+        const sign = prng.next() < 0.5 ? -1 : 1;
+        const angleRad = (sign * (maxDeg * (0.65 + prng.next() * 0.35)) * Math.PI) / 180;
+        const scale = options.geometricShift === "medium" ? 1.045 : 1.022;
+        const offsetPx = options.geometricShift === "medium" ? 2.8 : 1.3;
+        const dx = (prng.next() * 2 - 1) * offsetPx;
+        const dy = (prng.next() * 2 - 1) * offsetPx;
+        ctx.translate(dx, dy);
+        ctx.rotate(angleRad);
+        ctx.scale(scale, scale);
+      }
+
+      ctx.drawImage(decoded.source, -cx, -cy, outWidth, outHeight);
+      ctx.restore();
+      ctx.filter = "none";
+    }
+
+    // Soft asymmetric low-frequency luminance gradient to shift PDQ/DCT coefficients
+    if (options.antiDctGradient) {
+      ctx.save();
+      const grad = ctx.createLinearGradient(0, 0, outWidth, outHeight);
+      const brightTop = prng.next() < 0.5;
+      grad.addColorStop(0, brightTop ? "rgba(255,255,255,0.038)" : "rgba(0,0,0,0.042)");
+      grad.addColorStop(0.5, "rgba(128,128,128,0)");
+      grad.addColorStop(1, brightTop ? "rgba(0,0,0,0.045)" : "rgba(255,255,255,0.04)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, outWidth, outHeight);
+      ctx.restore();
+    }
+
+    // Sub-pixel anti-OCR mesh to disrupt clean glyph segmentation without hurting readability
+    if (options.antiOcrGrid && options.antiOcrGrid !== "off") {
+      ctx.save();
+      const alpha = options.antiOcrGrid === "strong" ? 0.055 : 0.028;
+      const step = options.antiOcrGrid === "strong" ? 11 : 16;
+      ctx.strokeStyle = `rgba(125, 160, 185, ${alpha})`;
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      for (let x = -outHeight; x < outWidth + outHeight; x += step) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + outHeight * 0.45, outHeight);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (coverFile) {
       const cover = await loadImageSource(coverFile);
@@ -153,9 +240,12 @@ export async function uniqueizeImageFile(
     }
 
     // Build 25x amplified difference map so subtle noise & micro-pixels can be visually inspected
+    const finalData = ctx.getImageData(0, 0, outWidth, outHeight).data;
+    const outDHash = computeDHash64(finalData, outWidth, outHeight);
+    const perceptualDistance = hammingDistanceHex(origDHash, outDHash);
+
     let diffUrl: string | undefined;
     try {
-      const finalData = ctx.getImageData(0, 0, outWidth, outHeight).data;
       const diffCanvas = document.createElement("canvas");
       diffCanvas.width = outWidth;
       diffCanvas.height = outHeight;
@@ -187,7 +277,8 @@ export async function uniqueizeImageFile(
     }
 
     const mimeType = imageMimeFromFilename(file.name);
-    const blob = await canvasToBlob(canvas, mimeType, 0.95);
+    const rawBlob = await canvasToBlob(canvas, mimeType, 0.95);
+    const blob = await hardenOutputBlob(rawBlob, mimeType, options.deepBinaryStrip !== false);
     const outHash = await sha256Hex(blob);
 
     return {
@@ -203,6 +294,7 @@ export async function uniqueizeImageFile(
       outSize: blob.size,
       origHash,
       outHash,
+      perceptualDistance,
       modifiedRatio,
       seed,
       durationMs: Math.round(performance.now() - start),
@@ -233,7 +325,8 @@ export async function stripImageMetadataFile(file: File): Promise<ProcessedImage
 
     ctx.drawImage(decoded.source, 0, 0);
     const mimeType = imageMimeFromFilename(file.name);
-    const blob = await canvasToBlob(canvas, mimeType, 0.98);
+    const rawBlob = await canvasToBlob(canvas, mimeType, 0.98);
+    const blob = await hardenOutputBlob(rawBlob, mimeType, true);
     const outHash = await sha256Hex(blob);
 
     return {
@@ -249,6 +342,7 @@ export async function stripImageMetadataFile(file: File): Promise<ProcessedImage
       outSize: blob.size,
       origHash,
       outHash,
+      perceptualDistance: 0,
       modifiedRatio: 0,
       seed: 0,
       durationMs: Math.round(performance.now() - start),

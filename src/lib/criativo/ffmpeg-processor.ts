@@ -266,6 +266,8 @@ export async function uniqueizeVideoFile(
       pixelSize: options.pixelSize,
       pixelColor: options.pixelColor,
       seed,
+      antiPdq: options.antiPdq,
+      flipHorizontal: options.flipHorizontal,
     });
 
     const crf = options.mode === "basic" ? "23" : "21";

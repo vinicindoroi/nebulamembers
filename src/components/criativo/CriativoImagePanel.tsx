@@ -7,6 +7,7 @@ import {
   Layers,
   Loader2,
   RefreshCw,
+  Shield,
   Sliders,
   Sparkles,
   Trash2,
@@ -21,6 +22,8 @@ import { Switch } from "@/components/ui/switch";
 import {
   DEFAULT_IMAGE_OPTIONS,
   formatBytes,
+  type AntiOcrGridLevel,
+  type GeometricShiftLevel,
   type ImageUniqueizeOptions,
   type PixelColor,
 } from "@/lib/criativo/core";
@@ -296,6 +299,100 @@ export function CriativoImagePanel({
           )}
         </div>
 
+        {/* Blindagem Anti-PDQ & OCR */}
+        <div className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <Label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                <Shield className="h-3.5 w-3.5 text-primary" /> Blindagem Anti-PDQ & OCR
+              </Label>
+              <p className="text-[10.5px] text-muted-foreground">
+                Quebra perceptual hash (pHash/PDQ), OCR simples e remove ICC binário
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px] border-primary/40 text-primary hover:bg-primary/15 shrink-0"
+              onClick={() =>
+                setOptions((prev) => ({
+                  ...prev,
+                  geometricShift: "subtle",
+                  antiDctGradient: true,
+                  antiOcrGrid: "subtle",
+                  colorJitter: true,
+                  deepBinaryStrip: true,
+                }))
+              }
+            >
+              Ativar Pro
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-border/50">
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Shift geométrico (pHash)</Label>
+              <select
+                value={options.geometricShift ?? "off"}
+                onChange={(e) =>
+                  setOptions((prev) => ({ ...prev, geometricShift: e.target.value as GeometricShiftLevel }))
+                }
+                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="off">Desligado</option>
+                <option value="subtle">Sutil (0.5° + zoom)</option>
+                <option value="medium">Médio (1.1° + crop)</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-[11px] text-muted-foreground">Malha Anti-OCR</Label>
+              <select
+                value={options.antiOcrGrid ?? "off"}
+                onChange={(e) =>
+                  setOptions((prev) => ({ ...prev, antiOcrGrid: e.target.value as AntiOcrGridLevel }))
+                }
+                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs"
+              >
+                <option value="off">Desligado</option>
+                <option value="subtle">Sutil (3% opacidade)</option>
+                <option value="strong">Forte (5.5% opacidade)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 text-xs">
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-[11px] text-foreground/90">Gradiente assimétrico Anti-DCT</span>
+              <Switch
+                checked={!!options.antiDctGradient}
+                onCheckedChange={(antiDctGradient) => setOptions((prev) => ({ ...prev, antiDctGradient }))}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-[11px] text-foreground/90">Variação sutil de brilho / contraste / saturação</span>
+              <Switch
+                checked={!!options.colorJitter}
+                onCheckedChange={(colorJitter) => setOptions((prev) => ({ ...prev, colorJitter }))}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-[11px] text-foreground/90">Strip binário profundo (EXIF + ICC + C2PA)</span>
+              <Switch
+                checked={options.deepBinaryStrip !== false}
+                onCheckedChange={(deepBinaryStrip) => setOptions((prev) => ({ ...prev, deepBinaryStrip }))}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="text-[11px] text-muted-foreground">Espelhar horizontal (só artes sem texto)</span>
+              <Switch
+                checked={!!options.flipHorizontal}
+                onCheckedChange={(flipHorizontal) => setOptions((prev) => ({ ...prev, flipHorizontal }))}
+              />
+            </label>
+          </div>
+        </div>
+
         {/* Seed */}
         <div className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/40 px-3.5 py-2.5">
           <div className="min-w-0">
@@ -483,7 +580,7 @@ export function CriativoImagePanel({
                     <span className="truncate font-medium text-foreground">{item.outputName}</span>
                     <span className="shrink-0 font-mono">
                       {item.modifiedRatio > 0 ? `${(item.modifiedRatio * 100).toFixed(1)}% px · ` : ""}
-                      {formatBytes(item.outSize)} · {item.durationMs}ms
+                      dHash {item.perceptualDistance}/64 · {formatBytes(item.outSize)}
                     </span>
                   </div>
 
