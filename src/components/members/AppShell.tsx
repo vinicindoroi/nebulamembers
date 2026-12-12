@@ -54,7 +54,7 @@ const navGroups: NavGroup[] = [
       { to: "/pixel-feeder", label: "Pixel Feeder", icon: Flame, badge: "BETA" },
       { to: "/gurufucker", label: "Gurufucker", icon: Zap, badge: "BETA" },
       { to: "/mailmkt", label: "MailMKT", icon: Mail, badge: "BETA" },
-      { to: "/criativo", label: "Criativo", icon: Wand2, badge: "BETA" },
+      { to: "/criativo", label: "BlindAds", icon: Wand2, badge: "BETA" },
       { to: "/transcript", label: "Transcrição", icon: Mic },
     ],
   },

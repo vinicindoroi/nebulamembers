@@ -44,7 +44,7 @@ export function CriativoView() {
       <PageHeader
         icon={Wand2}
         eyebrow="CRIATIVOS & CAMUFLAGEM"
-        title="Criativo"
+        title="BlindAds"
         badge={<BetaBadge />}
         subtitle="Uniqueize imagens, vídeos, áudios, copys e metadados direto no navegador para evitar detecção de duplicata em Meta, TikTok e Google Ads."
         actions={
