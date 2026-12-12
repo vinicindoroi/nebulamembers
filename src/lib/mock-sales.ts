@@ -2,7 +2,7 @@ import { format } from "date-fns";
 import { dailySeries, previousTotals, previousWindow, summarizeDeclines, summarizeSales, windowStartUnix, type DayPoint, type PeriodTotals, type Decline, type DeclineSummary, type Sale, type SalesSummary, type SalesWindow } from "./stripe-sales";
 
 // Deterministic fake sales for the dev-only "</>" toggle on the dashboard.
-// Same date always yields the same sales, so the globe and the history agree.
+// One shared rolling demo dataset keeps the globe and history consistent.
 
 const COUNTRIES = ["BR", "US", "PT", "MX", "AR", "ES", "GB", "AU", "CA", "DE"];
 const CAMPAIGNS = [
@@ -12,7 +12,7 @@ const CAMPAIGNS = [
   "advantage-plus",
   "teste-criativo-03",
 ];
-const PRICES = [9700, 14700, 19700, 29700, 49700];
+const DEMO_TICKET = 2100; // US$21, in cents.
 
 function seed(str: string): number {
   let h = 2166136261;
@@ -23,20 +23,25 @@ function seed(str: string): number {
   return h >>> 0;
 }
 
-export function mockSalesForRange(fromUnix: number, toUnix: number): Sale[] {
+export function mockSalesForRange(fromUnix: number, toUnix: number, nowUnix = Math.floor(Date.now() / 1000)): Sale[] {
   const sales: Sale[] = [];
   const DAY = 86400;
+  const today = Math.floor(nowUnix / DAY) * DAY;
   for (let t = fromUnix - (fromUnix % DAY); t <= toUnix; t += DAY) {
-    const date = format(new Date(t * 1000), "yyyy-MM-dd");
-    const n = 2 + (seed(date) % 9);
+    const date = new Date(t * 1000).toISOString().slice(0, 10);
+    // A recent lift: rolling 7d stays US$20–25k, 30d US$40–50k.
+    const n = t >= today - 6 * DAY ? 160 : 47;
     for (let i = 0; i < n; i++) {
       const si = seed(`${date}#${i}`);
+      const slot = Math.floor(DAY / n);
+      const created = t + i * slot + (si % slot);
+      if (created < fromUnix || created > toUnix || created > nowUnix) continue;
       sales.push({
-        amount: PRICES[si % PRICES.length]!,
+        amount: DEMO_TICKET,
         currency: "usd",
         country: COUNTRIES[si % COUNTRIES.length]!,
         campaign: si % 4 === 0 ? null : CAMPAIGNS[si % CAMPAIGNS.length]!,
-        created: t + (si % 86000),
+        created,
       });
     }
   }
