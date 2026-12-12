@@ -27,6 +27,7 @@ export interface ProcessedImageResult {
   durationMs: number;
   originalUrl: string;
   previewUrl: string;
+  diffUrl?: string;
   blob: Blob;
 }
 
@@ -111,6 +112,7 @@ export async function uniqueizeImageFile(
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(decoded.source, 0, 0, outWidth, outHeight);
+    const baselineSnapshot = ctx.getImageData(0, 0, outWidth, outHeight).data;
 
     if (coverFile) {
       const cover = await loadImageSource(coverFile);
@@ -150,6 +152,40 @@ export async function uniqueizeImageFile(
       }
     }
 
+    // Build 25x amplified difference map so subtle noise & micro-pixels can be visually inspected
+    let diffUrl: string | undefined;
+    try {
+      const finalData = ctx.getImageData(0, 0, outWidth, outHeight).data;
+      const diffCanvas = document.createElement("canvas");
+      diffCanvas.width = outWidth;
+      diffCanvas.height = outHeight;
+      const dCtx = diffCanvas.getContext("2d");
+      if (dCtx) {
+        const diffImg = dCtx.createImageData(outWidth, outHeight);
+        const dst = diffImg.data;
+        for (let i = 0; i < finalData.length; i += 4) {
+          const dr = Math.abs(finalData[i] - baselineSnapshot[i]);
+          const dg = Math.abs(finalData[i + 1] - baselineSnapshot[i + 1]);
+          const db = Math.abs(finalData[i + 2] - baselineSnapshot[i + 2]);
+          if (dr === 0 && dg === 0 && db === 0) {
+            dst[i] = 8;
+            dst[i + 1] = 12;
+            dst[i + 2] = 16;
+          } else {
+            dst[i] = Math.min(255, dr * 25 + 24);
+            dst[i + 1] = Math.min(255, dg * 25 + 24);
+            dst[i + 2] = Math.min(255, db * 25 + 24);
+          }
+          dst[i + 3] = 255;
+        }
+        dCtx.putImageData(diffImg, 0, 0);
+        const diffBlob = await canvasToBlob(diffCanvas, "image/png");
+        diffUrl = URL.createObjectURL(diffBlob);
+      }
+    } catch {
+      diffUrl = undefined;
+    }
+
     const mimeType = imageMimeFromFilename(file.name);
     const blob = await canvasToBlob(canvas, mimeType, 0.95);
     const outHash = await sha256Hex(blob);
@@ -172,6 +208,7 @@ export async function uniqueizeImageFile(
       durationMs: Math.round(performance.now() - start),
       originalUrl: URL.createObjectURL(file),
       previewUrl: URL.createObjectURL(blob),
+      diffUrl,
       blob,
     };
   } finally {

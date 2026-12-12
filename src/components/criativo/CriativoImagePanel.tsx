@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   Download,
+  Eye,
   Image as ImageIcon,
   Layers,
   Loader2,
@@ -42,6 +43,9 @@ export function CriativoImagePanel({
   const [files, setFiles] = useState<File[]>([]);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [options, setOptions] = useState<ImageUniqueizeOptions>(DEFAULT_IMAGE_OPTIONS);
+  const [pixelCountRaw, setPixelCountRaw] = useState("24");
+  const [pixelSizeRaw, setPixelSizeRaw] = useState("0.6");
+  const [showDiff, setShowDiff] = useState(false);
   const [useFixedSeed, setUseFixedSeed] = useState(false);
   const [seedInput, setSeedInput] = useState("2026");
   const [processing, setProcessing] = useState(false);
@@ -58,6 +62,7 @@ export function CriativoImagePanel({
       for (const r of resultsRef.current) {
         URL.revokeObjectURL(r.originalUrl);
         URL.revokeObjectURL(r.previewUrl);
+        if (r.diffUrl) URL.revokeObjectURL(r.diffUrl);
       }
     };
   }, []);
@@ -66,6 +71,7 @@ export function CriativoImagePanel({
     for (const r of results) {
       URL.revokeObjectURL(r.originalUrl);
       URL.revokeObjectURL(r.previewUrl);
+      if (r.diffUrl) URL.revokeObjectURL(r.diffUrl);
     }
     setResults([]);
   };
@@ -173,33 +179,46 @@ export function CriativoImagePanel({
                 <div className="space-y-1">
                   <Label className="text-[11px] text-muted-foreground">Quantidade</Label>
                   <Input
-                    type="number"
-                    min={1}
-                    max={500}
-                    value={options.pixelCount}
-                    onChange={(e) =>
-                      setOptions((prev) => ({
-                        ...prev,
-                        pixelCount: Math.max(1, Math.min(500, Number(e.target.value) || 24)),
-                      }))
-                    }
+                    type="text"
+                    inputMode="numeric"
+                    value={pixelCountRaw}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setPixelCountRaw(raw);
+                      const parsed = parseInt(raw, 10);
+                      if (Number.isFinite(parsed) && parsed >= 1) {
+                        setOptions((prev) => ({ ...prev, pixelCount: Math.min(500, parsed) }));
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseInt(pixelCountRaw, 10);
+                      const safe = Number.isFinite(parsed) ? Math.max(1, Math.min(500, parsed)) : 24;
+                      setPixelCountRaw(String(safe));
+                      setOptions((prev) => ({ ...prev, pixelCount: safe }));
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[11px] text-muted-foreground">Tamanho (px)</Label>
                   <Input
-                    type="number"
-                    min={0.2}
-                    max={6}
-                    step={0.1}
-                    value={options.pixelSize}
-                    onChange={(e) =>
-                      setOptions((prev) => ({
-                        ...prev,
-                        pixelSize: Math.max(0.2, Math.min(6, Number(e.target.value) || 0.6)),
-                      }))
-                    }
+                    type="text"
+                    inputMode="decimal"
+                    value={pixelSizeRaw}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setPixelSizeRaw(raw);
+                      const parsed = Number(raw.replace(",", "."));
+                      if (Number.isFinite(parsed) && parsed >= 0.2) {
+                        setOptions((prev) => ({ ...prev, pixelSize: Math.min(6, parsed) }));
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = Number(pixelSizeRaw.replace(",", "."));
+                      const safe = Number.isFinite(parsed) ? Math.max(0.2, Math.min(6, parsed)) : 0.6;
+                      setPixelSizeRaw(String(safe));
+                      setOptions((prev) => ({ ...prev, pixelSize: safe }));
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -408,7 +427,16 @@ export function CriativoImagePanel({
                   Todos com EXIF removido e assinatura SHA-256 diferente
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant={showDiff ? "secondary" : "outline"}
+                  size="sm"
+                  className={`h-8 text-xs gap-1.5 ${showDiff ? "border-primary/50 text-primary" : ""}`}
+                  onClick={() => setShowDiff((v) => !v)}
+                >
+                  <Eye className="h-3.5 w-3.5" /> {showDiff ? "Vendo Diff ×25" : "Ver Mapa Diff ×25"}
+                </Button>
                 <Button type="button" variant="outline" size="sm" className="h-8 text-xs gap-1.5" onClick={handleProcess}>
                   <RefreshCw className="h-3.5 w-3.5" /> Nova variação
                 </Button>
@@ -441,10 +469,10 @@ export function CriativoImagePanel({
                     </div>
                     <div className="space-y-1">
                       <span className="block text-[10px] font-semibold uppercase tracking-wider text-primary">
-                        Único · {item.outWidth}×{item.outHeight}
+                        {showDiff && item.diffUrl ? "Mapa Diff ×25 (Ruído + Pixels)" : `Único · ${item.outWidth}×${item.outHeight}`}
                       </span>
                       <img
-                        src={item.previewUrl}
+                        src={showDiff && item.diffUrl ? item.diffUrl : item.previewUrl}
                         alt={item.outputName}
                         className="w-full h-32 object-cover rounded-lg border border-primary/40 bg-black/40"
                       />
