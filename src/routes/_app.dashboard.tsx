@@ -283,7 +283,7 @@ function Dashboard() {
           }`}
         >
           {"</>"}
-          {mockSales && <span className="font-sans text-xs uppercase tracking-wide">fictício</span>}
+          {mockSales && <span className="font-sans text-xs uppercase tracking-wide">devmode</span>}
         </button>,
         document.body,
       )}
