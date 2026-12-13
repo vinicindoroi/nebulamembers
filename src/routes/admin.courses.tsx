@@ -155,6 +155,8 @@ function CourseModal({ initial, cats, offers, onClose, onSaved }: { initial: Par
   const [noGradient, setNoGradient] = useState(
     initial.id ? !(initial.gradient_from && initial.gradient_to) : false,
   );
+  const initialBanner = (initial as { banner_url?: string | null }).banner_url ?? "";
+  const [bannerUrl, setBannerUrl] = useState(initialBanner);
   const [saving, setSaving] = useState(false);
   const accessOptions = [...plans].sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
   const planOptions = accessOptions.map((p) => ({ slug: p.slug, name: p.name, level: p.level ?? 0 }));
@@ -186,6 +188,8 @@ function CourseModal({ initial, cats, offers, onClose, onSaved }: { initial: Par
     const minLevel = selected.length > 0 ? Math.min(...selected.map((s) => planOptions.find((o) => o.slug === s)?.level ?? 0)) : 0;
     const minPlan = planOptions.find((o) => o.level === minLevel);
     const payload: any = { ...f, category_id: f.category_id || null, offer_id: f.offer_id || null, access_level: minPlan?.slug ?? "free", access_levels: selected, is_premium: minLevel > 0, gradient_from: noGradient ? null : f.gradient_from, gradient_to: noGradient ? null : f.gradient_to };
+    // Only sent when changed, so saving still works before the banner_url migration runs.
+    if (bannerUrl.trim() !== initialBanner) payload.banner_url = bannerUrl.trim() || null;
     const { error } = initial.id
       ? await supabase.from("courses").update(payload).eq("id", initial.id)
       : await supabase.from("courses").insert(payload);
@@ -307,6 +311,33 @@ function CourseModal({ initial, cats, offers, onClose, onSaved }: { initial: Par
                 <span>Mobile: <span className="text-foreground">750 × 422 px</span> (16:9, 2x)</span>
                 <span>Máx. 1 MB · JPG ou WebP</span>
               </div>
+            </Field>
+
+            <Field label="Imagem larga do banner (opcional)" icon={ImageIcon}>
+              <input
+                value={bannerUrl}
+                onChange={(e) => setBannerUrl(e.target.value)}
+                placeholder="https://..."
+                className="modal-inp"
+              />
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                <span>Usada no destaque do catálogo e no topo do curso. Sem ela, usa a capa.</span>
+                <span>Recomendado: <span className="text-foreground">2400 × 1000 px</span> (12:5), assunto à direita</span>
+                <span>Máx. 1,5 MB · JPG ou WebP</span>
+              </div>
+              {bannerUrl.trim() && (
+                <div className="relative mt-3 aspect-[12/5] overflow-hidden rounded-xl border border-border bg-muted/20">
+                  <img
+                    src={bannerUrl.trim()}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover"
+                    onError={(e) => ((e.target as HTMLImageElement).style.opacity = "0.15")}
+                    onLoad={(e) => ((e.target as HTMLImageElement).style.opacity = "1")}
+                  />
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-black/70 to-transparent" />
+                  <span className="absolute bottom-2 left-3 text-[11px] text-white/80">Texto do banner fica deste lado</span>
+                </div>
+              )}
             </Field>
 
             <Field label="Cores do degradê" icon={Palette}>

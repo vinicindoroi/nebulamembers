@@ -68,6 +68,7 @@ type Module = {
   access_level: string | null;
   access_levels: string[] | null;
   cover_url: string | null;
+  banner_url?: string | null;
   title_visible?: boolean | null;
 };
 
@@ -308,7 +309,7 @@ function CourseDetail() {
         <>
           <section className="cd-hero" data-art={!titleVisible || undefined}>
             <div className="nfx-bill-bg" data-active aria-hidden>
-              {course.cover_url ? <img src={course.cover_url} alt="" /> : <span className="nfx-bill-fallback" />}
+              {course.banner_url || course.cover_url ? <img src={(course.banner_url || course.cover_url)!} alt="" /> : <span className="nfx-bill-fallback" />}
             </div>
             <div className="nfx-bill-shade" aria-hidden />
             <Link to="/courses" className="cd-back"><ArrowLeft className="h-4 w-4" /> Cursos</Link>

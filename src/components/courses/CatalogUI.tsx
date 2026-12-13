@@ -102,7 +102,7 @@ export function Billboard({
     >
       {courses.map((x, i) => (
         <div key={x.id} className="nfx-bill-bg" data-active={i === index || undefined} aria-hidden>
-          {x.cover_url ? <img src={x.cover_url} alt="" /> : <span className="nfx-bill-fallback" />}
+          {x.banner_url || x.cover_url ? <img src={(x.banner_url || x.cover_url)!} alt="" /> : <span className="nfx-bill-fallback" />}
         </div>
       ))}
       <div className="nfx-bill-shade" aria-hidden />

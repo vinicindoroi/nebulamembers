@@ -14,6 +14,8 @@ export type CourseWithProgress = CourseSummary & {
   description: string | null;
   tag: string | null;
   cover_url: string | null;
+  /** Wide billboard image; falls back to cover_url. */
+  banner_url: string | null;
   gradient_from: string | null;
   gradient_to: string | null;
   title_visible: boolean;
@@ -64,6 +66,7 @@ export function useCourses() {
           description: c.description,
           tag: c.tag,
           cover_url: c.cover_url ?? null,
+          banner_url: (c as { banner_url?: string | null }).banner_url || null,
           gradient_from: c.gradient_from ?? null,
           gradient_to: c.gradient_to ?? null,
           title_visible: (c as { title_visible?: boolean | null }).title_visible !== false,
