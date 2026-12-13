@@ -203,11 +203,16 @@ export function AppShell() {
   };
 
   const isFunnelsPage = path === '/funnels' || path.startsWith('/funnels/');
+  // A lesson is open when the course page carries ?aula= (written when a lesson is opened).
+  const lessonOpen = useRouterState({
+    select: (s) => s.location.pathname.startsWith('/courses/') && !!(s.location.search as Record<string, unknown>)?.aula,
+  });
+  const wantsCollapse = isFunnelsPage || lessonOpen;
   const preCollapsedRef = useRef<boolean | null>(null);
 
-  // Auto-collapse on funnels page, restore when leaving
+  // Auto-collapse on funnels page and while a lesson plays, restore when leaving
   useEffect(() => {
-    if (isFunnelsPage) {
+    if (wantsCollapse) {
       if (!collapsed) {
         preCollapsedRef.current = collapsed;
         setCollapsed(true);
@@ -218,10 +223,11 @@ export function AppShell() {
         preCollapsedRef.current = null;
       }
     }
-  }, [isFunnelsPage]);
+  }, [wantsCollapse]);
 
-  // Persist collapsed state
+  // Persist collapsed state (not the temporary auto-collapse, so a reload keeps the user's choice)
   useEffect(() => {
+    if (preCollapsedRef.current !== null) return;
     localStorage.setItem("sidebar_collapsed", String(collapsed));
   }, [collapsed]);
 
