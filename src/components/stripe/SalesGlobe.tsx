@@ -419,18 +419,18 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
           </div>
         )}
         {hovered?.country && (
-          <div ref={popupRef} role="tooltip" className="pointer-events-none absolute left-2 top-2 z-30 w-56 max-w-[calc(100%-16px)] rounded-lg border border-primary/25 bg-popover/95 p-3.5 text-popover-foreground shadow-xl backdrop-blur-xl">
-            <div className="flex items-center gap-2.5">
-              <Flag code={hovered.country} size="md" />
+          <div ref={popupRef} role="tooltip" className="globe-hover-card pointer-events-none absolute left-2 top-2 z-30 w-60 max-w-[calc(100%-16px)]">
+            <div className="flex items-center gap-3">
+              <Flag code={hovered.country} size="lg" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold break-words">{countryName(hovered.country)}</p>
-                <p className="text-xs text-muted-foreground">{windowLabel(period)}</p>
+                <p className="text-[0.95rem] font-bold break-words leading-tight">{countryName(hovered.country)}</p>
+                <p className="text-xs text-white/50">{windowLabel(period)}</p>
               </div>
             </div>
-            <div className="mt-3 border-t border-border pt-2.5">
-              <p className="text-xs text-muted-foreground">Faturamento</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-primary">{money(hovered.revenue ?? 0, currency)}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{hovered.orders ?? 0} {(hovered.orders ?? 0) === 1 ? "venda" : "vendas"}</p>
+            <div className="mt-3 pt-3" style={{ borderTop: "1px solid rgb(255 255 255 / .08)" }}>
+              <p className="text-[0.65rem] uppercase tracking-widest text-white/40 font-medium">Faturamento</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-primary drop-shadow-[0_0_12px_var(--primary)]">{money(hovered.revenue ?? 0, currency)}</p>
+              <p className="mt-1 text-xs text-white/45">{hovered.orders ?? 0} {(hovered.orders ?? 0) === 1 ? "venda" : "vendas"}</p>
             </div>
           </div>
         )}
