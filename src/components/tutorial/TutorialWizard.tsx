@@ -5,12 +5,12 @@ import {
   ChevronLeft,
   LayoutDashboard,
   GraduationCap,
-  Users,
   Orbit,
-  Bookmark,
-  MessageSquare,
-  StickyNote,
+  Package,
+  CalendarClock,
+  Trello,
   GitBranch,
+  Activity,
   Search,
 } from "lucide-react";
 
@@ -46,13 +46,13 @@ const STEPS: TutorialStep[] = [
   {
     id: "welcome",
     title: "Bem-vindo à plataforma",
-    description: "Sua área exclusiva de aprendizado e comunidade.",
+    description: "Sua área exclusiva de aprendizado e ferramentas.",
     icon: Orbit,
     accentColor: "bg-primary/10 text-primary",
     content: (
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          Aqui você encontra cursos, comunidade, fórum e ferramentas para acelerar seu aprendizado. Vamos te mostrar como navegar.
+          Aqui você encontra os cursos, os materiais de oferta, as calls com o mentor e ferramentas para rodar sua operação. Vamos te mostrar como navegar.
         </p>
         <div className="grid grid-cols-3 gap-2">
           <div className="p-3 rounded-xl bg-primary/[0.08] border border-primary/20 text-center">
@@ -60,12 +60,12 @@ const STEPS: TutorialStep[] = [
             <div className="text-[10px] text-muted-foreground">Cursos</div>
           </div>
           <div className="p-3 rounded-xl bg-cyan-500/[0.08] border border-cyan-500/20 text-center">
-            <Users className="h-5 w-5 mx-auto text-cyan-400 mb-1" />
-            <div className="text-[10px] text-muted-foreground">Comunidade</div>
+            <Package className="h-5 w-5 mx-auto text-cyan-400 mb-1" />
+            <div className="text-[10px] text-muted-foreground">Ofertas</div>
           </div>
           <div className="p-3 rounded-xl bg-amber-500/[0.08] border border-amber-500/20 text-center">
-            <StickyNote className="h-5 w-5 mx-auto text-amber-400 mb-1" />
-            <div className="text-[10px] text-muted-foreground">Notas</div>
+            <CalendarClock className="h-5 w-5 mx-auto text-amber-400 mb-1" />
+            <div className="text-[10px] text-muted-foreground">Agendamento</div>
           </div>
         </div>
       </div>
@@ -73,34 +73,34 @@ const STEPS: TutorialStep[] = [
   },
   {
     id: "sidebar",
-    title: "Barra lateral",
-    description: "Navegue entre as seções usando o menu à esquerda.",
+    title: "Navegação",
+    description: "No computador, use o menu à esquerda. No celular, a barra de baixo e o menu ☰.",
     icon: LayoutDashboard,
     accentColor: "bg-primary/10 text-primary",
     content: (
       <div className="space-y-2">
-        <FeatureRow icon={LayoutDashboard} label="Dashboard" desc="Visão geral do seu progresso e cursos" color="bg-primary/10 text-primary" />
-        <FeatureRow icon={GraduationCap} label="Cursos" desc="Acesse todos os cursos disponíveis" color="bg-emerald-500/10 text-emerald-400" />
-        <FeatureRow icon={Users} label="Comunidade" desc="Conecte-se com outros membros" color="bg-cyan-500/10 text-cyan-400" />
-        <FeatureRow icon={MessageSquare} label="Fórum" desc="Tire dúvidas e participe de discussões" color="bg-primary/10 text-primary" />
-        <FeatureRow icon={Bookmark} label="Salvos" desc="Aulas e conteúdos que você salvou" color="bg-pink-500/10 text-pink-400" />
+        <FeatureRow icon={LayoutDashboard} label="Dashboard" desc="Suas vendas, o globo e o progresso nos cursos" color="bg-primary/10 text-primary" />
+        <FeatureRow icon={GraduationCap} label="Cursos" desc="Todas as aulas, com o ponto onde você parou" color="bg-emerald-500/10 text-emerald-400" />
+        <FeatureRow icon={Package} label="Ofertas" desc="Materiais do mentor e montador de oferta" color="bg-cyan-500/10 text-cyan-400" />
+        <FeatureRow icon={CalendarClock} label="Agendamento" desc="Marque sua call com o mentor" color="bg-amber-500/10 text-amber-400" />
+        <FeatureRow icon={Trello} label="Organização" desc="Tarefas, prioridades e finanças da operação" color="bg-pink-500/10 text-pink-400" />
       </div>
     ),
   },
   {
     id: "features",
-    title: "Funcionalidades extras",
-    description: "Ferramentas que vão te ajudar no dia a dia.",
+    title: "Ferramentas",
+    description: "O que te ajuda no dia a dia da operação.",
     icon: Search,
     accentColor: "bg-amber-500/10 text-amber-400",
     content: (
       <div className="space-y-2">
-        <FeatureRow icon={StickyNote} label="Notas" desc="Anote insights durante as aulas" color="bg-amber-500/10 text-amber-400" />
-        <FeatureRow icon={GitBranch} label="Funis" desc="Visualize e crie funis de venda" color="bg-primary/10 text-primary" />
-        <FeatureRow icon={Search} label="Busca rápida" desc="Use a barra de busca no topo para encontrar qualquer conteúdo" color="bg-muted text-muted-foreground" />
+        <FeatureRow icon={GitBranch} label="Funis" desc="Desenhe e organize seus funis de venda" color="bg-primary/10 text-primary" />
+        <FeatureRow icon={Activity} label="Funnel Tracker" desc="Veja em que etapa do funil as pessoas param" color="bg-emerald-500/10 text-emerald-400" />
+        <FeatureRow icon={Search} label="Busca rápida" desc="Use a busca no topo para achar qualquer aula ou aba" color="bg-muted text-muted-foreground" />
         <div className="mt-3 p-3 rounded-xl bg-primary/[0.06] border border-primary/20">
           <p className="text-xs text-muted-foreground">
-            <span className="text-primary font-medium">Dica:</span> Você pode recolher a sidebar clicando na seta para ter mais espaço de tela.
+            <span className="text-primary font-medium">Dica:</span> no computador, recolha o menu lateral pela seta para ganhar espaço, ou use "Manter aberto" para fixá-lo.
           </p>
         </div>
       </div>

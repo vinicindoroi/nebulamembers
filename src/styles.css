@@ -3869,7 +3869,8 @@
 @media (max-width: 767px) {
   .nfx-bill { height: clamp(28rem, 78vh, 40rem); }
   .nfx-bill-body { padding-bottom: 6.5rem; }
-  .nfx-dots { bottom: 6.5rem; }
+  /* Below the buttons, not beside them: on phones the CTA row spans the width. */
+  .nfx-dots { bottom: 4.85rem; }
   .nfx-bill-progress { display: none; }
   .nfx-btn { height: 2.75rem; padding: 0 1.2rem; font-size: 0.9375rem; }
   .nfx-rows[data-under-bill] { margin-top: -4rem; }
@@ -4345,4 +4346,16 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .nb-stagger > * { animation: none; }
+}
+
+/* Copy that only makes sense with a mouse vs. a finger */
+.only-touch { display: none; }
+@media (hover: none) {
+  .only-hover { display: none; }
+  .only-touch { display: inline; }
+}
+
+/* Phones: period pills share one row, so tighten them before a label spills out */
+@media (max-width: 420px) {
+  .cmd-period-btn { min-width: 0; padding: 0.4rem 0.3rem; font-size: 11px; }
 }

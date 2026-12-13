@@ -342,7 +342,7 @@ function ProfilePage() {
             </div>
           </div>
           <div className="p-4 grid grid-cols-3 gap-2 nb-stagger">
-            {achievements.map((a) => {
+            {achievements.map((a, idx) => {
               const cfg = ACHIEVEMENT_ICONS[a.id] || {
                 icon: Award,
                 color: "text-amber-400",
@@ -353,6 +353,10 @@ function ProfilePage() {
                 unlockedBg: "bg-amber-500/[0.02] hover:bg-amber-500/[0.04]",
               };
               const Icon = cfg.icon;
+              // Grid is always 3 columns: anchor edge tooltips to their edge so they never leave the screen.
+              const col = idx % 3;
+              const tipPos = col === 0 ? "left-0" : col === 2 ? "right-0" : "left-1/2 -translate-x-1/2";
+              const arrowPos = col === 0 ? "left-6" : col === 2 ? "right-6" : "left-1/2 -translate-x-1/2";
 
               return (
                 <div
@@ -378,7 +382,7 @@ function ProfilePage() {
                   <div className="text-[10px] text-muted-foreground leading-tight truncate w-full">{a.title}</div>
 
                   {/* Premium pure CSS Tooltip */}
-                  <div className="achievement-tooltip pointer-events-none absolute bottom-full left-1/2 z-50 mb-2.5 w-48 -translate-x-1/2 scale-95 rounded-xl border border-border bg-black/95 p-2.5 text-center opacity-0 shadow-2xl backdrop-blur-md transition-all duration-200 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100">
+                  <div className={`achievement-tooltip pointer-events-none absolute bottom-full ${tipPos} z-50 mb-2.5 w-48 scale-95 rounded-xl border border-border bg-black/95 p-2.5 text-center opacity-0 shadow-2xl backdrop-blur-md transition-all duration-200 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100`}>
                     <p className={`font-bold text-[11px] mb-0.5 ${a.unlocked ? cfg.color : "text-muted-foreground"}`}>{a.title}</p>
                     <p className="text-[9px] text-muted-foreground/80 leading-relaxed mb-1">{a.description}</p>
                     {a.unlocked ? (
@@ -390,7 +394,7 @@ function ProfilePage() {
                         Bloqueado · {a.progress ?? 0}%
                       </span>
                     )}
-                    <div className="absolute top-full left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1 bg-black/95 border-r border-b border-border rotate-45" />
+                    <div className={`absolute top-full ${arrowPos} h-2 w-2 -translate-y-1 bg-black/95 border-r border-b border-border rotate-45`} />
                   </div>
                 </div>
               );

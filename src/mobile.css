@@ -206,15 +206,6 @@ body {
 }
 
 @media (max-width: 767px) {
-  .achievement-tooltip {
-    left: 0;
-    transform: none;
-    translate: 0;
-  }
-  .group:nth-child(3n) > .achievement-tooltip {
-    left: auto;
-    right: 0;
-  }
   .funnel-studio [data-element-item] {
     min-height: 44px;
   }

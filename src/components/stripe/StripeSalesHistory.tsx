@@ -423,7 +423,7 @@ function TopList({ icon: Icon, title, rows, total, cur, label, empty, action }: 
                 <div className="flex-1 h-1 rounded-full bg-muted/60 overflow-hidden">
                   <div className="cmd-rank-fill h-full rounded-full" style={{ width: `${total ? Math.max(2, (r.revenue / total) * 100) : 0}%`, animationDelay: `${150 + i * 80}ms` }} />
                 </div>
-                <span className="text-xs text-muted-foreground tabular-nums w-14 text-right">
+                <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums min-w-14 text-right">
                   {r.orders} {r.orders === 1 ? "venda" : "vendas"}
                 </span>
               </div>

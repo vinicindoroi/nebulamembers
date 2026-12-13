@@ -114,7 +114,7 @@ function Kpi({ icon: Icon, label, value, tone, spark, delay, hint, delta }: { ic
         {delta}
       </div>
       <div className="mt-2 flex items-end justify-between gap-2 min-w-0">
-        <span className={`text-xl font-semibold tabular-nums tracking-tight truncate ${tone === "good" ? "text-primary" : tone === "bad" ? "text-destructive" : ""}`}>{value}</span>
+        <span className={`text-[clamp(1rem,4.4vw,1.25rem)] font-semibold tabular-nums tracking-tight truncate ${tone === "good" ? "text-primary" : tone === "bad" ? "text-destructive" : ""}`}>{value}</span>
         {spark && <Sparkline data={spark} />}
       </div>
     </div>
@@ -133,7 +133,10 @@ function CountryDock({ rows, total, cur, target, pinned, onHover, onPin }: { row
         {pinned ? (
           <button type="button" onClick={() => onPin(null)} className="text-xs text-muted-foreground hover:text-foreground">Soltar globo ✕</button>
         ) : (
-          <span className="text-xs text-muted-foreground">Passe o mouse para ver no globo</span>
+          <span className="text-xs text-muted-foreground">
+            <span className="only-hover">Passe o mouse para ver no globo</span>
+            <span className="only-touch">Toque para ver no globo</span>
+          </span>
         )}
       </div>
       {rows.length === 0 ? (

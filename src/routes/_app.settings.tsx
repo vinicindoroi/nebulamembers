@@ -194,6 +194,7 @@ function SettingsPage() {
                       <button
                         key={id}
                         onClick={() => setTheme(id)}
+                        aria-pressed={theme === id}
                         className={`text-xs px-3 py-1.5 rounded-lg transition ${theme === id ? "bg-primary/15 text-primary border border-primary/20" : "text-muted-foreground hover:text-foreground"}`}
                       >
                         {label}
@@ -353,15 +354,15 @@ function SettingRow({
   icon: Icon, title, desc, children,
 }: { icon: any; title: string; desc: string; children?: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0 group">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0 group">
       <div className="h-9 w-9 rounded-xl bg-muted/40 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
         <Icon className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
       </div>
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-[9rem]">
         <div className="text-sm font-medium">{title}</div>
-        <div className="text-xs text-muted-foreground truncate">{desc}</div>
+        <div className="text-xs text-muted-foreground line-clamp-2">{desc}</div>
       </div>
-      {children}
+      {children && <div className="ml-auto shrink-0">{children}</div>}
     </div>
   );
 }
