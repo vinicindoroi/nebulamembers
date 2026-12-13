@@ -264,7 +264,7 @@ export function MailMktView() {
       />
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/30 p-1 border border-border/50">
+      <div role="group" aria-label="Seções do MailMKT" className="flex items-center gap-1 overflow-x-auto no-scrollbar sm:flex-wrap rounded-xl bg-muted/30 p-1 border border-border/50">
         {(
           [
             { id: "overview", label: "Visão geral", icon: LayoutDashboard },
@@ -280,8 +280,9 @@ export function MailMktView() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={isCurrent}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-all duration-200 ${
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-all duration-200 ${
                 isCurrent
                   ? "bg-background text-foreground shadow-sm border border-border/60"
                   : "text-muted-foreground hover:text-foreground"

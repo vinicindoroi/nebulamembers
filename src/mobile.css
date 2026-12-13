@@ -187,10 +187,6 @@ body {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
   }
-  /* MailMKT: stack pill tabs and KPIs on mobile */
-  .mobile-route-content[data-route="/mailmkt"] .flex.flex-wrap.gap-1 {
-    justify-content: center;
-  }
   /* Profile: tighter hero stats on small screens */
   .mobile-route-content[data-route="/profile"] .grid.grid-cols-3 {
     gap: 8px;
