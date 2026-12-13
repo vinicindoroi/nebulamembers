@@ -139,7 +139,7 @@ function CountryDock({ rows, total, cur, target, pinned, onHover, onPin }: { row
       {rows.length === 0 ? (
         <p className="px-1 text-xs text-muted-foreground">Sem vendas no período.</p>
       ) : (
-        <ol className="space-y-0.5">
+        <ol className="space-y-1">
           {rows.slice(0, 5).map((r, i) => {
             const share = total ? (r.revenue / total) * 100 : 0;
             return (
@@ -151,17 +151,19 @@ function CountryDock({ rows, total, cur, target, pinned, onHover, onPin }: { row
                   onBlur={() => onHover(null)}
                   onClick={() => onPin(pinned === r.key ? null : r.key)}
                   aria-pressed={pinned === r.key}
-                  className={`cmd-row w-full text-left rounded-lg px-2 py-1.5 ${target === r.key ? "cmd-row-on" : ""}`}
+                  className={`cmd-row w-full text-left rounded-xl px-2.5 py-2 ${target === r.key ? "cmd-row-on" : ""}`}
                 >
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="w-3 text-xs tabular-nums text-muted-foreground">{i + 1}</span>
-                    <Flag code={r.key} />
-                    <span className="flex-1 truncate">{countryName(r.key)}</span>
-                    <span className="text-xs tabular-nums text-muted-foreground">{pct(share)}</span>
-                    <span className="min-w-[5.5rem] text-right tabular-nums">{money(r.revenue, cur)}</span>
-                    <Crosshair className={`h-3 w-3 shrink-0 transition ${pinned === r.key ? "text-primary opacity-100" : "opacity-0"}`} aria-hidden />
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <span className="w-4 text-[10px] tabular-nums text-muted-foreground/60 font-medium">{i + 1}</span>
+                    <Flag code={r.key} size="md" />
+                    <div className="flex-1 min-w-0">
+                      <span className="block truncate text-xs font-medium">{countryName(r.key)}</span>
+                      <span className="text-[10px] tabular-nums text-muted-foreground">{pct(share)}</span>
+                    </div>
+                    <span className="text-xs tabular-nums font-medium">{money(r.revenue, cur)}</span>
+                    <Crosshair className={`h-3 w-3 shrink-0 transition-all duration-200 ${pinned === r.key ? "text-primary opacity-100 scale-110" : "opacity-0 scale-90"}`} aria-hidden />
                   </div>
-                  <div className="mt-1 h-0.5 rounded-full bg-muted/50 overflow-hidden ml-[52px] mr-[20px]">
+                  <div className="mt-1.5 h-1 rounded-full bg-muted/30 overflow-hidden ml-[52px] mr-[20px]">
                     <div className="cmd-rank-fill h-full rounded-full" style={{ width: `${Math.max(2, share)}%`, animationDelay: `${200 + i * 90}ms` }} />
                   </div>
                 </button>
