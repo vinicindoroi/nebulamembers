@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Field, inputClass } from "@/components/admin/Modal";
 
 import { PageHeader } from "@/components/members/PageHeader";
+import { PageSkeleton } from "@/components/members/PageSkeleton";
 export const Route = createFileRoute("/_app/profile")({
   component: ProfilePage,
   head: () => ({ meta: [
@@ -104,7 +105,7 @@ function ProfilePage() {
   const { data: courses = [] } = useCourses();
   const { data: memberProgress } = useMemberProgress();
 
-  const { data: profile } = useQuery({
+  const { data: profile, isPending: profilePending } = useQuery({
     queryKey: ["profile", user?.id],
     enabled: !!user,
     queryFn: async () => {
@@ -192,6 +193,15 @@ function ProfilePage() {
   const totalCompletedLessons = courses.reduce((s, c) => s + c.completedLessons, 0);
   const achievements = memberProgress?.achievements ?? [];
   const earnedBadges = achievements.filter((a) => a.unlocked).length;
+
+  if (user && profilePending) {
+    return (
+      <div className="max-w-6xl mx-auto w-full" aria-busy="true">
+        <span className="sr-only">Carregando perfil...</span>
+        <PageSkeleton variant="form" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto w-full">

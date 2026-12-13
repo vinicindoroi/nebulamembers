@@ -191,6 +191,8 @@ function FunnelsPage() {
   const s = rangeReady ? data?.summary : undefined;
   const cmp = rangeReady ? data?.compare ?? undefined : undefined;
   const show = (v: string) => (rangeReady ? v : "—");
+  // First load: no report yet, so zeros would read as "no sales". Show placeholders instead.
+  const firstLoad = rangeReady && !data && isFetching;
   const steps = rangeReady ? (data?.steps ?? []) : [];
 
   const maxSessions = Math.max(1, steps[0]?.sessions ?? 1);
@@ -260,12 +262,12 @@ function FunnelsPage() {
 
         {/* KPIs */}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <Kpi label="Chegou" value={show(num(s?.arrived ?? 0, 0))} delta={<Delta current={s?.arrived ?? 0} previous={cmp?.arrived} />} />
-          <Kpi label="Pagou" value={show(num(s?.paid ?? 0, 0))} delta={<Delta current={s?.paid ?? 0} previous={cmp?.paid} />} accent />
-          <Kpi label="Faturamento" value={show(fmt(s?.revenue ?? 0))} delta={<Delta current={s?.revenue ?? 0} previous={cmp?.revenue} />} />
-          <Kpi label="Conversão geral" value={show(`${num(s?.convOverall ?? 0, 2)}%`)} delta={<Delta current={s?.convOverall ?? 0} previous={cmp?.convOverall} />} />
-          <Kpi label="Gerado → pago" value={show(`${num(s?.payRate ?? 0, 2)}%`)} delta={<Delta current={s?.payRate ?? 0} previous={cmp?.payRate} />} />
-          <Kpi label="Recusadas" value={show(num(s?.refused ?? 0, 0))} delta={<Delta current={s?.refused ?? 0} previous={cmp?.refused} lowerIsBetter />} />
+          <Kpi label="Chegou" value={show(num(s?.arrived ?? 0, 0))} delta={<Delta current={s?.arrived ?? 0} previous={cmp?.arrived} />} loading={firstLoad} />
+          <Kpi label="Pagou" value={show(num(s?.paid ?? 0, 0))} delta={<Delta current={s?.paid ?? 0} previous={cmp?.paid} />} accent loading={firstLoad} />
+          <Kpi label="Faturamento" value={show(fmt(s?.revenue ?? 0))} delta={<Delta current={s?.revenue ?? 0} previous={cmp?.revenue} />} loading={firstLoad} />
+          <Kpi label="Conversão geral" value={show(`${num(s?.convOverall ?? 0, 2)}%`)} delta={<Delta current={s?.convOverall ?? 0} previous={cmp?.convOverall} />} loading={firstLoad} />
+          <Kpi label="Gerado → pago" value={show(`${num(s?.payRate ?? 0, 2)}%`)} delta={<Delta current={s?.payRate ?? 0} previous={cmp?.payRate} />} loading={firstLoad} />
+          <Kpi label="Recusadas" value={show(num(s?.refused ?? 0, 0))} delta={<Delta current={s?.refused ?? 0} previous={cmp?.refused} lowerIsBetter />} loading={firstLoad} />
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -313,6 +315,15 @@ function FunnelsPage() {
                   <>
                 {!rangeReady ? (
                   <p className="nb-empty text-sm text-muted-foreground">{customError}</p>
+                ) : firstLoad ? (
+                  <div className="space-y-3" aria-hidden>
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="space-y-1.5">
+                        <div className="h-4 w-40 animate-pulse rounded bg-foreground/10" />
+                        <div className="h-2.5 animate-pulse rounded-full bg-foreground/[0.06]" style={{ width: `${100 - i * 18}%` }} />
+                      </div>
+                    ))}
+                  </div>
                 ) : steps.length === 0 && !isFetching ? (
                   <div className="nb-empty">
                     <p className="font-semibold">Nenhuma etapa configurada neste funil</p>
@@ -545,12 +556,16 @@ function FunnelPicker({
   );
 }
 
-function Kpi({ label, value, delta, accent }: { label: string; value: string; delta?: React.ReactNode; accent?: boolean }) {
+function Kpi({ label, value, delta, accent, loading }: { label: string; value: string; delta?: React.ReactNode; accent?: boolean; loading?: boolean }) {
   return (
-    <div className={cn("nb-tile", accent && "nb-tile-accent")}>
+    <div className={cn("nb-tile", accent && "nb-tile-accent")} aria-busy={loading || undefined}>
       <p className="nb-eyebrow">{label}</p>
-      <p className="mt-1.5 truncate text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
-      <div className="mt-1 h-4">{delta}</div>
+      {loading ? (
+        <div className="mt-2.5 h-6 w-20 animate-pulse rounded-md bg-foreground/10" />
+      ) : (
+        <p className="mt-1.5 truncate text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+      )}
+      <div className="mt-1 h-4">{loading ? null : delta}</div>
     </div>
   );
 }

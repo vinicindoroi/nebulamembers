@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock3,
   LayoutDashboard,
-  Loader2,
   Mail,
   Play,
   Plus,
@@ -52,6 +51,7 @@ import { MailResendPanel } from "./MailResendPanel";
 import { MailLogsPanel } from "./MailLogsPanel";
 import { MailPromptPanel } from "./MailPromptPanel";
 import { PageHeader } from "@/components/members/PageHeader";
+import { PageSkeleton } from "@/components/members/PageSkeleton";
 
 type SubTab = "overview" | "flows" | "deliveries" | "resend" | "prompt";
 
@@ -156,8 +156,9 @@ export function MailMktView() {
 
   if (stateQuery.isLoading) {
     return (
-      <div className="flex items-center justify-center py-20 text-sm text-muted-foreground gap-2">
-        <Loader2 className="h-4 w-4 animate-spin text-primary" /> Carregando MailMKT...
+      <div aria-busy="true">
+        <span className="sr-only">Carregando MailMKT...</span>
+        <PageSkeleton variant="dashboard" />
       </div>
     );
   }
