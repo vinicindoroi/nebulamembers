@@ -339,12 +339,12 @@ function SettingsPage() {
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-3xl border border-border bg-card">
-      <div className="px-5 py-4 border-b border-border">
+    <div className="rounded-2xl border border-border bg-card overflow-hidden">
+      <div className="px-5 py-4 border-b border-border/60 bg-muted/20">
         <h3 className="text-sm font-semibold">{title}</h3>
         {description && <p className="text-xs text-muted-foreground mt-0.5">{description}</p>}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-5 space-y-1">{children}</div>
     </div>
   );
 }
@@ -353,9 +353,9 @@ function SettingRow({
   icon: Icon, title, desc, children,
 }: { icon: any; title: string; desc: string; children?: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-      <div className="h-9 w-9 rounded-lg bg-card border border-border flex items-center justify-center shrink-0">
-        <Icon className="h-4 w-4 text-muted-foreground" />
+    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0 group">
+      <div className="h-9 w-9 rounded-xl bg-muted/40 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
+        <Icon className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium">{title}</div>
@@ -370,11 +370,11 @@ function Toggle({ on, onChange }: { on: boolean; onChange: () => void }) {
   return (
     <button
       onClick={onChange}
-      className={`h-6 w-11 rounded-full transition relative shrink-0 ${on ? "gradient-primary" : "bg-white/10"}`}
+      className={`h-6 w-11 rounded-full transition-all duration-200 relative shrink-0 ${on ? "gradient-primary shadow-[0_2px_8px_oklch(0.65_0.22_290/0.4)]" : "bg-white/10"}`}
       aria-pressed={on}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-5" : "left-0.5"}`}
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all duration-200 ${on ? "left-5" : "left-0.5"}`}
       />
     </button>
   );

@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
   Clock3,
   LayoutDashboard,
   Loader2,
@@ -50,6 +51,7 @@ import { MailFlowTestDialog } from "./MailFlowTestDialog";
 import { MailResendPanel } from "./MailResendPanel";
 import { MailLogsPanel } from "./MailLogsPanel";
 import { MailPromptPanel } from "./MailPromptPanel";
+import { PageHeader } from "@/components/members/PageHeader";
 
 type SubTab = "overview" | "flows" | "deliveries" | "resend" | "prompt";
 
@@ -231,72 +233,62 @@ export function MailMktView() {
   }
 
   return (
-    <div className="mailmkt-studio space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
-            <Mail className="h-5 w-5" />
+    <div className="mailmkt-studio space-y-6">
+      <PageHeader
+        icon={Mail}
+        eyebrow="Automação"
+        title="MailMKT"
+        subtitle="Desenhe fluxos visuais de e-mail e exporte prompts prontos."
+        className="!mb-0"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveTab("resend")}
+              className="h-9 text-xs gap-1.5"
+            >
+              {config.hasApiKey ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <Settings2 className="h-3.5 w-3.5 text-primary" />}
+              {config.hasApiKey ? "Resend conectado" : "Conectar Resend"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setNewFlowModalOpen(true)}
+              className="h-9 text-xs gap-1.5 gradient-primary text-primary-foreground shadow-[0_8px_24px_-8px_oklch(0.65_0.22_290/0.6)]"
+            >
+              <Plus className="h-3.5 w-3.5" /> Novo fluxo
+            </Button>
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold tracking-wider text-primary uppercase">NEBULA</span>
-              <Badge className="bg-primary/15 text-primary border-primary/30 text-[9px] font-mono px-1.5 py-0">
-                BETA
-              </Badge>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight">MailMKT</h1>
-          </div>
-        </div>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setActiveTab("resend")}
-            className="h-9 text-xs gap-1.5"
-          >
-            <Settings2 className="h-3.5 w-3.5 text-primary" />
-            {config.hasApiKey ? "Resend conectado" : "Conectar Resend"}
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => setNewFlowModalOpen(true)}
-            className="h-9 text-xs gap-1.5 bg-primary text-primary-foreground"
-          >
-            <Plus className="h-3.5 w-3.5" /> Novo fluxo
-          </Button>
-        </div>
-      </div>
-
-      {/* Sub-navigation Tabs (Nexo Mail structure) */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2.5">
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/30 p-1 border border-border/50">
         {(
           [
             { id: "overview", label: "Visão geral", icon: LayoutDashboard },
             { id: "flows", label: `Automações (${flows.length})`, icon: Workflow },
             { id: "deliveries", label: "Envios", icon: Send },
-            { id: "resend", label: "Configurar Resend", icon: Settings2 },
-            { id: "prompt", label: "Prompt & Guia IA", icon: Sparkles },
+            { id: "resend", label: "Resend", icon: Settings2 },
+            { id: "prompt", label: "Prompt IA", icon: Sparkles },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
           const isCurrent = activeTab === tab.id;
           return (
-            <Button
+            <button
               key={tab.id}
               type="button"
-              variant="ghost"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-all duration-200 ${
                 isCurrent
-                  ? "bg-primary/15 text-primary border border-primary/30"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent"
+                  ? "bg-background text-foreground shadow-sm border border-border/60"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
               {tab.label}
-            </Button>
+            </button>
           );
         })}
       </div>
@@ -304,17 +296,18 @@ export function MailMktView() {
       {/* TAB 1: VISÃO GERAL */}
       {activeTab === "overview" && (
         <div className="space-y-5">
-          <div className="rounded-xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card p-6 flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-2 max-w-xl">
+          <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-6 md:p-8">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-primary/8 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+            <div className="relative space-y-3 max-w-xl">
               <div className="inline-flex items-center gap-2 text-[10px] font-semibold tracking-wider text-primary uppercase">
-                <span className="h-2 w-2 rounded-full bg-primary" /> SEU ESPAÇO MAILMKT ESTÁ PRONTO
+                <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" /> SEU ESPAÇO MAILMKT ESTÁ PRONTO
               </div>
               <h2 className="text-xl font-semibold">Coloque suas jornadas de e-mail em movimento.</h2>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Desenhe fluxos visuais com atrasos, testes A/B e construtor de e-mail sem código, teste pelo seu Resend ou exporte o prompt pronto para conectar em qualquer projeto.
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Desenhe fluxos visuais com atrasos, testes A/B e construtor de e-mail sem código, teste pelo Resend ou exporte o prompt pronto.
               </p>
               <div className="pt-1 flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => setActiveTab("flows")} className="gap-1.5 text-xs bg-primary text-primary-foreground">
+                <Button size="sm" onClick={() => setActiveTab("flows")} className="gap-1.5 text-xs gradient-primary text-primary-foreground shadow-[0_8px_24px_-8px_oklch(0.65_0.22_290/0.6)]">
                   Abrir automações <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => setActiveTab("resend")} className="text-xs">
@@ -325,44 +318,30 @@ export function MailMktView() {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl border border-border bg-card p-4">
-              <div className="text-xs text-muted-foreground flex items-center justify-between">
-                <span>Fluxos ativos</span>
-                <Workflow className="h-4 w-4 text-primary" />
+            {[
+              { label: "Fluxos ativos", value: <>{activeCount} <span className="text-xs font-normal text-muted-foreground">/ {flows.length}</span></>, icon: Workflow, color: "text-primary", glow: "from-primary/8" },
+              { label: "Na fila", value: waitingCount, icon: Clock3, color: "text-amber-400", glow: "from-amber-500/8" },
+              { label: "Aceitos", value: sentSuccessCount, icon: Send, color: "text-emerald-400", glow: "from-emerald-500/8" },
+              { label: "Falhas", value: failedCount, icon: AlertTriangle, color: "text-red-400", glow: "from-red-500/8" },
+            ].map(({ label, value, icon: Icon, color, glow }) => (
+              <div key={label} className={`relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br ${glow} to-transparent p-4`}>
+                <div className="text-[11px] text-muted-foreground flex items-center justify-between">
+                  <span>{label}</span>
+                  <span className={`h-7 w-7 rounded-lg bg-background/60 grid place-items-center ${color}`}>
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+                <div className="text-2xl font-semibold mt-2 tabular-nums">{value}</div>
               </div>
-              <div className="text-2xl font-semibold mt-2 tabular-nums">
-                {activeCount} <span className="text-xs font-normal text-muted-foreground">/ {flows.length}</span>
-              </div>
-            </div>
-            <div className="rounded-xl border border-border bg-card p-4">
-              <div className="text-xs text-muted-foreground flex items-center justify-between">
-                <span>Na fila (delays)</span>
-                <Clock3 className="h-4 w-4 text-warning" />
-              </div>
-              <div className="text-2xl font-semibold mt-2 tabular-nums text-warning">{waitingCount}</div>
-            </div>
-            <div className="rounded-xl border border-border bg-card p-4">
-              <div className="text-xs text-muted-foreground flex items-center justify-between">
-                <span>Aceitos pelo Resend</span>
-                <Send className="h-4 w-4 text-primary" />
-              </div>
-              <div className="text-2xl font-semibold mt-2 tabular-nums text-primary">{sentSuccessCount}</div>
-            </div>
-            <div className="rounded-xl border border-border bg-card p-4">
-              <div className="text-xs text-muted-foreground flex items-center justify-between">
-                <span>Falhas</span>
-                <AlertTriangle className="h-4 w-4 text-destructive" />
-              </div>
-              <div className="text-2xl font-semibold mt-2 tabular-nums text-destructive">{failedCount}</div>
-            </div>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <section className="lg:col-span-7 rounded-xl border border-border bg-card p-5 space-y-3">
+            <section className="lg:col-span-7 rounded-2xl border border-border bg-card p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-semibold">Automações recentes</h3>
-                  <p className="text-xs text-muted-foreground">Clique para editar diretamente no canvas visual</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Clique para editar no canvas visual</p>
                 </div>
                 <button type="button" onClick={() => setActiveTab("flows")} className="text-xs text-primary font-medium inline-flex items-center gap-1 hover:underline">
                   Ver todas <ArrowRight className="h-3.5 w-3.5" />
@@ -371,28 +350,36 @@ export function MailMktView() {
               {flows.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-6 text-center">Nenhum fluxo criado ainda.</p>
               ) : (
-                <div className="divide-y divide-border/60">
+                <div className="space-y-1">
                   {flows.slice(0, 5).map((f) => (
-                    <div key={f.id} className="py-2.5 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold truncate">{f.name}</div>
-                        <div className="text-[11px] text-muted-foreground font-mono">{f.trigger_event}</div>
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => { setEditingFlowId(f.id); setActiveTab("flows"); }}
+                      className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-muted/40 transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="h-8 w-8 shrink-0 rounded-lg bg-primary/10 grid place-items-center text-primary group-hover:bg-primary/15 transition-colors">
+                          <Workflow className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold truncate">{f.name}</div>
+                          <div className="text-[10px] text-muted-foreground">{TRIGGER_LABELS[f.trigger_type] ?? f.trigger_event}</div>
+                        </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <Badge variant="outline" className={f.active ? "border-primary/40 text-primary text-[10px]" : "text-[10px]"}>
+                        <Badge variant="outline" className={f.active ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500 text-[10px]" : "text-[10px]"}>
                           {f.active ? "Ativo" : "Rascunho"}
                         </Badge>
-                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setEditingFlowId(f.id); setActiveTab("flows"); }}>
-                          Abrir canvas
-                        </Button>
+                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
             </section>
 
-            <section className="lg:col-span-5 rounded-xl border border-border bg-card p-5 space-y-2">
+            <section className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 space-y-2">
               <h3 className="text-sm font-semibold">Comece em 3 passos</h3>
               <p className="text-xs text-muted-foreground pb-2">Do desenho do fluxo até a caixa de entrada</p>
               <button type="button" onClick={() => setActiveTab("resend")} className="w-full flex items-center justify-between py-3 border-t border-border/60 text-xs font-medium hover:text-primary transition-colors">

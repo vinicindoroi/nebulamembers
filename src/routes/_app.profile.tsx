@@ -214,11 +214,12 @@ function ProfilePage() {
       />
 
       <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/10 via-white/[0.02] to-transparent p-6 md:p-8">
-        <div className="absolute top-0 right-0 w-72 h-72 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+        <div className="absolute top-0 right-0 w-72 h-72 bg-primary/8 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-48 h-48 bg-primary/5 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4 pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row items-start sm:items-center gap-5">
           <div className="relative group">
             {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="Avatar" className="h-24 w-24 rounded-2xl object-cover shadow-[0_16px_40px_-12px_oklch(0.65_0.22_290/0.6)]" />
+              <img src={profile.avatar_url} alt="Avatar" className="h-24 w-24 rounded-2xl object-cover ring-2 ring-primary/20 shadow-[0_16px_40px_-12px_oklch(0.65_0.22_290/0.6)]" />
             ) : (
               <div className="h-24 w-24 rounded-2xl gradient-primary flex items-center justify-center text-3xl font-semibold text-primary-foreground shadow-[0_16px_40px_-12px_oklch(0.65_0.22_290/0.6)]">
                 {initials}
@@ -227,13 +228,13 @@ function ProfilePage() {
             <button
               onClick={() => avatarRef.current?.click()}
               disabled={uploading}
-              className="absolute inset-0 rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition"
+              className="absolute inset-0 rounded-2xl bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-200 backdrop-blur-sm"
             >
               <Camera className="h-5 w-5 text-white" />
             </button>
             <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={uploadAvatar} />
             {profile?.plan && profile.plan !== "Free" && (
-              <div className="absolute -bottom-1.5 -right-1.5 h-7 w-7 rounded-full bg-emerald-500 border-2 border-background flex items-center justify-center">
+              <div className="absolute -bottom-1.5 -right-1.5 h-7 w-7 rounded-full bg-emerald-500 border-2 border-background flex items-center justify-center shadow-[0_4px_12px_rgba(16,185,129,0.4)]">
                 <BadgeCheck className="h-4 w-4 text-white" />
               </div>
             )}
@@ -245,15 +246,15 @@ function ProfilePage() {
                 <Calendar className="h-3.5 w-3.5" />Desde {memberSince}
               </span>
               <span className="h-1 w-1 rounded-full bg-muted-foreground/40" />
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/20 text-[11px] font-medium">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/20 text-[11px] font-medium shadow-[0_2px_8px_oklch(0.65_0.22_290/0.2)]">
                 Plano {profile?.plan ?? "Free"}
               </span>
             </div>
-            {form.bio && <p className="text-sm text-muted-foreground mt-3 max-w-xl">{form.bio}</p>}
+            {form.bio && <p className="text-sm text-muted-foreground mt-3 max-w-xl leading-relaxed">{form.bio}</p>}
           </div>
         </div>
 
-        <div className="relative mt-6 grid grid-cols-3 gap-3 pt-6 border-t border-border">
+        <div className="relative mt-6 grid grid-cols-3 gap-3 pt-6 border-t border-border/60">
           <MiniStat label="Cursos completos" value={completedCourses} />
           <MiniStat label="Aulas assistidas" value={totalCompletedLessons} />
           <MiniStat label="Conquistas" value={`${earnedBadges}/${achievements.length || 6}`} />
@@ -261,8 +262,8 @@ function ProfilePage() {
       </section>
 
       <section className="grid lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rounded-2xl border border-border bg-card">
-          <div className="px-5 py-4 border-b border-border">
+        <div className="lg:col-span-2 rounded-2xl border border-border bg-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-border bg-muted/20">
             <h3 className="text-sm font-semibold">Informações pessoais</h3>
             <p className="text-xs text-muted-foreground mt-0.5">Atualize seus dados de contato e bio.</p>
           </div>
@@ -320,13 +321,15 @@ function ProfilePage() {
           </div>
         </div>
 
-        <div className="rounded-3xl border border-border bg-card">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+        <div className="rounded-2xl border border-border bg-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-border bg-muted/20 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold">Conquistas</h3>
               <p className="text-xs text-muted-foreground mt-0.5">{earnedBadges} de {achievements.length || 6} desbloqueadas</p>
             </div>
-            <Trophy className="h-4 w-4 text-amber-400" />
+            <div className="h-8 w-8 rounded-xl bg-amber-500/10 flex items-center justify-center">
+              <Trophy className="h-4 w-4 text-amber-400" />
+            </div>
           </div>
           <div className="p-4 grid grid-cols-3 gap-2">
             {achievements.map((a) => {
@@ -391,9 +394,9 @@ function ProfilePage() {
 
 function MiniStat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div>
-      <div className="text-xl font-semibold tabular-nums">{value}</div>
-      <div className="text-[11px] text-muted-foreground mt-0.5">{label}</div>
+    <div className="text-center">
+      <div className="text-2xl font-bold tabular-nums bg-gradient-to-b from-foreground to-foreground/60 bg-clip-text text-transparent">{value}</div>
+      <div className="text-[11px] text-muted-foreground mt-1">{label}</div>
     </div>
   );
 }
