@@ -317,14 +317,14 @@ export function MailMktView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 nb-stagger">
             {[
               { label: "Fluxos ativos", value: <>{activeCount} <span className="text-xs font-normal text-muted-foreground">/ {flows.length}</span></>, icon: Workflow, color: "text-primary", glow: "from-primary/8" },
               { label: "Na fila", value: waitingCount, icon: Clock3, color: "text-amber-400", glow: "from-amber-500/8" },
               { label: "Aceitos", value: sentSuccessCount, icon: Send, color: "text-emerald-400", glow: "from-emerald-500/8" },
               { label: "Falhas", value: failedCount, icon: AlertTriangle, color: "text-red-400", glow: "from-red-500/8" },
             ].map(({ label, value, icon: Icon, color, glow }) => (
-              <div key={label} className={`relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br ${glow} to-transparent p-4`}>
+              <div key={label} className={`relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br ${glow} to-transparent p-4 nb-hover-lift`}>
                 <div className="text-[11px] text-muted-foreground flex items-center justify-between">
                   <span>{label}</span>
                   <span className={`h-7 w-7 rounded-lg bg-background/60 grid place-items-center ${color}`}>

@@ -4305,3 +4305,44 @@
 .sh-kind[data-kind="efw"] { color: oklch(0.82 0.15 75); background: oklch(0.8 0.15 75 / 0.14); }
 .sh-more { display: block; width: 100%; margin-top: 0.75rem; padding: 0.55rem; border-radius: 0.75rem; font-size: 0.8125rem; color: var(--muted-foreground); transition: background-color 0.15s ease, color 0.15s ease; }
 .sh-more:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+
+/* ---- Micro-interactions ---- */
+.nb-hover-lift {
+  transition: transform 0.2s cubic-bezier(.4,0,.2,1), box-shadow 0.2s ease;
+}
+.nb-hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / .15);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-hover-lift:hover { transform: none; }
+}
+
+.nb-press {
+  transition: transform 0.1s ease;
+}
+.nb-press:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-press:active { transform: none; }
+}
+
+/* Staggered fade-in for list children */
+.nb-stagger > * {
+  animation: nb-stagger-in 0.35s ease backwards;
+}
+.nb-stagger > *:nth-child(1) { animation-delay: 0s; }
+.nb-stagger > *:nth-child(2) { animation-delay: 0.04s; }
+.nb-stagger > *:nth-child(3) { animation-delay: 0.08s; }
+.nb-stagger > *:nth-child(4) { animation-delay: 0.12s; }
+.nb-stagger > *:nth-child(5) { animation-delay: 0.16s; }
+.nb-stagger > *:nth-child(6) { animation-delay: 0.2s; }
+.nb-stagger > *:nth-child(7) { animation-delay: 0.24s; }
+.nb-stagger > *:nth-child(8) { animation-delay: 0.28s; }
+@keyframes nb-stagger-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-stagger > * { animation: none; }
+}

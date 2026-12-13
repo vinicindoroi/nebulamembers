@@ -187,6 +187,21 @@ body {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;
   }
+  /* MailMKT: stack pill tabs and KPIs on mobile */
+  .mobile-route-content[data-route="/mailmkt"] .flex.flex-wrap.gap-1 {
+    justify-content: center;
+  }
+  /* Settings: sidebar + content stack on mobile */
+  .mobile-route-content[data-route="/settings"] .grid.lg\\:grid-cols-\\[260px_1fr\\] {
+    grid-template-columns: 1fr;
+  }
+  /* Profile: hero stats single row, form fields stack */
+  .mobile-route-content[data-route="/profile"] .grid.grid-cols-3 {
+    gap: 8px;
+  }
+  .mobile-route-content[data-route="/profile"] .grid.lg\\:grid-cols-3 {
+    grid-template-columns: 1fr;
+  }
 }
 @media (display-mode: standalone) and (max-width: 767px) {
   .funnel-studio {

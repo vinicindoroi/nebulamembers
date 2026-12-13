@@ -331,7 +331,7 @@ function ProfilePage() {
               <Trophy className="h-4 w-4 text-amber-400" />
             </div>
           </div>
-          <div className="p-4 grid grid-cols-3 gap-2">
+          <div className="p-4 grid grid-cols-3 gap-2 nb-stagger">
             {achievements.map((a) => {
               const cfg = ACHIEVEMENT_ICONS[a.id] || {
                 icon: Award,
