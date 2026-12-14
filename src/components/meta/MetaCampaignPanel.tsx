@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Facebook, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MetaConnectCard } from "./MetaConnectCard";
+import { Link } from "@tanstack/react-router";
 import { PeriodPill, SectionHead } from "@/components/dashboard/DashUI";
 import { useMetaConnection } from "@/hooks/use-meta-connection";
 import { getMetaCampaigns } from "@/lib/meta.functions";
@@ -39,8 +39,14 @@ export function MetaCampaignPanel({ period: extPeriod, onPeriodChange }: { perio
         <Button size="icon" variant="ghost" title="Atualizar campanhas" aria-label="Atualizar campanhas" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button>
       </> : undefined}
     />
-    {!accountId ? <MetaConnectCard /> : <>
-      {query.isError && <><MetaConnectCard /><div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive"><span>{query.error.message}</span><Button size="sm" variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button></div></>}
+    {!accountId ? <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card/60 p-4">
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{connection.isPending ? "Consultando sua conexão…" : connection.data?.connected ? "Nenhuma conta de anúncio ativa" : "Veja suas campanhas aqui"}</p>
+        <p className="text-xs text-muted-foreground">{connection.data?.connected ? "Ative uma conta de anúncio ou revise a conexão nas Configurações." : "Conecte o seu próprio app Meta nas Configurações, com passo a passo."}</p>
+      </div>
+      <Button asChild size="sm"><Link to="/settings" search={{ tab: "integrations" } as never}>{connection.data?.connected ? "Abrir integrações" : "Conectar meu app"}</Link></Button>
+    </div> : <>
+      {query.isError && <><div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive"><span>{query.error.message}</span><Button size="sm" variant="outline" onClick={() => query.refetch()}>Tentar novamente</Button></div></>}
       {query.isPending && <div className="space-y-5" aria-busy="true">
         <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Buscando campanhas na Meta…</div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">

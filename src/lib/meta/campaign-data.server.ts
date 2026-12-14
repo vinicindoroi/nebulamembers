@@ -11,7 +11,7 @@ export type MetaCampaignRow = CampaignRow & {
   bid_amount?: string | null;
 };
 type ProfileList = Awaited<ReturnType<typeof loadProfiles>>;
-type Target = { account: ProfileList["profiles"][number]["accounts"][number]; token: string };
+type Target = { account: ProfileList["profiles"][number]["accounts"][number]; token: string; secret: string | null };
 type CachedRows = { rows: MetaCampaignRow[]; fetchedAt: string };
 
 export type FetchMetaRowsInput = {
@@ -65,14 +65,14 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
     if (!profile.token) return [] as Target[];
     return profile.accounts
       .filter((account) => account.enabled && (!input.adAccountIds?.length || input.adAccountIds.includes(account.id)) && !seen.has(account.id) && seen.add(account.id))
-      .map((account) => ({ account, token: profile.token! }));
+      .map((account) => ({ account, token: profile.token!, secret: profile.secret }));
   });
   const selectedTargets = await targetsForSelection(userId, targets, input);
   const rows: MetaCampaignRow[] = [];
   const warnings: string[] = [];
   let fetchedAt = new Date().toISOString();
 
-  await Promise.all(selectedTargets.map(async ({ account, token }) => {
+  await Promise.all(selectedTargets.map(async ({ account, token, secret }) => {
     const key = rowsCacheKey(input, account.id);
     const baseKey = rowsCacheKey({ level: input.level, from: input.from, to: input.to }, account.id);
     const keys = key === baseKey ? [key] : [baseKey, key];
@@ -85,7 +85,7 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
       }
     }
 
-    const reader = createMetaReader(token);
+    const reader = createMetaReader(token, secret);
     const time_range = JSON.stringify({ since: input.from, until: input.to });
     const scopeFilters: Array<{ field: string; operator: "IN"; value: string[] }> = [];
     if ((input.level === "adset" || input.level === "ad") && input.campaignIds?.length) scopeFilters.push({ field: "campaign.id", operator: "IN", value: input.campaignIds });

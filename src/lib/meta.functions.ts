@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { accountSchema, metaDateRange, metaPeriodSchema, metaReportSchema, oauthStateValid } from "./meta/core";
+import { evaluateOwnAppToken, metaDateRange, metaPeriodSchema, metaReportSchema, oauthStateValid, ownAppInputSchema } from "./meta/core";
 
 export const startMetaConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -46,22 +46,67 @@ export const finishMetaConnection = createServerFn({ method: "POST" })
     const { error: cacheError } = await db.from("student_meta_reports").delete().eq("user_id", context.userId).like("cache_key", "accounts:%");
     if (cacheError) throw new Error("Não foi possível atualizar a conexão.");
     await db.from("student_meta_connections").delete().eq("user_id", context.userId).eq("facebook_user_id", "legacy");
-    const { error } = await db.from("student_meta_connections").upsert({ user_id: context.userId, facebook_user_id: identity.id, token_ciphertext: await encryptMetaToken(credentials.token, context.userId), facebook_name: identity.name, expires_at: credentials.expiresAt, connected_at: new Date().toISOString() }, { onConflict: "user_id,facebook_user_id" });
+    const { error } = await db.from("student_meta_connections").upsert({ user_id: context.userId, facebook_user_id: identity.id, token_ciphertext: await encryptMetaToken(credentials.token, context.userId), facebook_name: identity.name, expires_at: credentials.expiresAt, connected_at: new Date().toISOString(), app_id: null, app_secret_ciphertext: null, can_manage: true }, { onConflict: "user_id,facebook_user_id" });
     if (error) throw new Error("Não foi possível salvar sua conexão Facebook.");
     return { name: identity.name };
   });
 
 import { loadProfiles } from "./meta/profiles.server";
 
+/** Main path: the member connects the Meta app they created themselves, so nothing waits on the Nebula app. */
+export const connectOwnMetaApp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) => {
+    const parsed = ownAppInputSchema.safeParse(data);
+    if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Confira os dados do app.");
+    return parsed.data;
+  })
+  .handler(async ({ context, data }) => {
+    const { approvedMetaUser, metaStore } = await import("./meta/storage.server");
+    await approvedMetaUser(context.supabase);
+    const { inspectMetaToken, extendMetaToken, createMetaReader, MetaError } = await import("./meta/api.server");
+    const { encryptMetaToken } = await import("./meta/crypto.server");
+    let info;
+    try { info = await inspectMetaToken(data.appId, data.appSecret, data.token); }
+    catch (error) {
+      if (error instanceof MetaError) throw new Error("A Meta não reconheceu esse ID do app com essa chave secreta. Confira os dois em Configurações do app → Básico.");
+      throw new Error("Não foi possível falar com a Meta agora. Tente de novo em instantes.");
+    }
+    const check = evaluateOwnAppToken(info, data.appId);
+    if (!check.ok) throw new Error(check.error);
+    let token = data.token, expiresAt = check.expiresAt;
+    if (check.extend) {
+      // Best effort: a failed extension keeps the valid short token and its real expiry.
+      const long = await extendMetaToken(data.appId, data.appSecret, data.token).catch(() => null);
+      if (long) { token = long.token; expiresAt = long.expiresAt; }
+    }
+    let identity;
+    try { identity = await createMetaReader(token, data.appSecret).whoAmI(); }
+    catch (error) { throw new Error(error instanceof MetaError ? error.message : "Não foi possível confirmar o token na Meta."); }
+    const db = await metaStore();
+    const { error: cacheError } = await db.from("student_meta_reports").delete().eq("user_id", context.userId).like("cache_key", "accounts:%");
+    if (cacheError) throw new Error("Não foi possível atualizar a conexão.");
+    await db.from("student_meta_connections").delete().eq("user_id", context.userId).eq("facebook_user_id", "legacy");
+    const { error } = await db.from("student_meta_connections").upsert({
+      user_id: context.userId, facebook_user_id: identity.id, facebook_name: identity.name ?? `App ${data.appId}`,
+      token_ciphertext: await encryptMetaToken(token, context.userId), app_id: data.appId,
+      app_secret_ciphertext: await encryptMetaToken(data.appSecret, context.userId), can_manage: check.canManage,
+      expires_at: expiresAt, connected_at: new Date().toISOString(),
+    }, { onConflict: "user_id,facebook_user_id" });
+    if (error) throw new Error("Não foi possível salvar a conexão do seu app.");
+    return { name: identity.name ?? `App ${data.appId}`, canManage: check.canManage, expiresAt };
+  });
+
 export const getMetaConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const storage = await import("./meta/storage.server");
     await storage.approvedMetaUser(context.supabase);
-    const { configured, profiles } = await loadProfiles(context.userId);
+    const { configured, nebulaLogin, profiles } = await loadProfiles(context.userId);
     const seen = new Set<string>();
     const accounts = profiles.flatMap((p) => p.accounts).filter((a) => a.enabled && !seen.has(a.id) && seen.add(a.id));
-    return { configured, connected: profiles.length > 0, profiles: profiles.map(({ token: _t, ...p }) => p), accounts };
+    // Tokens and app secrets never leave the server.
+    return { configured, nebulaLogin, connected: profiles.length > 0, profiles: profiles.map(({ token: _t, secret: _s, ...p }) => p), accounts };
   });
 
 export const setMetaAccountsEnabled = createServerFn({ method: "POST" })
@@ -84,17 +129,16 @@ export const getMetaCampaigns = createServerFn({ method: "POST" })
       import("./meta/storage.server"), import("./meta/api.server"),
     ]);
     await storage.approvedMetaUser(context.supabase);
-    const { config, profiles } = await loadProfiles(context.userId);
-    if (!config) throw new Error("Reconecte seu Facebook para consultar as campanhas.");
+    const { version, profiles } = await loadProfiles(context.userId);
     const owner = profiles.find((p) => p.token && p.accounts.some((a) => a.id === data.accountId && a.enabled));
     const account = owner?.accounts.find((a) => a.id === data.accountId);
     if (!owner?.token || !account) throw new Error("Essa conta não está autorizada ou foi desativada.");
     const range = metaDateRange(data.period, account.timezone_name);
-    const cacheKey = `${config.version}:${account.id}:${range.since}:${range.until}`;
+    const cacheKey = `${version}:${account.id}:${range.since}:${range.until}`;
     const cached = await storage.cachedMeta(context.userId, cacheKey);
     if (cached) return metaReportSchema.parse(cached);
     const { enabled: _e, ...plain } = account;
-    const report = await createMetaReader(owner.token).report(plain, data.period);
+    const report = await createMetaReader(owner.token, owner.secret).report(plain, data.period);
     await storage.saveMetaCache(context.userId, cacheKey, { ...report, account: { ...report.account }, range: { ...report.range }, campaigns: report.campaigns.map((campaign) => ({ ...campaign })) }, report.retryAt);
     return report;
   });

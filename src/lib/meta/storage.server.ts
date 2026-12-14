@@ -12,12 +12,12 @@ export async function metaStore() {
 }
 export async function metaConnections(userId: string) {
   const db = await metaStore();
-  const { data, error } = await db.from("student_meta_connections").select("id,token_ciphertext,facebook_name,facebook_user_id,expires_at,connected_at").eq("user_id", userId).order("connected_at");
+  const { data, error } = await db.from("student_meta_connections").select("id,token_ciphertext,facebook_name,facebook_user_id,expires_at,connected_at,app_id,app_secret_ciphertext,can_manage").eq("user_id", userId).order("connected_at");
   if (error) throw new Error("Não foi possível consultar suas conexões Facebook.");
   return data ?? [];
 }
-export async function metaTokenFor(row: { token_ciphertext: string; expires_at: string }, userId: string) {
-  if (Date.parse(row.expires_at) <= Date.now()) return null;
+export async function metaTokenFor(row: { token_ciphertext: string; expires_at: string | null }, userId: string) {
+  if (row.expires_at && Date.parse(row.expires_at) <= Date.now()) return null;
   return decryptMetaToken(row.token_ciphertext, userId);
 }
 export async function metaAccountSettings(userId: string) {

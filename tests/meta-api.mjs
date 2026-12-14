@@ -19,7 +19,8 @@ globalThis.fetch = async (input, options) => {
 try {
   assert.equal((await createMetaReader("token-a").accounts()).rows[0]?.id, "act_1");
   assert.equal((await createMetaReader("token-b").accounts()).rows[0]?.id, "act_2");
-  assert.equal(calls.length, 4);
+  // Só as páginas da lista direta; as contas via Gerenciador de Negócios têm chamadas próprias.
+  assert.equal(calls.filter((call) => call.path.endsWith("/me/adaccounts")).length, 4);
   assert.equal(calls[1]?.after, "cursor-2");
   await assert.rejects(() => createMetaReader("bad-token").accounts(), (error) => error instanceof MetaError && error.reconnect && !error.message.includes("bad-token"));
 } finally { globalThis.fetch = originalFetch; }

@@ -2853,8 +2853,11 @@ export type Database = {
       }
       student_meta_connections: {
         Row: {
+          app_id: string | null
+          app_secret_ciphertext: string | null
+          can_manage: boolean
           connected_at: string
-          expires_at: string
+          expires_at: string | null
           facebook_name: string
           facebook_user_id: string
           id: string
@@ -2863,8 +2866,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          app_id?: string | null
+          app_secret_ciphertext?: string | null
+          can_manage?: boolean
           connected_at?: string
-          expires_at: string
+          expires_at?: string | null
           facebook_name: string
           facebook_user_id?: string
           id?: string
@@ -2872,8 +2878,11 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app_id?: string | null
+          app_secret_ciphertext?: string | null
+          can_manage?: boolean
           connected_at?: string
-          expires_at?: string
+          expires_at?: string | null
           facebook_name?: string
           facebook_user_id?: string
           id?: string

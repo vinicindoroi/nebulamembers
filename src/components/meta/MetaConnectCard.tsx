@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, CheckCircle2, Facebook, Loader2, RefreshCw, Unlink } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Facebook, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useMetaConnection } from "@/hooks/use-meta-connection";
+import { MetaOwnAppGuide } from "./MetaOwnAppGuide";
 import { disconnectMeta, setMetaAccountsEnabled } from "@/lib/meta.functions";
 import { toast } from "sonner";
 
@@ -29,6 +31,9 @@ export function MetaConnectCard() {
   const key = ["meta", userId, "connection"];
   const data = connection.data;
   const profiles = data?.profiles ?? [];
+  // The guide starts open until the first app is connected; afterwards the member opens it on demand.
+  const [guideChoice, setGuideChoice] = useState<boolean | null>(null);
+  const guideOpen = guideChoice ?? (!!data && profiles.length === 0);
 
   const disconnect = useMutation({
     mutationFn: (connectionId: string) => disconnectFn({ data: { connectionId } }),
@@ -52,15 +57,21 @@ export function MetaConnectCard() {
   };
 
   return <div className="space-y-4">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-card/60 p-4">
-      <div className="min-w-0">
-        <p className="text-sm font-medium">Conectar perfil do Facebook</p>
-        <p className="truncate text-xs text-muted-foreground">{connection.isPending ? "Consultando conexões…" : connection.isError ? "Não foi possível consultar suas conexões." : !data?.configured ? "Aguardando ativação" : profiles.length ? `${profiles.length} perfi${profiles.length === 1 ? "l" : "s"} conectado${profiles.length === 1 ? "" : "s"}` : "Nenhum perfil conectado"}</p>
+    <div className="rounded-xl border border-border bg-card/60 p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Conectar seu app Meta</p>
+          <p className="text-xs text-muted-foreground">{connection.isPending ? "Consultando conexões…" : connection.isError ? "Não foi possível consultar suas conexões." : !data?.configured ? "Aguardando ativação pela administração." : profiles.length ? `${profiles.length} conex${profiles.length === 1 ? "ão ativa" : "ões ativas"} · suas campanhas aparecem no Dashboard` : "Crie seu próprio app na Meta e veja suas campanhas no Dashboard. Leva uns 10 minutos."}</p>
+        </div>
+        {connection.isError ? <Button variant="outline" size="sm" onClick={() => connection.refetch()}>Tentar novamente</Button> :
+          <Button size="sm" variant={profiles.length ? "outline" : "ghost"} disabled={!data?.configured} aria-expanded={guideOpen} onClick={() => setGuideChoice(!guideOpen)}>
+            {profiles.length ? "Conectar outro app" : "Passo a passo"}<ChevronDown className={`transition-transform ${guideOpen ? "rotate-180" : ""}`} />
+          </Button>}
       </div>
-      {connection.isError ? <Button variant="outline" size="sm" onClick={() => connection.refetch()}>Tentar novamente</Button> :
-        <Button size="sm" onClick={connect} disabled={!data?.configured || busy}>
-          {busy ? <Loader2 className="animate-spin" /> : <Facebook />}{busy ? "Conectando…" : profiles.length ? "Conectar outro perfil" : "Conectar Facebook"}
-        </Button>}
+      {guideOpen && data?.configured && <div className="mt-4 border-t border-border/60 pt-4">
+        <MetaOwnAppGuide userId={userId} onConnected={() => setGuideChoice(false)} />
+        {data.nebulaLogin && <p className="mt-4 text-xs text-muted-foreground">Alternativa: <button type="button" onClick={connect} disabled={busy} className="inline-flex items-center gap-1 font-medium text-foreground hover:underline disabled:opacity-60">{busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Facebook className="h-3 w-3" />}entrar com o Facebook pelo app da Nebula</button> (em análise na Meta, pode não estar liberado para o seu perfil).</p>}
+      </div>}
     </div>
 
     {profiles.map((p) => {
@@ -68,9 +79,9 @@ export function MetaConnectCard() {
       return <div key={p.id} className="rounded-xl border border-border bg-card/60 p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{p.name}</span></div>
-            <p className="mt-0.5 text-xs text-muted-foreground">autorização válida até {new Date(p.expiresAt).toLocaleDateString("pt-BR")}</p>
-            {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />Autorização expirada — clique em Conectar outro perfil e entre com este perfil.</p>}
+            <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{p.name}</span>{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
+            <p className="mt-0.5 text-xs text-muted-foreground">{p.ownApp ? `App próprio${p.appId ? ` ${p.appId}` : ""} · ` : "App da Nebula · "}{p.expiresAt ? `acesso válido até ${new Date(p.expiresAt).toLocaleDateString("pt-BR")}` : "acesso sem data de validade"}</p>
+            {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />{p.ownApp ? "O token expirou ou foi apagado na Meta. Gere um novo (passo 5) e conecte de novo." : "Autorização expirada. Conecte de novo pelo seu app próprio."}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant="outline" disabled={connection.isFetching} onClick={() => connection.refetch()}><RefreshCw className={connection.isFetching ? "animate-spin" : ""} /> Sincronizar</Button>
@@ -85,7 +96,7 @@ export function MetaConnectCard() {
               <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={toggle.isPending || enabledCount === 0} onClick={() => toggle.mutate({ accountIds: p.accounts.map((a) => a.id), enabled: false })}>Desativar todas</Button>
             </div>}
           </div>
-          {p.accounts.length === 0 ? <div className="rounded-md border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">Nenhuma conta de anúncio encontrada. Clique em <span className="font-medium text-foreground">Sincronizar</span> para buscar as contas desse perfil.</div> :
+          {p.accounts.length === 0 ? <div className="rounded-md border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">Nenhuma conta de anúncio encontrada. {p.ownApp ? "Atribua as contas de anúncio ao usuário do sistema (passo 4) e clique em " : "Clique em "}<span className="font-medium text-foreground">Sincronizar</span>.</div> :
             <ul className="space-y-1.5">{p.accounts.map((a) => { const st = STATUS[a.account_status ?? 0] ?? { label: "—", className: "text-muted-foreground" }; return <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-xs">
               <div className="min-w-0 truncate"><span className={`font-medium ${a.enabled ? "" : "text-muted-foreground"}`}>{a.name}</span><span className="ml-2 text-muted-foreground">{a.id.replace("act_", "")}</span></div>
               <div className="flex shrink-0 items-center gap-2">

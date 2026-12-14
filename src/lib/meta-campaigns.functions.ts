@@ -28,7 +28,7 @@ async function readerForNode(userId: string, id: string) {
   const { profiles } = await loadProfiles(userId);
   for (const p of profiles) {
     if (!p.token) continue;
-    const reader = createMetaReader(p.token);
+    const reader = createMetaReader(p.token, p.secret);
     const node = await reader.get(id, { fields: "account_id" }).catch(() => null) as { account_id?: string } | null;
     if (node?.account_id && p.accounts.some((a) => a.enabled && a.id === `act_${node.account_id}`)) return reader;
   }

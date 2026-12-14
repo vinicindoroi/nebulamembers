@@ -140,21 +140,21 @@ export async function evaluateAutomationRule(admin: Db, inputRule: AutomationRul
       if (rule.action === "activate" || rule.action === "pause") {
         const status = rule.action === "activate" ? "ACTIVE" : "PAUSED";
         if (row.status === status) { affected.push({ ...base, before: { status: row.status }, after: { status }, skipped: "no_change" }); continue; }
-        if (!simulate) await createMetaReader(target!.token).post(row.id, { status });
+        if (!simulate) await createMetaReader(target!.token, target!.secret).post(row.id, { status });
         affected.push({ ...base, before: { status: row.status }, after: { status } });
       } else if (isBid) {
         if (level !== "adset") { affected.push({ ...base, skipped: "bid_only_on_adsets" }); continue; }
         const current = row.bid_amount != null && Number(row.bid_amount) > 0 ? Number(row.bid_amount) / 100 : null;
         const next = computeAutomationAmount(rule.action, current, rule.action_value, rule.action_value_type, rule.action_min_bid, rule.action_max_bid);
         if (next == null || next === current) { affected.push({ ...base, before: { bid: current }, after: { bid: next }, skipped: "no_change" }); continue; }
-        if (!simulate) await createMetaReader(target!.token).post(row.id, { bid_amount: String(Math.round(next * 100)) });
+        if (!simulate) await createMetaReader(target!.token, target!.secret).post(row.id, { bid_amount: String(Math.round(next * 100)) });
         affected.push({ ...base, before: { bid: current }, after: { bid: next } });
       } else {
         if (level === "ad") { affected.push({ ...base, skipped: "ads_have_no_budget" }); continue; }
         const current = row.native_budget ?? row.budget;
         const next = computeAutomationAmount(rule.action, current, rule.action_value, rule.action_value_type, rule.action_min_budget, rule.action_max_budget);
         if (next == null || next === current) { affected.push({ ...base, before: { budget: current }, after: { budget: next }, skipped: "no_change" }); continue; }
-        if (!simulate) await createMetaReader(target!.token).post(row.id, { daily_budget: String(Math.round(next * 100)) });
+        if (!simulate) await createMetaReader(target!.token, target!.secret).post(row.id, { daily_budget: String(Math.round(next * 100)) });
         affected.push({ ...base, before: { budget: current }, after: { budget: next } });
       }
       applied++;

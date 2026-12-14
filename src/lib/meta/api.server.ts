@@ -9,6 +9,11 @@ export function metaConfig() {
   if (!appId || !appSecret || !configId || !version || !/^v\d+\.\d+$/.test(version)) return null;
   return { appId, appSecret, configId, version };
 }
+/** Graph version for every Meta call; own-app connections work even without the Nebula app settings. */
+export function metaGraphVersion() {
+  const version = process.env["META_GRAPH_VERSION"];
+  return version && /^v\d+\.\d+$/.test(version) ? version : "v23.0";
+}
 export class MetaError extends Error {
   constructor(public status: number, public code: number, message: string, public retryAt: string | null = null) { super(message); }
   get reconnect() { return this.code === 190; }
@@ -41,10 +46,31 @@ export async function exchangeMetaCode(code: string, redirectUri: string) {
   if (!long.expires_in || long.expires_in <= 0) throw new Error("Configure o login da Meta para autorizações de usuário com validade definida.");
   return { token: long.access_token, expiresAt: new Date(Date.now() + long.expires_in * 1000).toISOString() };
 }
-export function createMetaReader(token: string) {
+/** Checks a pasted token against the member's own app: which app issued it, its permissions and expiry. */
+export async function inspectMetaToken(appId: string, appSecret: string, token: string) {
+  const url = new URL(`https://graph.facebook.com/${metaGraphVersion()}/debug_token`);
+  url.search = new URLSearchParams({ input_token: token }).toString();
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${appId}|${appSecret}` }, signal: AbortSignal.timeout(15_000), redirect: "manual" });
+  const body = await jsonResponse(response, [token, appSecret]);
+  return z.object({ data: z.object({ app_id: z.string().optional(), type: z.string().optional(), is_valid: z.boolean().optional(), expires_at: z.number().optional(), scopes: z.array(z.string()).optional() }) }).parse(body).data;
+}
+/** Trades a short personal token from the member's own app for the 60-day one. */
+export async function extendMetaToken(appId: string, appSecret: string, token: string) {
+  const url = new URL(`https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token`);
+  url.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: "fb_exchange_token", fb_exchange_token: token }).toString();
+  const response = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "manual" });
+  const long = z.object({ access_token: z.string(), expires_in: z.number().optional() }).parse(await jsonResponse(response, [token, appSecret]));
+  return { token: long.access_token, expiresAt: long.expires_in && long.expires_in > 0 ? new Date(Date.now() + long.expires_in * 1000).toISOString() : null };
+}
+/** `appSecret` is the member's own app secret; without it the token belongs to the Nebula app. */
+export function createMetaReader(token: string, appSecret?: string | null) {
+  const signer = () => {
+    const secret = appSecret ?? metaConfig()?.appSecret;
+    if (!secret) throw new Error("A conexão Facebook ainda não foi configurada.");
+    return { appSecret: secret, version: metaGraphVersion() };
+  };
   const get = async (path: string, params: Record<string, string> = {}) => {
-    const config = metaConfig();
-    if (!config) throw new Error("A conexão Facebook ainda não foi configurada.");
+    const config = signer();
     const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(config.appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const proof = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, "0")).join("");
     const url = new URL(`https://graph.facebook.com/${config.version}/${path}`);
@@ -53,8 +79,7 @@ export function createMetaReader(token: string) {
     return jsonResponse(response, [token, config.appSecret, proof]);
   };
   const post = async (path: string, body: Record<string, string>) => {
-    const config = metaConfig();
-    if (!config) throw new Error("A conexão Facebook ainda não foi configurada.");
+    const config = signer();
     const secretKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(config.appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     const proof = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", secretKey, new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, "0")).join("");
     const response = await fetch(`https://graph.facebook.com/${config.version}/${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...body, appsecret_proof: proof }), signal: AbortSignal.timeout(20_000), redirect: "manual" });
@@ -81,6 +106,10 @@ export function createMetaReader(token: string) {
   };
   return {
     get, post, list,
+    /** Name and id behind the token (a person or a Business system user); permissions are checked by the caller. */
+    async whoAmI() {
+      return z.object({ id: z.string(), name: z.string().optional() }).parse(await get("me", { fields: "id,name" }));
+    },
     async identity() {
       const permissions = await list("me/permissions", z.object({ permission: z.string(), status: z.string() }));
       if (!permissions.rows.some((p) => p.permission === "ads_read" && p.status === "granted")) throw new Error("Autorize a leitura das campanhas para conectar o Facebook.");

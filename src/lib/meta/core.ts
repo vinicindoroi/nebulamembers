@@ -58,3 +58,31 @@ export const metaReportSchema = z.object({
 export function oauthStateValid(row: { user_id: string; expires_at: string } | null, userId: string, now = Date.now()) {
   return !!row && row.user_id === userId && Date.parse(row.expires_at) > now;
 }
+
+/** What the member pastes to connect their own Meta app. */
+export const ownAppInputSchema = z.object({
+  appId: z.string().trim().regex(/^\d{5,20}$/, "O ID do app tem só números. Copie de Configurações do app → Básico."),
+  appSecret: z.string().trim().regex(/^[a-f0-9]{32}$/i, "A chave secreta tem 32 letras e números. Clique em Mostrar e copie inteira."),
+  token: z.string().trim().regex(/^[A-Za-z0-9_-]{40,1024}$/, "O token parece incompleto. Copie o texto inteiro gerado pela Meta."),
+}).strict();
+
+export interface OwnAppTokenInfo { app_id?: string | undefined; type?: string | undefined; is_valid?: boolean | undefined; expires_at?: number | undefined; scopes?: string[] | undefined }
+export type OwnAppTokenCheck =
+  | { ok: false; error: string }
+  | { ok: true; expiresAt: string | null; extend: boolean; canManage: boolean };
+
+/** Decides whether a pasted token can be saved: valid, issued by the informed app and able to read ads. */
+export function evaluateOwnAppToken(info: OwnAppTokenInfo, appId: string, now = Date.now()): OwnAppTokenCheck {
+  const expiresMs = info.expires_at ? info.expires_at * 1000 : null;
+  if (!info.is_valid || (expiresMs !== null && expiresMs <= now)) return { ok: false, error: "Esse token não é válido ou já expirou. Gere um novo e cole de novo." };
+  if (info.app_id !== appId) return { ok: false, error: "Esse token foi gerado em outro app. Ao gerar o token, escolha o mesmo app do ID informado." };
+  const scopes = info.scopes ?? [];
+  if (!scopes.includes("ads_read")) return { ok: false, error: "Falta a permissão ads_read no token. Gere outro marcando ads_read e ads_management." };
+  return {
+    ok: true,
+    expiresAt: expiresMs === null ? null : new Date(expiresMs).toISOString(),
+    // Only personal tokens can be traded for the 60-day version; system-user tokens keep their own validity.
+    extend: info.type === "USER" && expiresMs !== null,
+    canManage: scopes.includes("ads_management"),
+  };
+}
