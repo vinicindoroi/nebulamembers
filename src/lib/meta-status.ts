@@ -2,6 +2,8 @@
 // Rule: "tudo ok" only when every service is fine; otherwise list each affected service with its problem.
 
 export type MetaStatusIssue = {
+  /** metastatus.com org id (e.g. "ads-manager"); keys the plain-language catalog. */
+  orgId: string;
   product: string;
   service: string;
   /** Status label in Portuguese. */
@@ -92,6 +94,7 @@ export function buildMetaStatus(orgs: MetaStatusOrg[], feeds: Record<string, Met
       const known = LABELS[s.status.trim().toLowerCase()];
       const item = (feeds[org.id] ?? []).find((i) => i.service.toLowerCase() === s.name.toLowerCase());
       return {
+        orgId: org.id,
         product: org.name,
         service: s.name,
         // An unknown status is never treated as fine: show Meta's own wording as a warning.

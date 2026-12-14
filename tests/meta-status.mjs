@@ -38,3 +38,32 @@ assert.equal(res.issues[2].status, "Something new"); // unknown status is never 
 assert.equal(res.issues[2].url, "https://metastatus.com/graph-api");
 assert.deepEqual(parseMetaStatusOrgs("<html>"), []);
 console.log("meta-status: ok");
+
+// Plain-language reading
+const { explainMetaIssue, summarizeMetaProblem, metaStatusHeadline } = await import("../src/lib/meta-status-explain.ts");
+assert.equal(
+  summarizeMetaProblem("Some users are experiencing timeouts on our website. We're investigating the cause and working on a solution."),
+  "Parte dos usuários com lentidão ou erro ao carregar. A Meta já sabe e está investigando.",
+);
+assert.equal(
+  summarizeMetaProblem("We're aware of a possible issue with reporting. We are aware and aim to resolve the issue as quickly as possible."),
+  "Usuários com números atrasados ou errados nos relatórios. A Meta já sabe e está investigando.",
+);
+assert.equal(summarizeMetaProblem("Lorem ipsum."), null); // unknown text is never paraphrased
+assert.equal(summarizeMetaProblem(null), null);
+const rev = explainMetaIssue({ orgId: "audience-network", product: "Meta Audience Network", service: "Revenue Reporting", problem: null });
+assert.equal(rev.relevance, "low");
+assert.equal(rev.title, "Relatório de receita");
+assert.equal(rev.happening, null);
+const del = explainMetaIssue({ orgId: "ads-manager", product: "Facebook Ads Manager", service: "Ads Delivery", problem: "Ads delivery is delayed." });
+assert.equal(del.relevance, "ads");
+assert.ok(del.tip);
+const unk = explainMetaIssue({ orgId: "new-org", product: "New Thing", service: "Core", problem: null });
+assert.equal(unk.title, "Core");
+assert.equal(unk.product, "New Thing");
+assert.equal(unk.relevance, "maybe"); // unknown services are never declared harmless
+assert.deepEqual(metaStatusHeadline(["low", "low"]), { title: "2 serviços da Meta com problema", note: "nenhum ligado às suas campanhas" });
+assert.equal(metaStatusHeadline(["ads", "low"]).note, "1 pode afetar seus anúncios");
+assert.ok(!(summarizeMetaProblem("Users reported problems adding a credit card.") ?? "").includes("relatórios"));
+assert.ok(!(summarizeMetaProblem("Users reported problems adding a credit card.") ?? "").includes("criar"));
+console.log("meta-status explain ok");
