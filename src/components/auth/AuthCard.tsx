@@ -123,13 +123,10 @@ export function AuthCard({ initialMode = "signin" }: { initialMode?: AuthMode })
         localStorage.setItem("nebula:last-email", email.trim().toLowerCase());
 
         // After successful auth, check if restrict_to_leads is active
-        const { data: settings } = await supabase
-          .from("global_settings")
-          .select("restrict_to_leads")
-          .eq("id", "current")
-          .maybeSingle();
+        // Pending accounts cannot read global_settings; this function exposes only the flag.
+        const { data: restrictToLeads } = await supabase.rpc("leads_restriction_enabled");
 
-        if (settings?.restrict_to_leads && authData.user) {
+        if (restrictToLeads && authData.user) {
           // Check if user is admin via user_roles table — admins always bypass
           const { data: roleData } = await supabase
             .from("user_roles")

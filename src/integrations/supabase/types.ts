@@ -3692,6 +3692,10 @@ export type Database = {
       is_active_member: { Args: { _user_id?: string }; Returns: boolean }
       is_group_peer: { Args: { _other: string }; Returns: boolean }
       is_member_approved: { Args: { _user_id?: string }; Returns: boolean }
+      leads_restriction_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       mentor_busy_slots: {
         Args: { _from: string; _to: string }
         Returns: {
