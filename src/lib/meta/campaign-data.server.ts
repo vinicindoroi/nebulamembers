@@ -111,7 +111,7 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
         const fields = `id,name,effective_status${input.level !== "ad" ? ",daily_budget,lifetime_budget" : ""}${input.level !== "campaign" ? ",campaign_id" : ""}${input.level === "ad" ? ",adset_id" : ""}${input.level === "adset" ? ",bid_amount" : ""}`;
         nodesPromise = reader.list(`${account.id}/${edge}`, z.object({
           id: z.string(), name: z.string(), effective_status: z.string().optional(), daily_budget: z.string().optional(), lifetime_budget: z.string().optional(),
-          campaign_id: z.string().optional(), adset_id: z.string().optional(), bid_amount: z.string().optional(),
+          campaign_id: z.string().optional(), adset_id: z.string().optional(), bid_amount: z.union([z.string(), z.number()]).transform(String).optional(),
         }), {
           fields,
           filtering: JSON.stringify([{ field: "effective_status", operator: "NOT_IN", value: ["DELETED"] }, ...scopeFilters]),
