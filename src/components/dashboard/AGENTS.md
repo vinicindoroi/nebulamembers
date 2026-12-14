@@ -1,0 +1,1 @@
+- Meta Status block reads the public metastatus.com feed server-side (getMetaStatus, 5-min per-instance cache); parsing and the ok/issue rule live only in the pure src/lib/meta-status.ts (tests/meta-status.mjs), and a failed read shows "unavailable", never "ok".

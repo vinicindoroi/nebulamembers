@@ -17,6 +17,7 @@ import { useScrollReveal, revealDelay } from "@/hooks/use-scroll-reveal";
 import { DashboardMotion } from "@/components/DashboardMotion";
 import { MetaCampaignPanel } from "@/components/meta/MetaCampaignPanel";
 import { canShowDemoMode } from "@/lib/demo-mode";
+import { MetaStatusPanel } from "@/components/dashboard/MetaStatusPanel";
 
 export const Route = createFileRoute("/_app/dashboard")({
   validateSearch: (search: Record<string, unknown>): { dev?: number } =>
@@ -324,6 +325,10 @@ function Dashboard() {
 
       <div data-reveal>
         <StripeSalesHistory mock={mockSales && isAdmin === true} period={salesPeriod} />
+      </div>
+
+      <div data-reveal>
+        <MetaStatusPanel />
       </div>
 
       <div data-reveal>
