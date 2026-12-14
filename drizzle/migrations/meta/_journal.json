@@ -358,6 +358,13 @@
       "when": 1797265997767,
       "tag": "0050_admin_unlimited_self_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797266045182,
+      "tag": "0051_courses_banner_url",
+      "breakpoints": true
     }
   ]
 }
