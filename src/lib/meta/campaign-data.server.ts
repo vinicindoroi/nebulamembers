@@ -111,13 +111,14 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
         const fields = `id,name,effective_status${input.level !== "ad" ? ",daily_budget,lifetime_budget" : ""}${input.level !== "campaign" ? ",campaign_id" : ""}${input.level === "ad" ? ",adset_id" : ""}${input.level === "adset" ? ",bid_amount" : ""}`;
         nodesPromise = reader.list(`${account.id}/${edge}`, z.object({
           id: z.string(), name: z.string(), effective_status: z.string().optional(), daily_budget: z.string().optional(), lifetime_budget: z.string().optional(),
-          campaign_id: z.string().optional(), adset_id: z.string().optional(), bid_amount: z.union([z.string(), z.number()]).transform(String).optional(),
+          campaign_id: z.string().optional(), adset_id: z.string().optional(), bid_amount: z.union([z.string(), z.number()]).optional(),
         }), {
           fields,
           filtering: JSON.stringify([{ field: "effective_status", operator: "NOT_IN", value: ["DELETED"] }, ...scopeFilters]),
         }).then((objects) => {
           if (objects.retryAt) { nodesLimited = quotaLimited = true; warnings.push(`${account.name}: ${objects.warning ?? "lista incompleta"}`); }
-          return objects.rows.map((object) => ({ ...object, status: object.effective_status ?? null }));
+          // Meta sends bid_amount as a number on ad sets with a bid cap; normalise instead of failing the whole account.
+          return objects.rows.map(({ bid_amount, ...object }) => ({ ...object, ...(bid_amount !== undefined ? { bid_amount: String(bid_amount) } : {}), status: object.effective_status ?? null }));
         });
       }
       const [insights, nodes] = await Promise.all([insightsPromise, nodesPromise]);
