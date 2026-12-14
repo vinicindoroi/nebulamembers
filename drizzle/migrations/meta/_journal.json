@@ -351,6 +351,13 @@
       "when": 1796510400001,
       "tag": "0049_apply_mailmkt",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797265997767,
+      "tag": "0050_admin_unlimited_self_calls",
+      "breakpoints": true
     }
   ]
 }

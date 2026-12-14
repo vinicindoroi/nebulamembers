@@ -66,7 +66,7 @@ export function AddCallDialog({ open, onOpenChange, profiles, tz, slotMinutes, d
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Registrar call</DialogTitle>
-          <DialogDescription>Conta para o limite de 1 call por semana do aluno (e do grupo dele).</DialogDescription>
+          <DialogDescription>Conta para o limite de 1 call por semana do aluno (e do grupo dele). Calls em seu próprio nome não têm limite.</DialogDescription>
         </DialogHeader>
 
         <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
