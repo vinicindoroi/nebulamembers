@@ -41,7 +41,7 @@ import type { OfferScope } from "@/lib/funnel-tracker/offer-scope";
 
 import { PageHeader, BetaBadge } from "@/components/members/PageHeader";
 import { PeriodPill } from "@/components/dashboard/DashUI";
-import { customRangeError, deltaTone, trackerRange, type TrackerPeriod } from "@/lib/funnel-tracker/period";
+import { customRangeError, deltaTone, retentionFloor, trackerRange, type TrackerPeriod } from "@/lib/funnel-tracker/period";
 export const Route = createFileRoute("/_app/funnel-tracker")({
   head: () => ({
     meta: [
@@ -64,7 +64,7 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "today", label: "Hoje" },
   { value: "yesterday", label: "Ontem" },
   { value: "7d", label: "7 dias" },
-  { value: "30d", label: "30 dias" },
+  { value: "14d", label: "14 dias" },
   { value: "custom", label: "Datas" },
 ];
 
@@ -247,8 +247,8 @@ function FunnelsPage() {
           </div>
           {period === "custom" && (
             <div className="ft-custom">
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">De <Input type="date" className="h-9 w-[150px]" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} /></label>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">até <Input type="date" className="h-9 w-[150px]" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} /></label>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">De <Input type="date" className="h-9 w-[150px]" value={customFrom} min={retentionFloor()} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} /></label>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">até <Input type="date" className="h-9 w-[150px]" value={customTo} min={customFrom || retentionFloor()} onChange={(e) => setCustomTo(e.target.value)} /></label>
               {customError && <span className="text-xs text-amber-400">{customError}</span>}
             </div>
           )}
