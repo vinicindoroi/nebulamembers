@@ -30,7 +30,7 @@ const STEPS: Array<{ title: string; body: ReactNode }> = [
   },
   {
     title: "Ative as permissões de anúncios no app",
-    body: <>No painel do app, abra <B>Casos de uso</B>, clique em <B>Personalizar</B> no caso de uso de anúncios e ative <Chip value="ads_read" /> e <Chip value="ads_management" />. Sem isso, a Meta mostra “Nenhuma permissão disponível” na hora de gerar o token.</>,
+    body: <>No painel do app, abra <B>Casos de uso</B>, clique em <B>Personalizar</B> no caso de uso de anúncios e ative <Chip value="ads_read" />, <Chip value="ads_management" /> e <Chip value="business_management" />. Sem isso, a Meta mostra “Nenhuma permissão disponível” na hora de gerar o token.</>,
   },
   {
     title: "Copie o ID e a chave secreta do app",
@@ -38,7 +38,7 @@ const STEPS: Array<{ title: string; body: ReactNode }> = [
   },
   {
     title: "Crie um usuário do sistema",
-    body: <>Abra as <Out href="https://business.facebook.com/settings/system-users">Configurações do negócio → Usuários → Usuários do sistema</Out>, clique em <B>Adicionar</B>, dê o nome “Nebula” e crie. É ele que representa o painel, sem depender do seu login pessoal. Confira também em <B>Contas → Apps</B> se o seu app aparece; se não, use <B>Adicionar → Conectar um ID de app</B>.</>,
+    body: <>Abra as <Out href="https://business.facebook.com/settings/system-users">Configurações do negócio → Usuários → Usuários do sistema</Out>, clique em <B>Adicionar</B>, dê um nome (ex.: “Painel Nebula”) e crie. Você precisa ser administrador do portfólio empresarial. Sem análise do app, a Meta permite só 1 usuário do sistema comum por portfólio: se já existir um, use ele. É ele que representa o painel, sem depender do seu login pessoal. Confira também em <B>Contas → Apps</B> se o seu app aparece; se não, use <B>Adicionar → Conectar um ID de app</B>.</>,
   },
   {
     title: "Libere o app e as contas de anúncio para ele",
@@ -66,7 +66,9 @@ export function MetaOwnAppGuide({ userId, onConnected }: { userId: string | unde
     onSuccess: async (result) => {
       setAppSecret(""); setToken("");
       await qc.invalidateQueries({ queryKey: ["meta", userId] });
-      toast.success(result.canManage ? `App conectado: ${result.name}` : `App conectado em modo leitura: ${result.name}`);
+      toast.success(result.canManage ? `App conectado: ${result.name}` : `App conectado em modo leitura: ${result.name}`, {
+        description: result.replacedLegacy ? "Sua conexão antiga com o Facebook foi substituída por este app." : undefined,
+      });
       onConnected?.();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível conectar o app."),
@@ -93,12 +95,12 @@ export function MetaOwnAppGuide({ userId, onConnected }: { userId: string | unde
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="meta-app-secret" className="text-xs">Chave secreta do app</Label>
-          <Input id="meta-app-secret" type={show ? "text" : "password"} placeholder="32 letras e números" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} autoComplete="new-password" />
+          <Input id="meta-app-secret" type={show ? "text" : "password"} placeholder="32 letras e números" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore spellCheck={false} />
         </div>
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="meta-app-token" className="text-xs">Token gerado no passo 6</Label>
-        <Input id="meta-app-token" type={show ? "text" : "password"} placeholder="Começa com EAA…" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="new-password" />
+        <Input id="meta-app-token" type={show ? "text" : "password"} placeholder="Começa com EAA…" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore spellCheck={false} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => setShow((v) => !v)} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
@@ -108,6 +110,7 @@ export function MetaOwnAppGuide({ userId, onConnected }: { userId: string | unde
           {connect.isPending ? <Loader2 className="animate-spin" /> : <PlugZap />}{connect.isPending ? "Conferindo na Meta…" : "Conectar meu app"}
         </Button>
       </div>
+      <p className="text-xs text-muted-foreground">Sem análise da Meta, o app tem um limite de consultas por conta de anúncio. Se aparecer “A Meta limitou as consultas”, espere uns minutos: os dados voltam sozinhos. Evite sincronizar várias vezes seguidas e regras automáticas muito frequentes em muitas contas.</p>
       <p className="text-xs text-muted-foreground">A chave e o token ficam guardados criptografados e nunca voltam a aparecer na tela. Para cancelar o acesso a qualquer momento, desconecte aqui ou apague o token no Gerenciador de Negócios.</p>
     </form>
   </div>;

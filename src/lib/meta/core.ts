@@ -66,16 +66,27 @@ export const ownAppInputSchema = z.object({
   token: z.string().trim().regex(/^[A-Za-z0-9_-]{40,1024}$/, "O token parece incompleto. Copie o texto inteiro gerado pela Meta."),
 }).strict();
 
-export interface OwnAppTokenInfo { app_id?: string | undefined; type?: string | undefined; is_valid?: boolean | undefined; expires_at?: number | undefined; scopes?: string[] | undefined }
+export interface OwnAppTokenInfo {
+  app_id?: string | undefined; application?: string | undefined; type?: string | undefined; is_valid?: boolean | undefined;
+  expires_at?: number | undefined; data_access_expires_at?: number | undefined; scopes?: string[] | undefined;
+  error?: { code?: number | undefined; message?: string | undefined } | undefined;
+}
 export type OwnAppTokenCheck =
   | { ok: false; error: string }
   | { ok: true; expiresAt: string | null; extend: boolean; canManage: boolean };
 
+const OTHER_APP = "Esse token foi gerado em outro app. Ao gerar o token, escolha o mesmo app do ID informado.";
+
 /** Decides whether a pasted token can be saved: valid, issued by the informed app and able to read ads. */
 export function evaluateOwnAppToken(info: OwnAppTokenInfo, appId: string, now = Date.now()): OwnAppTokenCheck {
+  // Meta answers a token from another app with is_valid=false plus an error, so check the app first.
+  if (info.app_id && info.app_id !== appId) return { ok: false, error: OTHER_APP };
+  if (!info.is_valid && !info.app_id && /\bapp(lication)?\b/i.test(info.error?.message ?? "")) return { ok: false, error: OTHER_APP };
   const expiresMs = info.expires_at ? info.expires_at * 1000 : null;
   if (!info.is_valid || (expiresMs !== null && expiresMs <= now)) return { ok: false, error: "Esse token não é válido ou já expirou. Gere um novo e cole de novo." };
-  if (info.app_id !== appId) return { ok: false, error: "Esse token foi gerado em outro app. Ao gerar o token, escolha o mesmo app do ID informado." };
+  if (info.type !== "SYSTEM_USER" && info.type !== "USER") return { ok: false, error: "Esse não é um token de usuário. Gere o token no usuário do sistema (passo 6), não um token de página ou do app." };
+  // Personal tokens also lose data access after ~90 days without the person using the app.
+  if (info.data_access_expires_at && info.data_access_expires_at * 1000 <= now) return { ok: false, error: "Esse token perdeu o acesso aos dados da Meta. Gere um novo e cole de novo." };
   const scopes = info.scopes ?? [];
   if (!scopes.includes("ads_read")) return { ok: false, error: "Falta a permissão ads_read no token. Gere outro marcando ads_read e ads_management." };
   return {
@@ -85,4 +96,10 @@ export function evaluateOwnAppToken(info: OwnAppTokenInfo, appId: string, now = 
     extend: info.type === "USER" && expiresMs !== null,
     canManage: scopes.includes("ads_management"),
   };
+}
+
+/** Days until a connection stops working, or null when it never expires. Used for the renewal warning. */
+export function daysUntilExpiry(expiresAt: string | null, now = Date.now()) {
+  if (!expiresAt) return null;
+  return Math.floor((Date.parse(expiresAt) - now) / 86_400_000);
 }

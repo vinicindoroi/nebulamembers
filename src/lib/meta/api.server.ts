@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { accountSchema, campaignSchema, insightSchema, campaignMetrics, metaDateRange, type MetaAccount, type MetaPeriod, type MetaReport } from "./core";
+import { accountSchema, campaignSchema, insightSchema, campaignMetrics, metaDateRange, type MetaAccount, type MetaPeriod, type MetaReport } from "./core.ts";
 
 export function metaConfig() {
   const appId = process.env["META_APP_ID"];
@@ -9,15 +9,38 @@ export function metaConfig() {
   if (!appId || !appSecret || !configId || !version || !/^v\d+\.\d+$/.test(version)) return null;
   return { appId, appSecret, configId, version };
 }
+/** Newest-but-settled default; Marketing API versions expire about a year after release. */
+export const DEFAULT_META_GRAPH_VERSION = "v26.0";
+/** Oldest major still accepted from META_GRAPH_VERSION; older values fall back to the default. */
+const MIN_META_GRAPH_MAJOR = 25;
 /** Graph version for every Meta call; own-app connections work even without the Nebula app settings. */
 export function metaGraphVersion() {
   const version = process.env["META_GRAPH_VERSION"];
-  return version && /^v\d+\.\d+$/.test(version) ? version : "v23.0";
+  const match = version ? /^v(\d+)\.\d+$/.exec(version) : null;
+  return match && Number(match[1]) >= MIN_META_GRAPH_MAJOR ? version! : DEFAULT_META_GRAPH_VERSION;
 }
+const QUOTA_CODES = [4, 17, 32, 613, 80000, 80003, 80004, 80014];
+const PERMISSION_CODES = [10, 200, 294];
 export class MetaError extends Error {
-  constructor(public status: number, public code: number, message: string, public retryAt: string | null = null) { super(message); }
+  // Plain fields (no constructor parameter properties) so Node's type stripping can load this file in tests.
+  status: number;
+  code: number;
+  retryAt: string | null;
+  constructor(status: number, code: number, message: string, retryAt: string | null = null) {
+    super(message);
+    this.status = status; this.code = code; this.retryAt = retryAt;
+  }
   get reconnect() { return this.code === 190; }
-  get quota() { return this.status === 429 || [4, 17, 32, 613, 80004].includes(this.code); }
+  get quota() { return this.status === 429 || QUOTA_CODES.includes(this.code); }
+  get permission() { return PERMISSION_CODES.includes(this.code) || (this.code > 200 && this.code < 300); }
+}
+
+/** Plain-Portuguese text for the Meta errors members actually hit; Meta's own text otherwise. */
+export function friendlyMetaMessage(code: number, status: number, metaText: string) {
+  if (code === 190) return "A Meta não aceita mais este acesso (token vencido, apagado ou trocado). Gere um token novo e conecte de novo.";
+  if (status === 429 || QUOTA_CODES.includes(code)) return "A Meta limitou as consultas desta conta por alguns minutos. Os dados voltam sozinhos; evite sincronizar várias vezes seguidas.";
+  if (PERMISSION_CODES.includes(code) || (code > 200 && code < 300)) return "A Meta recusou: esta conexão não tem permissão para isso nesta conta. Confira se a conta foi liberada com \"Gerenciar campanhas\" para o usuário do sistema.";
+  return `Meta (${status}): ${metaText}`;
 }
 async function jsonResponse(response: Response, sensitive: string[]) {
   const body: unknown = await response.json().catch(() => null);
@@ -28,7 +51,8 @@ async function jsonResponse(response: Response, sensitive: string[]) {
     message = message.replace(/https?:\/\/\S+/g, "[endereço omitido]").slice(0, 400);
     const retryHeader = response.headers.get("Retry-After");
     const retryTime = retryHeader ? Number.isFinite(Number(retryHeader)) ? Date.now() + Number(retryHeader) * 1000 : Date.parse(retryHeader) : 0;
-    throw new MetaError(response.status, failure.success ? failure.data.error.code ?? 0 : 0, `Meta (${response.status}): ${message}`, new Date(Math.max(Date.now() + 15 * 60_000, Number.isFinite(retryTime) ? retryTime : 0)).toISOString());
+    const code = failure.success ? failure.data.error.code ?? 0 : 0;
+    throw new MetaError(response.status, code, friendlyMetaMessage(code, response.status, message), new Date(Math.max(Date.now() + 15 * 60_000, Number.isFinite(retryTime) ? retryTime : 0)).toISOString());
   }
   return body;
 }
@@ -52,13 +76,21 @@ export async function inspectMetaToken(appId: string, appSecret: string, token: 
   url.search = new URLSearchParams({ input_token: token }).toString();
   const response = await fetch(url, { headers: { Authorization: `Bearer ${appId}|${appSecret}` }, signal: AbortSignal.timeout(15_000), redirect: "manual" });
   const body = await jsonResponse(response, [token, appSecret]);
-  return z.object({ data: z.object({ app_id: z.string().optional(), type: z.string().optional(), is_valid: z.boolean().optional(), expires_at: z.number().optional(), scopes: z.array(z.string()).optional() }) }).parse(body).data;
+  return z.object({ data: z.object({
+    app_id: z.string().optional(), application: z.string().optional(), type: z.string().optional(), is_valid: z.boolean().optional(),
+    expires_at: z.number().optional(), data_access_expires_at: z.number().optional(), scopes: z.array(z.string()).optional(),
+    error: z.object({ code: z.number().optional(), message: z.string().optional() }).optional(),
+  }) }).parse(body).data;
 }
 /** Trades a short personal token from the member's own app for the 60-day one. */
 export async function extendMetaToken(appId: string, appSecret: string, token: string) {
-  const url = new URL(`https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token`);
-  url.search = new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: "fb_exchange_token", fb_exchange_token: token }).toString();
-  const response = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "manual" });
+  // POST keeps the secret and the token out of the URL (and so out of any request log).
+  const response = await fetch(`https://graph.facebook.com/${metaGraphVersion()}/oauth/access_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: appId, client_secret: appSecret, grant_type: "fb_exchange_token", fb_exchange_token: token }),
+    signal: AbortSignal.timeout(15_000), redirect: "manual",
+  });
   const long = z.object({ access_token: z.string(), expires_in: z.number().optional() }).parse(await jsonResponse(response, [token, appSecret]));
   return { token: long.access_token, expiresAt: long.expires_in && long.expires_in > 0 ? new Date(Date.now() + long.expires_in * 1000).toISOString() : null };
 }
@@ -115,10 +147,15 @@ export function createMetaReader(token: string, appSecret?: string | null) {
       if (!permissions.rows.some((p) => p.permission === "ads_read" && p.status === "granted")) throw new Error("Autorize a leitura das campanhas para conectar o Facebook.");
       return z.object({ id: z.string(), name: z.string() }).parse(await get("me", { fields: "id,name" }));
     },
-    /** Direct accounts plus Business Manager (owned + client) accounts, like TRACKLY: /me/adaccounts misses BM-only access. */
-    async accounts() {
+    /**
+     * Direct accounts plus Business Manager (owned + client) accounts, like TRACKLY: /me/adaccounts misses BM-only access.
+     * `businessEdges: false` for system-user tokens: /me/adaccounts is exactly what was assigned to them, while the BM
+     * edges can list accounts the token cannot read, which would break every report that includes them.
+     */
+    async accounts(options: { businessEdges?: boolean } = {}) {
       const fields = "id,name,currency,timezone_name,account_status";
       const direct = await list("me/adaccounts", accountSchema, { fields });
+      if (options.businessEdges === false) return direct;
       const byId = new Map(direct.rows.map((a) => [a.id, a]));
       try {
         const businesses = await list("me/businesses", z.object({ id: z.string() }), { fields: "id" });

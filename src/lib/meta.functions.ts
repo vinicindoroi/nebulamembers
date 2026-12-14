@@ -69,7 +69,9 @@ export const connectOwnMetaApp = createServerFn({ method: "POST" })
     let info;
     try { info = await inspectMetaToken(data.appId, data.appSecret, data.token); }
     catch (error) {
-      if (error instanceof MetaError) throw new Error("A Meta não reconheceu esse ID do app com essa chave secreta. Confira os dois em Configurações do app → Básico.");
+      if (error instanceof MetaError && error.quota) throw new Error("A Meta limitou as consultas por alguns minutos. Espere um pouco e tente conectar de novo.");
+      // 101 = app id/secret pair rejected; 190 here is the app token built from them, not the pasted token.
+      if (error instanceof MetaError && (error.code === 101 || error.code === 190 || error.code === 100)) throw new Error("A Meta não reconheceu esse ID do app com essa chave secreta. Confira os dois em Configurações do app → Básico.");
       throw new Error("Não foi possível falar com a Meta agora. Tente de novo em instantes.");
     }
     const check = evaluateOwnAppToken(info, data.appId);
@@ -86,15 +88,18 @@ export const connectOwnMetaApp = createServerFn({ method: "POST" })
     const db = await metaStore();
     const { error: cacheError } = await db.from("student_meta_reports").delete().eq("user_id", context.userId).like("cache_key", "accounts:%");
     if (cacheError) throw new Error("Não foi possível atualizar a conexão.");
-    await db.from("student_meta_connections").delete().eq("user_id", context.userId).eq("facebook_user_id", "legacy");
+    // The pre-multi-profile row is replaced; tell the member instead of removing it silently.
+    const { data: legacy } = await db.from("student_meta_connections").delete().eq("user_id", context.userId).eq("facebook_user_id", "legacy").select("id");
+    // The system user is usually called "Nebula" (guide step 4) for everyone; the app's own name tells connections apart.
+    const name = info.application?.trim() || identity.name || `App ${data.appId}`;
     const { error } = await db.from("student_meta_connections").upsert({
-      user_id: context.userId, facebook_user_id: identity.id, facebook_name: identity.name ?? `App ${data.appId}`,
-      token_ciphertext: await encryptMetaToken(token, context.userId), app_id: data.appId,
-      app_secret_ciphertext: await encryptMetaToken(data.appSecret, context.userId), can_manage: check.canManage,
+      user_id: context.userId, facebook_user_id: identity.id, facebook_name: name,
+      token_ciphertext: await encryptMetaToken(token, context.userId, "token"), app_id: data.appId,
+      app_secret_ciphertext: await encryptMetaToken(data.appSecret, context.userId, "app-secret"), can_manage: check.canManage,
       expires_at: expiresAt, connected_at: new Date().toISOString(),
     }, { onConflict: "user_id,facebook_user_id" });
     if (error) throw new Error("Não foi possível salvar a conexão do seu app.");
-    return { name: identity.name ?? `App ${data.appId}`, canManage: check.canManage, expiresAt };
+    return { name, canManage: check.canManage, expiresAt, replacedLegacy: (legacy?.length ?? 0) > 0 };
   });
 
 export const getMetaConnection = createServerFn({ method: "POST" })
@@ -154,8 +159,8 @@ export const getDashboardMetaSpend = createServerFn({ method: "POST" })
     const { dashboardInvestment } = await import("./meta/dashboard-roas");
     const input = { level: "account" as const, from: data.from, to: data.to, refresh: data.refresh, maxAgeMs: 3 * 60_000 };
     let result = await fetchMetaCampaignRows(context.userId, input);
-    // One retry for accounts that failed transiently (rate limits across many accounts).
-    if (result.warnings.length || result.rows.length !== result.targets.length) result = await fetchMetaCampaignRows(context.userId, input);
+    // One retry for accounts that failed transiently. Never after a Meta throttle: an immediate retry only spends more quota.
+    if (!result.quotaLimited && (result.warnings.length || result.rows.length !== result.targets.length)) result = await fetchMetaCampaignRows(context.userId, input);
     const currencies = [...new Set(result.rows.flatMap((row) => row.currency ? [row.currency.toUpperCase()] : []))];
     const rates = Object.fromEntries(await Promise.all(currencies.map(async (currency) => [currency, await exchangeRate(currency, data.currency)] as const)));
     const complete = result.warnings.length === 0 && result.rows.length === result.targets.length;

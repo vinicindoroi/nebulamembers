@@ -132,6 +132,11 @@ export async function evaluateAutomationRule(admin: Db, inputRule: AutomationRul
       affected.push({ ...base, error: "Conta sem conexão Meta ativa." });
       continue;
     }
+    if (!simulate && !target!.canManage) {
+      hadError = true;
+      affected.push({ ...base, error: "Conexão Meta somente leitura para esta conta. Gere um token com ads_management e conecte de novo para a regra poder editar." });
+      continue;
+    }
     if (!simulate && ((isBudget && remainingBudget <= 0) || (isBid && remainingBid <= 0))) {
       affected.push({ ...base, skipped: isBudget ? "global_budget_limit" : "global_bid_limit" });
       continue;

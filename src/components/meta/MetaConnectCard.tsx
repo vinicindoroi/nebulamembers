@@ -9,6 +9,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useMetaConnection } from "@/hooks/use-meta-connection";
 import { MetaOwnAppGuide } from "./MetaOwnAppGuide";
 import { disconnectMeta, setMetaAccountsEnabled } from "@/lib/meta.functions";
+import { daysUntilExpiry } from "@/lib/meta/core";
 import { toast } from "sonner";
 
 const STATUS: Record<number, { label: string; className: string }> = {
@@ -81,6 +82,12 @@ export function MetaConnectCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{p.name}</span>{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
             <p className="mt-0.5 text-xs text-muted-foreground">{p.ownApp ? `App próprio${p.appId ? ` ${p.appId}` : ""} · ` : "App da Nebula · "}{p.expiresAt ? `acesso válido até ${new Date(p.expiresAt).toLocaleDateString("pt-BR")}` : "acesso sem data de validade"}</p>
+            {(() => {
+              // Tokens set to "60 dias" are not renewed automatically: warn a week ahead so automations don't stop silently.
+              const days = p.reconnect ? null : daysUntilExpiry(p.expiresAt);
+              return days !== null && days <= 7 ? <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />{days <= 0 ? "O acesso vence hoje." : `O acesso vence em ${days} dia${days === 1 ? "" : "s"}.`} {p.ownApp ? "Gere um token novo com validade Nunca (passo 6) e conecte de novo." : "Conecte de novo para renovar."} Sem isso, campanhas e regras automáticas param.</p> : null;
+            })()}
+            {p.error && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warning"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />{p.error}</p>}
             {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />{p.ownApp ? "O token expirou ou foi apagado na Meta. Gere um novo (passo 6) e conecte de novo." : "Autorização expirada. Conecte de novo pelo seu app próprio."}</p>}
           </div>
           <div className="flex shrink-0 gap-2">

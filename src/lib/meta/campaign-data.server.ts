@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { buildRow, INSIGHT_FIELDS, type CampaignLevel, type CampaignRow, type MetaInsight } from "./campaign-rows";
 import { loadProfiles } from "./profiles.server";
-import { createMetaReader } from "./api.server";
+import { createMetaReader, MetaError } from "./api.server";
 import { cachedMeta, saveMetaCache } from "./storage.server";
 
 export type MetaCampaignRow = CampaignRow & {
@@ -11,7 +11,7 @@ export type MetaCampaignRow = CampaignRow & {
   bid_amount?: string | null;
 };
 type ProfileList = Awaited<ReturnType<typeof loadProfiles>>;
-type Target = { account: ProfileList["profiles"][number]["accounts"][number]; token: string; secret: string | null };
+type Target = { account: ProfileList["profiles"][number]["accounts"][number]; token: string; secret: string | null; canManage: boolean };
 type CachedRows = { rows: MetaCampaignRow[]; fetchedAt: string };
 
 export type FetchMetaRowsInput = {
@@ -61,15 +61,19 @@ async function targetsForSelection(userId: string, targets: Target[], input: Fet
 export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRowsInput) {
   const { profiles } = await loadProfiles(userId);
   const seen = new Set<string>();
+  // loadProfiles lists editing connections first, so a shared account is read and edited through one that may change it.
   const targets = profiles.flatMap((profile) => {
     if (!profile.token) return [] as Target[];
     return profile.accounts
       .filter((account) => account.enabled && (!input.adAccountIds?.length || input.adAccountIds.includes(account.id)) && !seen.has(account.id) && seen.add(account.id))
-      .map((account) => ({ account, token: profile.token!, secret: profile.secret }));
+      .map((account) => ({ account, token: profile.token!, secret: profile.secret, canManage: profile.canManage }));
   });
   const selectedTargets = await targetsForSelection(userId, targets, input);
   const rows: MetaCampaignRow[] = [];
-  const warnings: string[] = [];
+  // A connection that failed to load hides its accounts; say so, so totals (e.g. Dashboard ROAS) are never shown as complete.
+  const warnings: string[] = profiles.filter((p) => p.error).map((p) => `${p.name}: ${p.error}`);
+  /** True when Meta throttled any read: retrying right away only burns more of the account's quota. */
+  let quotaLimited = false;
   let fetchedAt = new Date().toISOString();
 
   await Promise.all(selectedTargets.map(async ({ account, token, secret }) => {
@@ -86,6 +90,7 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
     }
 
     const reader = createMetaReader(token, secret);
+    let nodesLimited = false;
     const time_range = JSON.stringify({ since: input.from, until: input.to });
     const scopeFilters: Array<{ field: string; operator: "IN"; value: string[] }> = [];
     if ((input.level === "adset" || input.level === "ad") && input.campaignIds?.length) scopeFilters.push({ field: "campaign.id", operator: "IN", value: input.campaignIds });
@@ -110,10 +115,16 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
         }), {
           fields,
           filtering: JSON.stringify([{ field: "effective_status", operator: "NOT_IN", value: ["DELETED"] }, ...scopeFilters]),
-        }).then((objects) => objects.rows.map((object) => ({ ...object, status: object.effective_status ?? null })));
+        }).then((objects) => {
+          if (objects.retryAt) { nodesLimited = quotaLimited = true; warnings.push(`${account.name}: ${objects.warning ?? "lista incompleta"}`); }
+          return objects.rows.map((object) => ({ ...object, status: object.effective_status ?? null }));
+        });
       }
       const [insights, nodes] = await Promise.all([insightsPromise, nodesPromise]);
+      if (insights.retryAt) quotaLimited = true;
       if (insights.warning) warnings.push(`${account.name}: ${insights.warning}`);
+      // A throttled list is partial: caching it would hide the missing items for 15 minutes.
+      const partial = !!insights.retryAt || nodesLimited;
       const idKey = input.level === "account" ? "account_id" : `${input.level}_id`;
       const byId = new Map(insights.rows.map((insight) => [String(insight[idKey] ?? ""), insight as unknown as MetaInsight]));
       const plain = nodes.map((node) => ({
@@ -123,12 +134,13 @@ export async function fetchMetaCampaignRows(userId: string, input: FetchMetaRows
         parent_adset: node.adset_id ?? null,
         ...(node.bid_amount !== undefined ? { bid_amount: node.bid_amount } : {}),
       }));
-      await saveMetaCache(userId, key, { rows: plain, fetchedAt } as never);
+      if (!partial) await saveMetaCache(userId, key, { rows: plain, fetchedAt } as never);
       rows.push(...plain);
     } catch (error) {
+      if (error instanceof MetaError && error.quota) quotaLimited = true;
       warnings.push(`${account.name}: ${error instanceof Error ? error.message : "falha"}`);
     }
   }));
 
-  return { rows, warnings, fetchedAt, targets: selectedTargets };
+  return { rows, warnings, fetchedAt, targets: selectedTargets, quotaLimited };
 }
