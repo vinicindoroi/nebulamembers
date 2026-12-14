@@ -29,12 +29,16 @@ const STEPS: Array<{ title: string; body: ReactNode }> = [
     body: <>Abra <Out href="https://developers.facebook.com/apps/creation/">developers.facebook.com/apps</Out> e clique em <B>Criar app</B>. Dê um nome (ex.: “Meu painel”), informe seu e-mail e escolha o caso de uso <B>Criar e gerenciar anúncios com a API de Marketing</B>. Em <B>Empresa</B>, selecione o portfólio empresarial (BM) dono das suas contas de anúncio e conclua. O app pode ficar em modo de desenvolvimento: não precisa publicar nem pedir análise.</>,
   },
   {
+    title: "Ative as permissões de anúncios no app",
+    body: <>No painel do app, abra <B>Casos de uso</B>, clique em <B>Personalizar</B> no caso de uso de anúncios e ative <Chip value="ads_read" /> e <Chip value="ads_management" />. Sem isso, a Meta mostra “Nenhuma permissão disponível” na hora de gerar o token.</>,
+  },
+  {
     title: "Copie o ID e a chave secreta do app",
-    body: <>No painel do app, vá em <B>Configurações do app → Básico</B>. Copie o <B>ID do Aplicativo</B> e, em <B>Chave Secreta do Aplicativo</B>, clique em <B>Mostrar</B> e copie também.</>,
+    body: <>Ainda no app, vá em <B>Configurações do app → Básico</B>. Copie o <B>ID do Aplicativo</B> e, em <B>Chave Secreta do Aplicativo</B>, clique em <B>Mostrar</B> e copie também.</>,
   },
   {
     title: "Crie um usuário do sistema",
-    body: <>Abra as <Out href="https://business.facebook.com/settings/system-users">Configurações do negócio → Usuários → Usuários do sistema</Out>, clique em <B>Adicionar</B>, dê o nome “Nebula” e escolha a função <B>Administrador</B>. É ele que representa o painel, sem depender do seu login pessoal.</>,
+    body: <>Abra as <Out href="https://business.facebook.com/settings/system-users">Configurações do negócio → Usuários → Usuários do sistema</Out>, clique em <B>Adicionar</B>, dê o nome “Nebula” e crie. É ele que representa o painel, sem depender do seu login pessoal. Confira também em <B>Contas → Apps</B> se o seu app aparece; se não, use <B>Adicionar → Conectar um ID de app</B>.</>,
   },
   {
     title: "Libere o app e as contas de anúncio para ele",
@@ -42,7 +46,7 @@ const STEPS: Array<{ title: string; body: ReactNode }> = [
   },
   {
     title: "Gere o token",
-    body: <>Ainda no usuário do sistema, clique em <B>Gerar token</B>, escolha o seu app, validade <B>Nunca</B> e marque as permissões <Chip value="ads_read" /> <Chip value="ads_management" /> <Chip value="business_management" />. Clique em <B>Gerar token</B> e copie: a Meta só mostra esse texto uma vez.</>,
+    body: <>Ainda no usuário do sistema, clique em <B>Gerar token</B>, escolha o seu app, validade <B>Nunca</B> e marque <Chip value="ads_read" /> <Chip value="ads_management" /> <Chip value="business_management" />. Clique em <B>Gerar token</B> e copie: a Meta só mostra esse texto uma vez. Se aparecer “Nenhuma permissão disponível”, revise os passos 2 e 5.</>,
   },
   {
     title: "Cole os três dados abaixo e conecte",
@@ -93,7 +97,7 @@ export function MetaOwnAppGuide({ userId, onConnected }: { userId: string | unde
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="meta-app-token" className="text-xs">Token gerado no passo 5</Label>
+        <Label htmlFor="meta-app-token" className="text-xs">Token gerado no passo 6</Label>
         <Input id="meta-app-token" type={show ? "text" : "password"} placeholder="Começa com EAA…" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="new-password" />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">

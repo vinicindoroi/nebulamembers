@@ -26,12 +26,17 @@ async function readerForNode(userId: string, id: string) {
   const { loadProfiles } = await import("./meta/profiles.server");
   const { createMetaReader } = await import("./meta/api.server");
   const { profiles } = await loadProfiles(userId);
+  let readOnly = false;
   for (const p of profiles) {
     if (!p.token) continue;
     const reader = createMetaReader(p.token, p.secret);
     const node = await reader.get(id, { fields: "account_id" }).catch(() => null) as { account_id?: string } | null;
-    if (node?.account_id && p.accounts.some((a) => a.enabled && a.id === `act_${node.account_id}`)) return reader;
+    if (!node?.account_id || !p.accounts.some((a) => a.enabled && a.id === `act_${node.account_id}`)) continue;
+    if (p.canManage) return reader;
+    // Another connection may still be allowed to edit this item; only report read-only when none can.
+    readOnly = true;
   }
+  if (readOnly) throw new Error("Essa conexão é somente leitura. Gere um token com a permissão ads_management e conecte de novo para editar por aqui.");
   throw new Error("Esse item não pertence a uma conta de anúncios ativa sua.");
 }
 

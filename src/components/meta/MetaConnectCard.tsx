@@ -61,7 +61,7 @@ export function MetaConnectCard() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">Conectar seu app Meta</p>
-          <p className="text-xs text-muted-foreground">{connection.isPending ? "Consultando conexões…" : connection.isError ? "Não foi possível consultar suas conexões." : !data?.configured ? "Aguardando ativação pela administração." : profiles.length ? `${profiles.length} conex${profiles.length === 1 ? "ão ativa" : "ões ativas"} · suas campanhas aparecem no Dashboard` : "Crie seu próprio app na Meta e veja suas campanhas no Dashboard. Leva uns 10 minutos."}</p>
+          <p className="text-xs text-muted-foreground">{connection.isPending ? "Consultando conexões…" : connection.isError ? "Não foi possível consultar suas conexões." : !data?.configured ? "Aguardando ativação pela administração." : profiles.length ? `${profiles.length} conex${profiles.length === 1 ? "ão ativa" : "ões ativas"} · suas campanhas aparecem no Dashboard` : "Crie seu próprio app na Meta e veja suas campanhas no Dashboard. Leva uns 10 a 15 minutos."}</p>
         </div>
         {connection.isError ? <Button variant="outline" size="sm" onClick={() => connection.refetch()}>Tentar novamente</Button> :
           <Button size="sm" variant={profiles.length ? "outline" : "ghost"} disabled={!data?.configured} aria-expanded={guideOpen} onClick={() => setGuideChoice(!guideOpen)}>
@@ -81,7 +81,7 @@ export function MetaConnectCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{p.name}</span>{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
             <p className="mt-0.5 text-xs text-muted-foreground">{p.ownApp ? `App próprio${p.appId ? ` ${p.appId}` : ""} · ` : "App da Nebula · "}{p.expiresAt ? `acesso válido até ${new Date(p.expiresAt).toLocaleDateString("pt-BR")}` : "acesso sem data de validade"}</p>
-            {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />{p.ownApp ? "O token expirou ou foi apagado na Meta. Gere um novo (passo 5) e conecte de novo." : "Autorização expirada. Conecte de novo pelo seu app próprio."}</p>}
+            {p.reconnect && <p className="mt-1.5 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />{p.ownApp ? "O token expirou ou foi apagado na Meta. Gere um novo (passo 6) e conecte de novo." : "Autorização expirada. Conecte de novo pelo seu app próprio."}</p>}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant="outline" disabled={connection.isFetching} onClick={() => connection.refetch()}><RefreshCw className={connection.isFetching ? "animate-spin" : ""} /> Sincronizar</Button>
@@ -96,7 +96,7 @@ export function MetaConnectCard() {
               <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={toggle.isPending || enabledCount === 0} onClick={() => toggle.mutate({ accountIds: p.accounts.map((a) => a.id), enabled: false })}>Desativar todas</Button>
             </div>}
           </div>
-          {p.accounts.length === 0 ? <div className="rounded-md border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">Nenhuma conta de anúncio encontrada. {p.ownApp ? "Atribua as contas de anúncio ao usuário do sistema (passo 4) e clique em " : "Clique em "}<span className="font-medium text-foreground">Sincronizar</span>.</div> :
+          {p.accounts.length === 0 ? <div className="rounded-md border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">Nenhuma conta de anúncio encontrada. {p.ownApp ? "Atribua as contas de anúncio ao usuário do sistema (passo 5) e clique em " : "Clique em "}<span className="font-medium text-foreground">Sincronizar</span>.</div> :
             <ul className="space-y-1.5">{p.accounts.map((a) => { const st = STATUS[a.account_status ?? 0] ?? { label: "—", className: "text-muted-foreground" }; return <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-xs">
               <div className="min-w-0 truncate"><span className={`font-medium ${a.enabled ? "" : "text-muted-foreground"}`}>{a.name}</span><span className="ml-2 text-muted-foreground">{a.id.replace("act_", "")}</span></div>
               <div className="flex shrink-0 items-center gap-2">
