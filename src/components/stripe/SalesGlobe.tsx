@@ -189,9 +189,12 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
 
     const markers = pulseMarkers(performance.now(), phi, theta);
     const globe = createGlobe(canvas, {
+      // COBE 2 sizes the canvas as width × devicePixelRatio itself: pass CSS pixels. Pre-multiplying
+      // made the canvas dpr² and divided the offset by dpr, so on 125%/150% screens the sphere drifted
+      // away from the CSS limb, ping and hover (which assume globeFrame's CSS-pixel framing).
       devicePixelRatio: dpr,
-      width: view.width * dpr,
-      height: view.height * dpr,
+      width: view.width,
+      height: view.height,
       phi,
       theta,
       scale: view.scale,
@@ -378,7 +381,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
     const ro = new ResizeObserver(() => {
       view = frameFor(wrap.offsetWidth || view.width, wrap.offsetHeight || view.height);
       publishFrame();
-      globe.update({ width: view.width * dpr, height: view.height * dpr, scale: view.scale, offset: view.offset });
+      globe.update({ width: view.width, height: view.height, scale: view.scale, offset: view.offset });
     });
     ro.observe(wrap);
     requestAnimationFrame(() => { canvas.style.opacity = "1"; });
