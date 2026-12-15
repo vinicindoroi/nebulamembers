@@ -1385,7 +1385,10 @@
 .cmd-row { transition: background-color 0.2s ease, box-shadow 0.2s ease; }
 .cmd-row:hover, .cmd-row:focus-visible { background: color-mix(in oklab, var(--foreground) 4%, transparent); outline: none; }
 .cmd-row:focus-visible { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 55%, transparent); }
-.cmd-row-on { background: color-mix(in oklab, var(--primary) 9%, transparent) !important; box-shadow: inset 2px 0 0 var(--primary); }
+.cmd-row-on {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--primary) 16%, transparent), color-mix(in oklab, var(--primary) 4%, transparent)) !important;
+  box-shadow: inset 2px 0 0 var(--primary), inset 0 0 0 1px color-mix(in oklab, var(--primary) 18%, transparent);
+}
 
 /* Globe hover card — liquid glass */
 .globe-hover-card {
@@ -3144,13 +3147,35 @@
 
 /* Country list floating over the planet */
 .cmd-dock {
-  border-radius: 16px;
+  position: relative;
+  isolation: isolate;
+  border-radius: 18px;
   padding: 0.7rem 0.6rem 0.6rem;
-  border: 1px solid color-mix(in oklab, var(--foreground) 11%, transparent);
-  background: color-mix(in oklab, var(--globe-space) 74%, transparent);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 24px 50px -30px rgb(0 0 0 / 0.8), inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  /* Same liquid glass as the globe country card: sheen + brand glow + a smoked tint of the
+     planet's space colour, so it stays readable even where the backdrop blur is skipped. */
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--foreground) 10%, transparent) 0%, color-mix(in oklab, var(--foreground) 3%, transparent) 45%, color-mix(in oklab, var(--foreground) 7%, transparent) 100%),
+    radial-gradient(120% 70% at 0% 0%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 60%),
+    color-mix(in oklab, var(--globe-space) 52%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5) brightness(.9);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5) brightness(.9);
+  box-shadow:
+    0 24px 50px -28px rgb(0 0 0 / 0.85),
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 10%, transparent),
+    inset 0 -1px 0 rgb(0 0 0 / .18);
   animation: cmd-rise 0.8s 0.25s var(--ease-fluid, ease-out) backwards;
+}
+.cmd-dock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 16%, transparent), transparent 35%);
+  mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000);
 }
 @media (prefers-reduced-motion: reduce) { .cmd-dock { animation: none; } }
 
