@@ -1,7 +1,7 @@
 // Browser-only: imports the WebGL globe. Load with React.lazy behind <ClientOnly>.
 import { useEffect, useRef, useState } from "react";
 import createGlobe from "cobe";
-import { globeFrame, projectGlobePoint, type GlobeView } from "@/lib/globe-projection";
+import { globeFrame, liftedLocation, projectGlobePoint, type GlobeView } from "@/lib/globe-projection";
 import { windowLabel, type SalesWindow } from "@/lib/stripe-sales";
 import { countryName, money } from "./format";
 import { Flag } from "./Flag";
@@ -28,8 +28,8 @@ function token(name: string) {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const TILT_MAX = 1.35;
-// Height of every marker above the sphere (sales lights and country relief). Kept low so raised
-// dots stay over their land; projectGlobePoint receives the same value.
+// Height of every marker above the sphere (sales lights and country relief). Markers are re-aimed with
+// liftedLocation each frame, so on screen they sit on their surface point: hover and ping project at 0.
 const RELIEF_ELEVATION = 0.01;
 
 const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
@@ -103,9 +103,10 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       };
     });
     // Relief: the land dots of every country that sold in the selected window sit slightly raised
-    // above the surface and glow brighter the more that country sold. Raised dots drift away from
-    // their land dot as they approach the limb, so they shrink and vanish towards the edge: the
-    // relief only reads where the country faces the viewer, never as a band floating off the planet.
+    // above the surface and glow brighter the more that country sold. COBE lifts markers radially,
+    // which on screen pushes them away from the sphere centre; `liftedLocation` re-aims every raised
+    // dot each frame so it lands exactly on its land dot. They still fade near the limb, where the
+    // relief would read as a band floating off the planet.
     const reliefReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const reliefStart = performance.now();
     const RELIEF_RISE = 900;
@@ -129,7 +130,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       .filter((r) => r.dots.length > 0);
     const reliefEase = (t: number) => (reliefReduce ? 1 : 1 - Math.pow(1 - Math.min(1, (t - reliefStart) / RELIEF_RISE), 3));
     const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-    const reliefMarkers = (t: number, ph: number, th: number) => {
+    const reliefMarkers = (t: number, ph: number, th: number, elev: number) => {
       const ease = reliefEase(t);
       const tgt = targetRef.current?.country ?? "";
       const sp = Math.sin(ph), cp = Math.cos(ph), st = Math.sin(th), ct = Math.cos(th);
@@ -140,14 +141,15 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
           // How squarely the dot faces the camera (1 = centre of the disc, 0 = limb).
           const facing = -sp * ct * d.v[0] + st * d.v[1] + cp * ct * d.v[2];
           if (facing < 0.22) continue;
-          out.push({ location: d.location, size: RELIEF_SIZE * ease * smooth(0.22, 0.55, facing), color });
+          out.push({ location: liftedLocation(d.location, ph, th, elev), size: RELIEF_SIZE * ease * smooth(0.22, 0.55, facing), color });
         }
       }
       return out;
     };
     const FLASH = 900; // ms a flash lasts
     const lightVec = sized.map((m) => toVec(m.location));
-    const pulseMarkers = (t: number, ph: number, th: number) => {
+    // `elev` must be the markerElevation sent to COBE in the same update.
+    const pulseMarkers = (t: number, ph: number, th: number, elev = 0) => {
       const sp = Math.sin(ph), cp = Math.cos(ph), st = Math.sin(th), ct = Math.cos(th);
       const cores: Array<{ location: [number, number]; size: number; color: [number, number, number] }> = [];
       sized.forEach((m, i) => {
@@ -162,9 +164,9 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         const k = e >= 0 && e < FLASH ? e / FLASH : -1; // 0..1 while flashing
         // A flash is a brighter, slightly bigger core; no expanding disc (it read as a dark stain on land).
         const pop = k < 0 ? 0 : Math.sin(Math.PI * Math.min(1, k * 1.6));
-        cores.push({ location: m.location, size: m.core * (0.75 + 0.6 * pop) * edge, color: mix(m.dim, m.bright, pop) });
+        cores.push({ location: liftedLocation(m.location, ph, th, elev), size: m.core * (0.75 + 0.6 * pop) * edge, color: mix(m.dim, m.bright, pop) });
       });
-      return [...reliefMarkers(t, ph, th), ...cores];
+      return [...reliefMarkers(t, ph, th, elev), ...cores];
     };
 
 
@@ -203,7 +205,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       markerColor: sale,
       glowColor: space, // the CSS limb draws the atmosphere; COBE's own glow would double it
       markers,
-      markerElevation: reliefReduce ? RELIEF_ELEVATION : 0,
+      markerElevation: 0, // raised only in the animated update, where markers are re-aimed every frame
       opacity: 1,
     });
 
@@ -228,7 +230,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       if (pointer && !dragging) {
         for (const point of points) {
           if (!point.country) continue;
-          const projected = projectGlobePoint(point.location, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view, RELIEF_ELEVATION);
+          const projected = projectGlobePoint(point.location, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view, 0);
           if (!projected.visible) continue;
           const delta = Math.hypot(projected.x - pointer.x, projected.y - pointer.y);
           if (delta < distance) { next = point; distance = delta; }
@@ -352,7 +354,7 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
         host.style.setProperty("--gy", String(offTheta));
         const pingAt = targetRef.current?.location ?? focus;
         if (pingAt) {
-          const fp = projectGlobePoint(pingAt, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view, RELIEF_ELEVATION);
+          const fp = projectGlobePoint(pingAt, spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4), view, 0);
           host.style.setProperty("--fx", `${fp.x}px`);
           host.style.setProperty("--fy", `${fp.y}px`);
           host.style.setProperty("--fo", fp.visible ? "1" : "0");
@@ -361,7 +363,12 @@ export default function SalesGlobe({ points, focus, currency, period, target = n
       globe.update(
         reduce || sized.length === 0
           ? { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4) }
-          : { phi: spin + offPhi, theta: clamp(tilt + offTheta, -1.4, 1.4), markers: pulseMarkers(performance.now(), spin + offPhi, clamp(tilt + offTheta, -1.4, 1.4)), markerElevation: RELIEF_ELEVATION * reliefEase(performance.now()) },
+          : (() => {
+              const now = performance.now();
+              const ph = spin + offPhi, th = clamp(tilt + offTheta, -1.4, 1.4);
+              const elev = RELIEF_ELEVATION * reliefEase(now);
+              return { phi: ph, theta: th, markers: pulseMarkers(now, ph, th, elev), markerElevation: elev };
+            })(),
       );
       pickCountry();
       raf = requestAnimationFrame(tick);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { projectGlobePoint, globeFrame } from '../src/lib/globe-projection.ts';
+import { projectGlobePoint, globeFrame, liftedLocation } from '../src/lib/globe-projection.ts';
 
 const front = projectGlobePoint([0, -90], 0, 0, 480);
 assert.ok(Math.abs(front.x - 240) < 0.001);
@@ -28,3 +28,21 @@ const flat = projectGlobePoint([30, -90], 0, 0, view, 0);
 assert.ok(Math.abs((frame.cy - flat.y) - frame.r * 0.5) < 0.001);
 assert.ok(frame.cy - projectGlobePoint([30, -90], 0, 0, view, 0.01).y < frame.cy - north.y);
 console.log('Globe projection: front/back, rotation, resize, framed view and elevation passed');
+// Raised relief sits exactly on its land dot on screen, also far from the centre and on a big zoomed planet.
+{
+  const view = { width: 1120, height: 700, scale: 2.4, offset: [180, 420] };
+  const cases = [[[51.5, -0.1], 0.3, 0.6], [[9, 8], -1.2, 0.2], [[-33.9, 151.2], 2.1, -0.5], [[64, 26], 0.9, 0.9], [[40, -100], -0.4, 0.3]];
+  for (const e of [0.01, 0.03]) for (const [loc, phi, theta] of cases) {
+    const base = projectGlobePoint(loc, phi, theta, view, 0);
+    if (!base.visible) continue;
+    const raised = projectGlobePoint(liftedLocation(loc, phi, theta, e), phi, theta, view, e);
+    const drift = projectGlobePoint(loc, phi, theta, view, e);
+    assert.ok(Math.hypot(raised.x - base.x, raised.y - base.y) < 0.01, `lifted ${loc} e=${e}`);
+    assert.ok(raised.visible);
+    // Sanity: without the correction it really drifts.
+    const f = globeFrame(view);
+    if (Math.hypot(base.x - f.cx, base.y - f.cy) > 200) assert.ok(Math.hypot(drift.x - base.x, drift.y - base.y) > 1);
+  }
+  assert.deepEqual(liftedLocation([10, 20], 1, 0.3, 0), [10, 20]);
+}
+console.log("globe-projection: relief lift ok");

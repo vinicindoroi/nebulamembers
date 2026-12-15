@@ -34,3 +34,34 @@ export function projectGlobePoint(location: [number, number], phi: number, theta
   const ndcY = scale * (py - oy / v.height);
   return { x: (ndcX + 1) * v.width / 2, y: (1 - ndcY) * v.height / 2, visible: depth >= 0 || px * px + py * py >= 0.64 };
 }
+
+const SPHERE = 0.8; // COBE sphere radius in its own units
+
+/**
+ * Where to place a marker drawn at `elevation` so that, seen from the camera, it sits exactly on top
+ * of the land dot at `location` (COBE lifts markers radially, which on screen pushes them away from
+ * the sphere centre by (0.8 + e) / 0.8, so raised relief drifted off its country near the edge).
+ * Same rotation as COBE / projectGlobePoint; only valid for points facing the camera.
+ */
+export function liftedLocation(location: [number, number], phi: number, theta: number, elevation: number): [number, number] {
+  if (elevation <= 0) return location;
+  const lat = location[0] * Math.PI / 180;
+  const lon = location[1] * Math.PI / 180 - Math.PI;
+  const x = -Math.cos(lat) * Math.cos(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(lon);
+  const sp = Math.sin(phi), cp = Math.cos(phi), st = Math.sin(theta), ct = Math.cos(theta);
+  // View space (unit sphere): screen x/y and depth towards the camera.
+  const vx = cp * x + sp * z;
+  const vy = sp * st * x + ct * y - cp * st * z;
+  // The raised point must project where the surface dot does: R·u.xy = 0.8·v.xy, on the camera's side.
+  const k = SPHERE / (SPHERE + elevation);
+  const ux = vx * k, uy = vy * k;
+  const uz = Math.sqrt(Math.max(0, 1 - ux * ux - uy * uy));
+  // Back to world space (transpose of the rotation).
+  const wx = cp * ux + sp * st * uy - sp * ct * uz;
+  const wy = ct * uy + st * uz;
+  const wz = sp * ux - cp * st * uy + cp * ct * uz;
+  const outLat = Math.asin(Math.max(-1, Math.min(1, wy))) * 180 / Math.PI;
+  let outLng = (Math.atan2(wz, -wx) + Math.PI) * 180 / Math.PI;
+  outLng = ((outLng + 540) % 360) - 180;
+  return [outLat, outLng];
+}
