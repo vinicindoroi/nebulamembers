@@ -3151,19 +3151,17 @@
   isolation: isolate;
   border-radius: 18px;
   padding: 0.7rem 0.6rem 0.6rem;
-  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
-  /* Same liquid glass as the globe country card: sheen + brand glow + a smoked tint of the
-     planet's space colour, so it stays readable even where the backdrop blur is skipped. */
+  border: 1px solid color-mix(in oklab, var(--foreground) 9%, transparent);
+  /* Clear liquid glass: barely-there sheen and a light smoked tint, so the planet shows through.
+     Keep it subtle — stronger white or tint reads as a frosted, milky panel. */
   background:
-    linear-gradient(135deg, color-mix(in oklab, var(--foreground) 10%, transparent) 0%, color-mix(in oklab, var(--foreground) 3%, transparent) 45%, color-mix(in oklab, var(--foreground) 7%, transparent) 100%),
-    radial-gradient(120% 70% at 0% 0%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 60%),
-    color-mix(in oklab, var(--globe-space) 52%, transparent);
-  backdrop-filter: blur(22px) saturate(1.5) brightness(.9);
-  -webkit-backdrop-filter: blur(22px) saturate(1.5) brightness(.9);
+    linear-gradient(135deg, color-mix(in oklab, var(--foreground) 4%, transparent) 0%, transparent 45%, color-mix(in oklab, var(--foreground) 2.5%, transparent) 100%),
+    color-mix(in oklab, var(--globe-space) 28%, transparent);
+  backdrop-filter: blur(14px) saturate(1.35);
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
   box-shadow:
-    0 24px 50px -28px rgb(0 0 0 / 0.85),
-    inset 0 1px 0 color-mix(in oklab, var(--foreground) 10%, transparent),
-    inset 0 -1px 0 rgb(0 0 0 / .18);
+    0 24px 50px -30px rgb(0 0 0 / 0.75),
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent);
   animation: cmd-rise 0.8s 0.25s var(--ease-fluid, ease-out) backwards;
 }
 .cmd-dock::before {
@@ -3174,7 +3172,7 @@
   padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 16%, transparent), transparent 35%);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 9%, transparent), transparent 30%);
   mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000);
 }
 @media (prefers-reduced-motion: reduce) { .cmd-dock { animation: none; } }
