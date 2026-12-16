@@ -66,7 +66,7 @@ export function StripeSalesPanel({ mock = false, period: extPeriod, onPeriodChan
   const q = useStripeSalesQuery(period, !mock);
 
   const d = mock
-    ? { connected: true as const, livemode: false, accountName: "Conta de exemplo", summary: mockSummary(period), truncated: false }
+    ? { connected: true as const, livemode: false, accountName: "", summary: mockSummary(period), truncated: false }
     : q.data;
   const summary = d && d.connected && "summary" in d ? d.summary : null;
   const metaSpend = useMetaSpend(period, summary?.currency ?? null, !mock, (summary?.otherCurrencies ?? []).map((c) => c.key.toUpperCase()));
