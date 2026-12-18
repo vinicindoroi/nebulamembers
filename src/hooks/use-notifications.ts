@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
+import { isMemberNotificationVisible } from "@/lib/notification-visibility";
 
 export type UserNotification = {
   id: string;
@@ -32,7 +33,7 @@ export function useNotifications() {
         { event: "INSERT", schema: "public", table: "notifications" },
         (payload: any) => {
           // Only show toast if it has sent_at (was sent immediately)
-          if (payload.new?.sent_at && initialLoadDone.current) {
+          if (payload.new?.sent_at && initialLoadDone.current && isMemberNotificationVisible(payload.new)) {
             toast(payload.new.title, {
               description: payload.new.content?.slice(0, 100),
             });
@@ -45,7 +46,7 @@ export function useNotifications() {
         { event: "UPDATE", schema: "public", table: "notifications" },
         (payload: any) => {
           // Notification was updated (e.g. scheduled -> sent)
-          if (payload.new?.sent_at && !payload.old?.sent_at && initialLoadDone.current) {
+          if (payload.new?.sent_at && !payload.old?.sent_at && initialLoadDone.current && isMemberNotificationVisible(payload.new)) {
             toast(payload.new.title, {
               description: payload.new.content?.slice(0, 100),
             });
@@ -79,6 +80,7 @@ export function useNotifications() {
           .from("notifications")
           .select("*")
           .not("sent_at", "is", null)
+          .neq("title", "Abriu um horário na agenda")
           .is("recipient_id", null)
           .order("sent_at", { ascending: false })
           .limit(50),
@@ -86,6 +88,7 @@ export function useNotifications() {
           .from("notifications")
           .select("*")
           .not("sent_at", "is", null)
+          .neq("title", "Abriu um horário na agenda")
           .eq("recipient_id", user!.id)
           .order("sent_at", { ascending: false })
           .limit(50),
@@ -101,7 +104,7 @@ export function useNotifications() {
       });
 
       // Merge broadcast + direct, sort by sent_at desc
-      const allNotifs = [...filtered, ...(directNotifs ?? [])].sort(
+      const allNotifs = [...filtered, ...(directNotifs ?? [])].filter(isMemberNotificationVisible).sort(
         (a: any, b: any) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime()
       ).slice(0, 50);
 
