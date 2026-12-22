@@ -16,7 +16,7 @@ import { StripeAlertsBanner } from "@/components/stripe/StripeAlertsBanner";
 import { useScrollReveal, revealDelay } from "@/hooks/use-scroll-reveal";
 import { DashboardMotion } from "@/components/DashboardMotion";
 import { MetaCampaignPanel } from "@/components/meta/MetaCampaignPanel";
-import { canShowDemoMode } from "@/lib/demo-mode";
+import { canShowDemoMode, shouldUseDemoSales } from "@/lib/demo-mode";
 import { MetaStatusPanel } from "@/components/dashboard/MetaStatusPanel";
 
 export const Route = createFileRoute("/_app/dashboard")({
@@ -214,7 +214,8 @@ function Dashboard() {
   };
   const [showMockToggle, setShowMockToggle] = useState(false);
   const { isAdmin } = useAdmin();
-  const { dev } = Route.useSearch();
+  const { dev, apresentationmode } = Route.useSearch();
+  const useDemoSales = shouldUseDemoSales(apresentationmode === true, mockSales, isAdmin === true);
 
   useEffect(() => {
     const allowed = canShowDemoMode(window.location.hostname, dev, isAdmin === true);
@@ -273,7 +274,7 @@ function Dashboard() {
 
   return (
     <div ref={revealRef} className="dash space-y-5">
-      {showMockToggle && isAdmin === true && createPortal(
+      {showMockToggle && isAdmin === true && !apresentationmode && createPortal(
         <button
           onClick={() => setMockSales((v) => !v)}
           aria-pressed={mockSales}
@@ -295,7 +296,7 @@ function Dashboard() {
       {/* Hero greeting merged into the sales block (standalone when there are no sales to show) */}
       <div data-reveal>
         <StripeSalesPanel
-          mock={mockSales && isAdmin === true}
+          mock={useDemoSales}
           period={salesPeriod}
           onPeriodChange={setSalesPeriod}
           intro={heroCopy(levelChip, true)}
@@ -324,7 +325,7 @@ function Dashboard() {
       </div>
 
       <div data-reveal>
-        <StripeSalesHistory mock={mockSales && isAdmin === true} period={salesPeriod} />
+        <StripeSalesHistory mock={useDemoSales} period={salesPeriod} />
       </div>
 
       <div data-reveal>
