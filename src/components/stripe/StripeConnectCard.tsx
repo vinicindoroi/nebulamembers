@@ -72,7 +72,7 @@ export function StripeConnectCard() {
         <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl border border-border">
           <CheckCircle2 className="h-5 w-5 text-primary shrink-0" />
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium truncate">{c.account_name || "Stripe conectada"}</div>
+            <div data-sensitive className="text-sm font-medium truncate">{c.account_name || "Stripe conectada"}</div>
             <div className="text-xs text-muted-foreground">
               Chave ••••{c.key_last4} · {c.livemode ? "modo real" : "modo teste"} · desde {new Date(c.connected_at).toLocaleDateString("pt-BR")}
             </div>

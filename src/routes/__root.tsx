@@ -7,6 +7,8 @@ import {
   useRouter,
   HeadContent,
   Scripts,
+  retainSearchParams,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 
@@ -15,6 +17,7 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { OrganizationProvider } from "@/contexts/OrganizationContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { isPresentationMode, presentationSearch } from "@/lib/presentation-mode";
 
 function NotFoundComponent() {
   return (
@@ -74,6 +77,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  validateSearch: presentationSearch,
+  search: { middlewares: [retainSearchParams(["apresentationmode"])] },
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -109,8 +114,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: React.ReactNode }) {
+  const presentation = useRouterState({ select: (s) => isPresentationMode(s.location.searchStr) });
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
+    <html lang="pt-BR" data-presentation-mode={presentation ? "true" : undefined} suppressHydrationWarning>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: `
@@ -170,6 +176,7 @@ function RootComponent() {
       <AuthProvider>
         <OrganizationProvider>
           <TooltipProvider>
+            <PresentationPrivacy />
             <Outlet />
             <Toaster />
           </TooltipProvider>
@@ -177,4 +184,38 @@ function RootComponent() {
       </AuthProvider>
     </QueryClientProvider>
   );
+}
+
+/** Native title tooltips cannot be blurred with CSS; suppress only sensitive titles. */
+function PresentationPrivacy() {
+  const enabled = useRouterState({ select: (s) => isPresentationMode(s.location.searchStr) });
+  useEffect(() => {
+    if (!enabled) return;
+    const saved = new Map<Element, string>();
+    const protect = (root: Element) => {
+      const titles = [...root.querySelectorAll("[title]"), ...(root.hasAttribute("title") ? [root] : [])];
+      for (const el of titles) {
+        if (!el.closest("[data-sensitive], .tabular-nums, .cmd-revenue, .cmd-delta")) continue;
+        const title = el.getAttribute("title");
+        if (title !== null) {
+          saved.set(el, title);
+          el.removeAttribute("title");
+        }
+      }
+    };
+    protect(document.body);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === "attributes" && record.target instanceof Element) protect(record.target);
+        for (const node of record.addedNodes) if (node instanceof Element) protect(node);
+      }
+      for (const el of saved.keys()) if (!el.isConnected) saved.delete(el);
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
+    return () => {
+      observer.disconnect();
+      for (const [el, title] of saved) if (el.isConnected && !el.hasAttribute("title")) el.setAttribute("title", title);
+    };
+  }, [enabled]);
+  return null;
 }

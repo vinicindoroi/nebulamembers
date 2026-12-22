@@ -229,7 +229,7 @@ function Dashboard() {
       </span>
       <div data-reveal style={revealDelay(1)} className="dash-greeting-enter">
         <h1 className={`${compact ? "text-2xl md:text-[1.75rem]" : "text-3xl md:text-4xl"} font-semibold tracking-tight leading-tight`}>
-          {getGreeting()}, <span className="text-gradient-primary">{name}</span>
+          {getGreeting()}, <span data-sensitive className="text-gradient-primary">{name}</span>
         </h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-lg">
           {inProgress.length > 0

@@ -41,3 +41,5 @@
 - [x] Remover a criação de fluxos com IA do MailMKT: só templates, edição manual e conexão
 
 - [x] Facilitar webhook MailMKT com endereço publicado, chave separada e instruções sem chamadas de IA
+
+- [x] Modo apresentação por ?apresentationmode: desfoque dos dados sensíveis e conferência da navegação

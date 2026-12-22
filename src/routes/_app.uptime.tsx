@@ -202,7 +202,7 @@ function UptimePage() {
                   <span className="up-dot" data-state={state} aria-hidden />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-semibold">{name}</span>
+                      <span data-sensitive className="truncate font-semibold">{name}</span>
                       <span className="up-badge" data-state={state}>
                         {state === "up" ? "No ar" : state === "down" ? "Fora do ar" : state === "paused" ? "Pausado" : "Aguardando"}
                       </span>

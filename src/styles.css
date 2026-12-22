@@ -4381,6 +4381,21 @@
 }
 
 /* Copy that only makes sense with a mouse vs. a finger */
+/* Presentation is visual only. No hover/focus reveal, and portals inherit the mode. */
+html[data-presentation-mode="true"] :where(
+  [data-sensitive], .tabular-nums, .cmd-revenue, .cmd-delta,
+  .recharts-cartesian-axis-tick-value, .recharts-tooltip-wrapper,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]),
+  textarea, [contenteditable="true"],
+  a[href^="http"]:not(:has(img))
+):not([data-sensitive] *, .tabular-nums *, .cmd-revenue *, .cmd-delta *) {
+  filter: blur(5px) !important;
+  user-select: none !important;
+}
+html[data-presentation-mode="true"] .cmd-revenue.cmd-revenue {
+  filter: blur(9px) !important;
+}
+
 .only-touch { display: none; }
 @media (hover: none) {
   .only-hover { display: none; }

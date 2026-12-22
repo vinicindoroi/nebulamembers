@@ -145,7 +145,7 @@ export function FunnelCanvas({ steps, workspaceId, funnelId, live, readOnly = fa
                     <span className="grid h-5 w-10 shrink-0 place-items-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
                       {i + 1}
                     </span>
-                    <span className="truncate text-sm font-semibold">{step.label}</span>
+                    <span data-sensitive className="truncate text-sm font-semibold">{step.label}</span>
                   </div>
                   {(live?.[step.key] ?? 0) > 0 && (
                     <span

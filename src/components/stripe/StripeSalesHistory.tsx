@@ -453,7 +453,7 @@ function RecentSales({ sales, preview, className = "" }: { sales: Sale[]; previe
                 {s.country ? <Flag code={s.country} /> : "·"}
               </span>
               <div className="flex-1 min-w-0">
-                <div className="truncate">{s.campaign ?? <span className="text-muted-foreground">sem campanha</span>}</div>
+                <div data-sensitive className="truncate">{s.campaign ?? <span className="text-muted-foreground">sem campanha</span>}</div>
                 <div className="text-xs text-muted-foreground">{format(new Date(s.created * 1000), "dd/MM · HH:mm")}</div>
               </div>
               <span className="tabular-nums font-medium shrink-0">{money(s.amount, s.currency)}</span>

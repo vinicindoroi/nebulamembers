@@ -70,7 +70,7 @@ export function RevenueGoalBar() {
             className="h-auto min-w-0 gap-2 rounded-full px-0 py-1.5 sm:border sm:border-border/70 sm:bg-background/50 sm:px-2.5 sm:backdrop-blur [&_svg]:size-3"
           >
             {progress.complete && ready ? <Trophy className="text-primary" /> : <Target className="text-primary" />}
-            <span className="hidden max-w-[110px] truncate text-[10px] uppercase tracking-[0.14em] text-muted-foreground lg:inline">
+            <span data-sensitive className="hidden max-w-[110px] truncate text-[10px] uppercase tracking-[0.14em] text-muted-foreground lg:inline">
               {ready ? progress.goal.label : "Meta"}
             </span>
             <span role="progressbar" aria-label={`Meta em reais ${progress.goal.label}`} aria-valuenow={ready ? Math.round(progress.percent) : 0} aria-valuemin={0} aria-valuemax={100} className="hidden h-1 w-16 shrink-0 overflow-hidden rounded-full bg-muted md:block">
@@ -94,7 +94,7 @@ export function RevenueGoalBar() {
             </div>
             <div className="text-2xl font-semibold tabular-nums text-foreground">{ready ? reais(amount) : "—"}</div>
             <p className="mt-1 text-[11px] text-muted-foreground">{isReported ? "Histórico de faturamento informado por você" : "Acumulado desde o início"}{testing ? " · modo teste" : ""}</p>
-            {ready ? <p className="mt-3 flex items-center gap-1.5 text-xs text-primary"><ChevronRight className="size-3.5" />{progress.complete ? "Todas as metas alcançadas" : `Faltam ${reais(progress.remaining)} para a próxima meta`}</p>
+            {ready ? <p data-sensitive className="mt-3 flex items-center gap-1.5 text-xs text-primary"><ChevronRight className="size-3.5" />{progress.complete ? "Todas as metas alcançadas" : `Faltam ${reais(progress.remaining)} para a próxima meta`}</p>
               : <p className="mt-3 text-xs text-muted-foreground">{status}</p>}
             {!data?.connected && !query.isError && <Button asChild variant="link" size="sm" className="mt-2 h-auto p-0"><Link to="/settings">Conectar Stripe</Link></Button>}
           </div>
@@ -110,7 +110,7 @@ export function RevenueGoalBar() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className={cn("text-xs font-medium", active || done ? "text-foreground" : "text-muted-foreground")}>R$ {goal.label}</span>
+                      <span data-sensitive className={cn("text-xs font-medium", active || done ? "text-foreground" : "text-muted-foreground")}>R$ {goal.label}</span>
                       <span className={cn("text-[10px] tabular-nums", active || done ? "text-primary" : "text-muted-foreground")}>{done ? "Concluída" : active ? `${percent}%` : `Etapa ${index + 1}`}</span>
                     </div>
                     <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${segment}%` }} /></div>

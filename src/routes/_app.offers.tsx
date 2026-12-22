@@ -151,9 +151,9 @@ function OfferCard({
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="offer-card-head">
         <span className="nb-head-icon shrink-0"><Package className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1 text-left">
-          <span className="block truncate text-base font-semibold">{offer.title}</span>
+          <span data-sensitive className="block truncate text-base font-semibold">{offer.title}</span>
           {offer.description && !open && (
-            <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{offer.description}</span>
+            <span data-sensitive className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{offer.description}</span>
           )}
           <span className="mt-2 flex flex-wrap gap-1.5">
             {links.length > 0 && <span className="offer-chip"><LinkIcon className="h-3 w-3" /> {links.length} {links.length === 1 ? "link" : "links"}</span>}
@@ -185,7 +185,7 @@ function OfferCard({
                         {link.label}
                       </span>
                     )}
-                    <p className="truncate text-sm text-muted-foreground" title={link.url}>
+                    <p data-sensitive className="truncate text-sm text-muted-foreground" title={link.url}>
                       {offerLinkLabel(link.url)}
                     </p>
                   </div>
@@ -213,7 +213,7 @@ function OfferCard({
                   >
                     <FileText className="h-5 w-5 shrink-0 text-primary/70" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm" title={file.name}>
+                      <p data-sensitive className="truncate text-sm" title={file.name}>
                         {file.name}
                       </p>
                       <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>

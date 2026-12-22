@@ -219,7 +219,7 @@ export function SalesCommandView(p: SalesCommandProps) {
           <span className="cmd-live inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
             <span className="cmd-live-dot" aria-hidden /> {p.modeLabel}
           </span>
-          <span className="flex-1 min-w-0 text-xs text-muted-foreground truncate">{p.accountLabel}</span>
+          <span data-sensitive className="flex-1 min-w-0 text-xs text-muted-foreground truncate">{p.accountLabel}</span>
           <PeriodPill options={SALES_PERIOD_OPTIONS} value={p.period} onChange={p.onPeriodChange} />
         </header>
 
@@ -232,7 +232,7 @@ export function SalesCommandView(p: SalesCommandProps) {
             <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {pctChange(s.revenue, prev.revenue) == null
                 ? <span>Sem vendas nos {vs} para comparar.</span>
-                : <><Delta size="md" pct={pctChange(s.revenue, prev.revenue)} title={was(money(prev.revenue, cur))} /> <span>vs {vs} ({money(prev.revenue, cur)})</span></>}
+                : <><Delta size="md" pct={pctChange(s.revenue, prev.revenue)} title={was(money(prev.revenue, cur))} /> <span data-sensitive>vs {vs} ({money(prev.revenue, cur)})</span></>}
             </p>
           )}
           {s.orders === 0 && <p className="mt-2 text-xs text-muted-foreground">Nenhuma venda {periodText}.</p>}
@@ -265,7 +265,7 @@ export function SalesCommandView(p: SalesCommandProps) {
               <Radio className={`h-3.5 w-3.5 shrink-0 ${f.liveTotal > 0 ? "text-primary animate-pulse" : ""}`} />
               <span className="truncate">
                 {f.liveTotal > 0 ? <><span className="text-foreground tabular-nums">{f.liveTotal}</span> acessos ao vivo nos funis</> : "Nenhum acesso ao vivo nos funis"}
-                {f.topSales && <> · mais vende: <span className="text-foreground">{f.topSales.name}</span> ({f.topSales.sales})</>}
+                {f.topSales && <> · mais vende: <span data-sensitive className="text-foreground">{f.topSales.name}</span> ({f.topSales.sales})</>}
               </span>
             </p>
           )}

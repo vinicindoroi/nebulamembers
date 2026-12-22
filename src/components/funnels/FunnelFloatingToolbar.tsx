@@ -108,7 +108,7 @@ export function FunnelFloatingToolbar({
           </div>
           <div className="min-w-0">
             <p className="funnel-editor-eyebrow">ESTÚDIO DE FUNIS</p>
-            <h1 className="truncate text-sm font-semibold" title={funnelName}>
+            <h1 data-sensitive className="truncate text-sm font-semibold" title={funnelName}>
               {funnelName || "Editor visual"}
             </h1>
           </div>

@@ -1278,7 +1278,7 @@ function FunnelNode({ data, selected, id }: NodeProps) {
         
         {/* Label below (not for sticky notes or free text) */}
         {!isStickyNote && !isFreeText && (
-          <span className="funnel-node-label text-xs font-medium text-center text-foreground/85 max-w-[160px] truncate" title={nodeData.label}>
+          <span data-sensitive className="funnel-node-label text-xs font-medium text-center text-foreground/85 max-w-[160px] truncate" title={nodeData.label}>
             {nodeData.label}
           </span>
         )}

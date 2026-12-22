@@ -252,7 +252,7 @@ export function FunnelsSidebar({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p
+          <p data-sensitive
             className={cn(
               'font-medium text-[13px] truncate leading-tight',
               isSelected ? 'text-foreground' : 'text-foreground/90'

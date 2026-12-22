@@ -250,7 +250,7 @@ function ProfilePage() {
             )}
           </div>
           <div className="w-full sm:w-auto flex-1 min-w-0">
-            <h2 className="text-xl font-semibold truncate">{form.full_name || "Sem nome"}</h2>
+            <h2 data-sensitive className="text-xl font-semibold truncate">{form.full_name || "Sem nome"}</h2>
             <div className="text-sm text-muted-foreground flex items-center gap-2 flex-wrap mt-1">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" />Desde {memberSince}

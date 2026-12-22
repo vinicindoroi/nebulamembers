@@ -80,7 +80,7 @@ export function MetaConnectCard() {
       return <div key={p.id} className="rounded-xl border border-border bg-card/60 p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{p.name}</span>{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
+            <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span data-sensitive className="truncate">{p.name}</span>{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
             <p className="mt-0.5 text-xs text-muted-foreground">{p.ownApp ? `App próprio${p.appId ? ` ${p.appId}` : ""} · ` : "App da Nebula · "}{p.expiresAt ? `acesso válido até ${new Date(p.expiresAt).toLocaleDateString("pt-BR")}` : "acesso sem data de validade"}</p>
             {(() => {
               // Tokens set to "60 dias" are not renewed automatically: warn a week ahead so automations don't stop silently.
@@ -105,7 +105,7 @@ export function MetaConnectCard() {
           </div>
           {p.accounts.length === 0 ? <div className="rounded-md border border-dashed border-border bg-background/40 p-4 text-center text-xs text-muted-foreground">Nenhuma conta de anúncio encontrada. {p.ownApp ? "Atribua as contas de anúncio ao usuário do sistema (passo 5) e clique em " : "Clique em "}<span className="font-medium text-foreground">Sincronizar</span>.</div> :
             <ul className="space-y-1.5">{p.accounts.map((a) => { const st = STATUS[a.account_status ?? 0] ?? { label: "—", className: "text-muted-foreground" }; return <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-xs">
-              <div className="min-w-0 truncate"><span className={`font-medium ${a.enabled ? "" : "text-muted-foreground"}`}>{a.name}</span><span className="ml-2 text-muted-foreground">{a.id.replace("act_", "")}</span></div>
+              <div data-sensitive className="min-w-0 truncate"><span className={`font-medium ${a.enabled ? "" : "text-muted-foreground"}`}>{a.name}</span><span className="ml-2 text-muted-foreground">{a.id.replace("act_", "")}</span></div>
               <div className="flex shrink-0 items-center gap-2">
                 <Badge variant="outline" className={`text-xs ${st.className}`}>{st.label}</Badge>
                 <Badge variant="outline" className="text-xs">{a.currency}</Badge>

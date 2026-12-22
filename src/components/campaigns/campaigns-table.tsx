@@ -608,7 +608,7 @@ export function CampaignsTable({
                           </div>
                         ) : (
                           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-                            <div className={cn("min-w-0 flex-1 truncate font-medium", isHidden(r.id) && "blur-sm select-none")}>
+                            <div data-sensitive className={cn("min-w-0 flex-1 truncate font-medium", isHidden(r.id) && "blur-sm select-none")}>
                               {r.name}
                             </div>
                             <button
@@ -643,7 +643,7 @@ export function CampaignsTable({
                           </div>
                         )}
 
-                        <div className="truncate text-xs text-muted-foreground">
+                        <div data-sensitive className="truncate text-xs text-muted-foreground">
                           {r.account_name ? `${r.account_name} · ` : ""}{r.status ?? "—"}
                         </div>
                       </div>
@@ -677,7 +677,7 @@ export function CampaignsTable({
                           </div>
                         ) : (
                           <div className="flex items-center justify-end gap-1.5">
-                             <span>{formatMetric(c, val)}</span>
+                             <span data-sensitive>{formatMetric(c, val)}</span>
                             {isBudgetCell && typeof val === "number" && (
                               <button
                                 className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground transition-opacity"
@@ -734,7 +734,7 @@ export function CampaignsTable({
                 {cols.map((c) => {
                   const val = totalsMetrics[c.key];
                   return (
-                    <td key={c.key} className={cn("whitespace-nowrap px-3 py-2.5 text-right font-medium", cellClass(c, val))}>
+                    <td data-sensitive key={c.key} className={cn("whitespace-nowrap px-3 py-2.5 text-right font-medium", cellClass(c, val))}>
                        {formatMetric(c, val)}
                     </td>
                   );

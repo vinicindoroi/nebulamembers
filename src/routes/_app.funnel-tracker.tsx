@@ -336,7 +336,7 @@ function FunnelsPage() {
                   <div key={step.key} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-medium">{step.label}</span>
+                        <span data-sensitive className="truncate font-medium">{step.label}</span>
                         {step.bottleneck && <Badge variant="destructive" className="shrink-0 text-[11px]">gargalo</Badge>}
                       </div>
                       <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
@@ -482,11 +482,11 @@ function FunnelPicker({
     <div className="flex items-center gap-1">
       <Select value={funnelId} onValueChange={onChange}>
         <SelectTrigger className="w-[150px] sm:w-[190px]">
-          <SelectValue placeholder="Selecione o funil" />
+          <SelectValue data-sensitive placeholder="Selecione o funil" />
         </SelectTrigger>
         <SelectContent>
           {funnels.map((f) => (
-            <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+            <SelectItem data-sensitive key={f.id} value={f.id}>{f.name}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -638,7 +638,7 @@ function CopyBox({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-2">
-      <code className="min-w-0 flex-1 break-all text-xs">{value}</code>
+      <code data-sensitive className="min-w-0 flex-1 break-all text-xs">{value}</code>
       <Button
         variant="ghost"
         size="sm"

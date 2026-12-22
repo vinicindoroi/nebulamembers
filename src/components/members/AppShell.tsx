@@ -571,14 +571,15 @@ export function AppShell() {
           <div className="mt-4 rounded-2xl p-4 flex items-center gap-3 bg-card border border-border">
             <div
               role="img"
+              data-sensitive
               aria-label={`Avatar de ${name}`}
               className="h-9 w-9 rounded-full gradient-primary flex items-center justify-center text-xs font-semibold text-primary-foreground ring-2 ring-primary/20"
             >
               {initials}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold truncate">{name}</div>
-              <div className="text-[10px] text-muted-foreground truncate">{email}</div>
+              <div data-sensitive className="text-xs font-semibold truncate">{name}</div>
+              <div data-sensitive className="text-[10px] text-muted-foreground truncate">{email}</div>
             </div>
             <button
               onClick={onSignOut}
@@ -728,6 +729,7 @@ export function AppShell() {
             </Tooltip>
             <div
               role="img"
+              data-sensitive
               aria-label={`Avatar de ${name}`}
               className="h-9 w-9 rounded-full gradient-primary flex items-center justify-center text-xs font-semibold text-primary-foreground"
             >

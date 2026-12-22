@@ -68,7 +68,7 @@ export function CopyButton({ text, copied, onCopy, className = "", label = "Copi
 export function CampaignName({ raw, className = "", lines = 1 }: { raw: string; className?: string; lines?: 1 | 2 }) {
   const { label, id } = splitCampaign(raw);
   return (
-    <span className={`min-w-0 ${className}`} title={raw}>
+    <span data-sensitive className={`min-w-0 ${className}`} title={raw}>
       <span className={lines === 2 ? "line-clamp-2 break-words" : "truncate block"}>{label}</span>
       {id && <span className="block font-mono text-xs text-muted-foreground/70 truncate">ID {id}</span>}
     </span>
