@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { retrospectiveRange, canExportRetrospective, mergeRetrospective, retrospectiveWindows } from '../src/lib/nebula-retrospective.ts';
+const now = new Date(2026, 11, 24, 11, 41);
+const range = retrospectiveRange(now);
+assert.equal(range.from, new Date(2026, 0, 1).getTime() / 1000);
+assert.equal(range.to, now.getTime() / 1000);
+assert.equal(retrospectiveRange(new Date(2027, 2, 1)).to, new Date(2027, 0, 1).getTime() / 1000 - 1);
+assert.equal(canExportRetrospective(true, true), false);
+assert.equal(canExportRetrospective(false, false), false);
+assert.equal(canExportRetrospective(true, false), true);
+console.log('retrospectiva: calendário de 2026 e exportação somente com resumo completo ok');
+
+const part = { currency: 'usd', revenue: 1000, orders: 2, avgTicket: 500, countries: [{key:'US', revenue:1000, orders:2}], campaigns:[], topCountry:null, topCampaign:null, withoutCampaign:2, otherCurrencies:[] };
+const combined=mergeRetrospective([part, {...part, revenue:2000, orders:4, countries:[{key:'US', revenue:2000, orders:4}]}]);
+assert.equal(combined.revenue,3000);
+assert.equal(combined.orders,6);
+assert.equal(combined.avgTicket,500);
+assert.equal(combined.countries.length,1);
+assert.equal(combined.topCountry.revenue,3000);
+assert.throws(()=>mergeRetrospective([part,{...part,currency:'brl'}]));
+console.log('retrospectiva: períodos sem duplicação e moedas nunca misturadas ok');
+const windows = retrospectiveWindows(range.from, range.to);
+assert.equal(windows[0].from, range.from);
+assert.equal(windows.at(-1).to, range.to);
+for (let i=1;i<windows.length;i++) assert.equal(windows[i].from, windows[i-1].to+1);
+assert.equal(windows.reduce((sum,w)=>sum+w.to-w.from+1,0),range.to-range.from+1);
+console.log('retrospectiva: ano inteiro sem lacunas nem sobreposição ok');

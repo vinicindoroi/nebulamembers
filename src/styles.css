@@ -4406,3 +4406,42 @@ html[data-presentation-mode="true"] .cmd-revenue.cmd-revenue {
 @media (max-width: 420px) {
   .cmd-period-btn { min-width: 0; padding: 0.4rem 0.3rem; font-size: 11px; }
 }
+
+/* Shareable Nebula artwork: fixed palette tokens, independent of page theme. */
+:root {
+  --recap-background: oklch(0.16 0.015 225);
+  --recap-foreground: oklch(0.97 0.01 195);
+  --recap-muted: oklch(0.70 0.02 205);
+}
+.recap-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  border-radius: 24px;
+  gap: 12px;
+  padding: 22px;
+}
+.recap-preview {
+  display: block;
+  width: auto;
+  height: min(58dvh, 540px);
+  max-width: 100%;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 12px;
+  box-shadow: 0 12px 50px color-mix(in oklab, var(--primary) 12%, transparent);
+}
+.recap-placeholder {
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  .recap-dialog { padding: 18px; }
+  .recap-preview { height: min(53dvh, 540px); }
+}
