@@ -18,7 +18,6 @@ import { DashboardMotion } from "@/components/DashboardMotion";
 import { MetaCampaignPanel } from "@/components/meta/MetaCampaignPanel";
 import { canShowDemoMode, shouldUseDemoSales } from "@/lib/demo-mode";
 import { MetaStatusPanel } from "@/components/dashboard/MetaStatusPanel";
-import { NebulaRetrospective } from "@/components/dashboard/NebulaRetrospective";
 
 export const Route = createFileRoute("/_app/dashboard")({
   validateSearch: (search: Record<string, unknown>): { dev?: number } =>
@@ -275,9 +274,6 @@ function Dashboard() {
 
   return (
     <div ref={revealRef} className="dash space-y-5">
-      <div className="flex justify-end">
-        <NebulaRetrospective mock={useDemoSales} privacy={apresentationmode === true} />
-      </div>
       {showMockToggle && isAdmin === true && !apresentationmode && createPortal(
         <button
           onClick={() => setMockSales((v) => !v)}
