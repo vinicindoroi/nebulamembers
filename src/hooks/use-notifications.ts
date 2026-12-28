@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { isMemberNotificationVisible } from "@/lib/notification-visibility";
+import { isMemberNotificationVisible, isNotificationForUser } from "@/lib/notification-visibility";
 
 export type UserNotification = {
   id: string;
@@ -21,6 +21,7 @@ export function useNotifications() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const initialLoadDone = useRef(false);
+  const userPlanRef = useRef<string>("free");
 
   // Subscribe to realtime inserts/updates on notifications table
   useEffect(() => {
@@ -32,8 +33,9 @@ export function useNotifications() {
         "postgres_changes" as any,
         { event: "INSERT", schema: "public", table: "notifications" },
         (payload: any) => {
+          if (!isNotificationForUser(payload.new ?? {}, user.id, userPlanRef.current)) return;
           // Only show toast if it has sent_at (was sent immediately)
-          if (payload.new?.sent_at && initialLoadDone.current && isMemberNotificationVisible(payload.new)) {
+          if (payload.new?.sent_at && initialLoadDone.current) {
             toast(payload.new.title, {
               description: payload.new.content?.slice(0, 100),
             });
@@ -45,8 +47,9 @@ export function useNotifications() {
         "postgres_changes" as any,
         { event: "UPDATE", schema: "public", table: "notifications" },
         (payload: any) => {
+          if (!isNotificationForUser(payload.new ?? {}, user.id, userPlanRef.current)) return;
           // Notification was updated (e.g. scheduled -> sent)
-          if (payload.new?.sent_at && !payload.old?.sent_at && initialLoadDone.current && isMemberNotificationVisible(payload.new)) {
+          if (payload.new?.sent_at && !payload.old?.sent_at && initialLoadDone.current) {
             toast(payload.new.title, {
               description: payload.new.content?.slice(0, 100),
             });
@@ -73,6 +76,7 @@ export function useNotifications() {
         .maybeSingle();
 
       const userPlan = (profile?.plan ?? "Free").toLowerCase();
+      userPlanRef.current = userPlan;
 
       // Get all sent notifications (broadcast by audience OR directed to this user)
       const [{ data: broadcastNotifs, error }, { data: directNotifs, error: error2 }] = await Promise.all([
