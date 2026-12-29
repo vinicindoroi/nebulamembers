@@ -107,11 +107,14 @@ export const getMetaConnection = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const storage = await import("./meta/storage.server");
     await storage.approvedMetaUser(context.supabase);
-    const { configured, nebulaLogin, profiles } = await loadProfiles(context.userId);
+    const { integrationOwner } = await import("./group-integrations.server");
+    const { ownerId, shared, ownerName } = await integrationOwner(context.userId, "meta");
+    const { configured, nebulaLogin, profiles } = await loadProfiles(ownerId);
     const seen = new Set<string>();
     const accounts = profiles.flatMap((p) => p.accounts).filter((a) => a.enabled && !seen.has(a.id) && seen.add(a.id));
     // Tokens and app secrets never leave the server.
-    return { configured, nebulaLogin, connected: profiles.length > 0, profiles: profiles.map(({ token: _t, secret: _s, ...p }) => p), accounts };
+    // shared = connected by a group peer: this member uses it but cannot disconnect it or change its accounts.
+    return { configured, nebulaLogin, connected: profiles.length > 0, shared, ownerName, profiles: profiles.map(({ token: _t, secret: _s, ...p }) => p), accounts };
   });
 
 export const setMetaAccountsEnabled = createServerFn({ method: "POST" })
@@ -134,17 +137,18 @@ export const getMetaCampaigns = createServerFn({ method: "POST" })
       import("./meta/storage.server"), import("./meta/api.server"),
     ]);
     await storage.approvedMetaUser(context.supabase);
-    const { version, profiles } = await loadProfiles(context.userId);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "meta");
+    const { version, profiles } = await loadProfiles(ownerId);
     const owner = profiles.find((p) => p.token && p.accounts.some((a) => a.id === data.accountId && a.enabled));
     const account = owner?.accounts.find((a) => a.id === data.accountId);
     if (!owner?.token || !account) throw new Error("Essa conta não está autorizada ou foi desativada.");
     const range = metaDateRange(data.period, account.timezone_name);
     const cacheKey = `${version}:${account.id}:${range.since}:${range.until}`;
-    const cached = await storage.cachedMeta(context.userId, cacheKey);
+    const cached = await storage.cachedMeta(ownerId, cacheKey);
     if (cached) return metaReportSchema.parse(cached);
     const { enabled: _e, ...plain } = account;
     const report = await createMetaReader(owner.token, owner.secret).report(plain, data.period);
-    await storage.saveMetaCache(context.userId, cacheKey, { ...report, account: { ...report.account }, range: { ...report.range }, campaigns: report.campaigns.map((campaign) => ({ ...campaign })) }, report.retryAt);
+    await storage.saveMetaCache(ownerId, cacheKey, { ...report, account: { ...report.account }, range: { ...report.range }, campaigns: report.campaigns.map((campaign) => ({ ...campaign })) }, report.retryAt);
     return report;
   });
 
@@ -154,13 +158,14 @@ export const getDashboardMetaSpend = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { approvedMetaUser } = await import("./meta/storage.server");
     await approvedMetaUser(context.supabase);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "meta");
     const { fetchMetaCampaignRows } = await import("./meta/campaign-data.server");
     const { exchangeRate } = await import("./revenue-exchange.server");
     const { dashboardInvestment } = await import("./meta/dashboard-roas");
     const input = { level: "account" as const, from: data.from, to: data.to, refresh: data.refresh, maxAgeMs: 3 * 60_000 };
-    let result = await fetchMetaCampaignRows(context.userId, input);
+    let result = await fetchMetaCampaignRows(ownerId, input);
     // One retry for accounts that failed transiently. Never after a Meta throttle: an immediate retry only spends more quota.
-    if (!result.quotaLimited && (result.warnings.length || result.rows.length !== result.targets.length)) result = await fetchMetaCampaignRows(context.userId, input);
+    if (!result.quotaLimited && (result.warnings.length || result.rows.length !== result.targets.length)) result = await fetchMetaCampaignRows(ownerId, input);
     const currencies = [...new Set(result.rows.flatMap((row) => row.currency ? [row.currency.toUpperCase()] : []))];
     const rates = Object.fromEntries(await Promise.all(currencies.map(async (currency) => [currency, await exchangeRate(currency, data.currency)] as const)));
     const complete = result.warnings.length === 0 && result.rows.length === result.targets.length;

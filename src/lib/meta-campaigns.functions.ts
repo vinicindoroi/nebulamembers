@@ -21,6 +21,8 @@ async function approved(supabase: Parameters<typeof import("./meta/storage.serve
   return storage;
 }
 
+const metaOwner = async (userId: string) => (await import("./group-integrations.server")).integrationOwner(userId, "meta");
+
 /** Finds the connected profile that can reach this Meta object through an ad account the member left enabled. */
 async function readerForNode(userId: string, id: string) {
   const { loadProfiles } = await import("./meta/profiles.server");
@@ -57,11 +59,12 @@ export const listCampaignRows = createServerFn({ method: "POST" })
     const invalidRange = validateRange(rangeStart, rangeEnd, now);
     if (invalidRange) throw new Error(invalidRange);
     // Start Stripe alongside Meta, not after every ad account has finished.
+    const { ownerId } = await metaOwner(context.userId);
     const stripePromise = stripeSalesFor(context.userId, data.from, data.to, offset).catch((e) => { console.error("campaign stripe sales", e); return null; });
     const [{ sumRows }, { fetchMetaCampaignRows }] = await Promise.all([
       import("./meta/campaign-rows"), import("./meta/campaign-data.server"),
     ]);
-    const { rows, warnings, fetchedAt, targets } = await fetchMetaCampaignRows(context.userId, {
+    const { rows, warnings, fetchedAt, targets } = await fetchMetaCampaignRows(ownerId, {
       level: data.level, from: data.from, to: data.to, adAccountIds: data.adAccountIds,
       campaignIds: data.campaignIds, adSetIds: data.adSetIds,
     });
@@ -99,7 +102,9 @@ export const listCampaignRows = createServerFn({ method: "POST" })
   });
 
 /** Stripe sales (major units, main currency) for local dates from..to; null when Stripe isn't connected. */
-export async function stripeSalesFor(userId: string, from: string, to: string, tzOffsetMin: number) {
+export async function stripeSalesFor(memberId: string, from: string, to: string, tzOffsetMin: number) {
+  // A member without their own Stripe reads the one connected by a group peer.
+  const { ownerId: userId } = await (await import("./group-integrations.server")).integrationOwner(memberId, "stripe");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: row, error } = await supabaseAdmin.from("student_stripe_connections").select("key_ciphertext, updated_at").eq("user_id", userId).maybeSingle();
   if (error) throw new Error("Não foi possível consultar sua conexão Stripe.");
@@ -124,7 +129,7 @@ export const listCampaignAccounts = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     await approved(context.supabase);
     const { loadProfiles } = await import("./meta/profiles.server");
-    const { profiles } = await loadProfiles(context.userId);
+    const { profiles } = await loadProfiles((await metaOwner(context.userId)).ownerId);
     const seen = new Set<string>();
     return profiles.flatMap((p) => p.accounts).filter((a) => a.enabled && !seen.has(a.id) && seen.add(a.id)).map((a) => ({ id: a.id, name: a.name, external_id: a.id.replace("act_", "") }));
   });
@@ -135,10 +140,10 @@ export const triggerMetaResync = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const storage = await approved(context.supabase);
     const db = await storage.metaStore();
-    const { error } = await db.from("student_meta_reports").delete().eq("user_id", context.userId).like("cache_key", "rows:%");
+    const { error } = await db.from("student_meta_reports").delete().eq("user_id", (await metaOwner(context.userId)).ownerId).like("cache_key", "rows:%");
     if (error) throw new Error("Não foi possível atualizar.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: cacheError } = await supabaseAdmin.from("student_stripe_sales_cache").delete().eq("user_id", context.userId);
+    const { error: cacheError } = await supabaseAdmin.from("student_stripe_sales_cache").delete().eq("user_id", (await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe")).ownerId);
     if (cacheError) throw new Error("Não foi possível atualizar as vendas Stripe.");
     return { ok: true };
   });
@@ -150,10 +155,12 @@ export const toggleNodeStatus = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ workspaceId: ws, level: z.enum(["campaign", "adset", "ad"]), rowId: nodeId, active: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     await approved(context.supabase);
-    const r = await readerForNode(context.userId, data.rowId);
+    // Group peers edit through the shared connection; settings stay with whoever connected it.
+    const { ownerId } = await metaOwner(context.userId);
+    const r = await readerForNode(ownerId, data.rowId);
     const status = data.active ? "ACTIVE" : "PAUSED";
     await r.post(data.rowId, { status });
-    await clearRows(context.userId);
+    await clearRows(ownerId);
     return { ok: true, status };
   });
 
@@ -164,12 +171,14 @@ export const updateNode = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await approved(context.supabase);
     if (data.level === "ad" && data.dailyBudget !== undefined) throw new Error("Anúncios não têm orçamento");
-    const r = await readerForNode(context.userId, data.rowId);
+    // Group peers edit through the shared connection; settings stay with whoever connected it.
+    const { ownerId } = await metaOwner(context.userId);
+    const r = await readerForNode(ownerId, data.rowId);
     const body: Record<string, string> = {};
     if (data.name !== undefined) body.name = data.name;
     if (data.dailyBudget !== undefined) body.daily_budget = String(Math.round(data.dailyBudget * 100));
     await r.post(data.rowId, body);
-    await clearRows(context.userId);
+    await clearRows(ownerId);
     return { ok: true };
   });
 
@@ -178,9 +187,11 @@ export const archiveNode = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ workspaceId: ws, level: z.enum(["campaign", "adset", "ad"]), rowId: nodeId }).parse(d))
   .handler(async ({ data, context }) => {
     await approved(context.supabase);
-    const r = await readerForNode(context.userId, data.rowId);
+    // Group peers edit through the shared connection; settings stay with whoever connected it.
+    const { ownerId } = await metaOwner(context.userId);
+    const r = await readerForNode(ownerId, data.rowId);
     await r.post(data.rowId, { status: "ARCHIVED" });
-    await clearRows(context.userId);
+    await clearRows(ownerId);
     return { ok: true };
   });
 
@@ -189,9 +200,11 @@ export const duplicateCampaign = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ workspaceId: ws, rowId: nodeId }).parse(d))
   .handler(async ({ data, context }) => {
     await approved(context.supabase);
-    const r = await readerForNode(context.userId, data.rowId);
+    // Group peers edit through the shared connection; settings stay with whoever connected it.
+    const { ownerId } = await metaOwner(context.userId);
+    const r = await readerForNode(ownerId, data.rowId);
     const res = await r.post(`${data.rowId}/copies`, { deep_copy: "true", status_option: "PAUSED" }) as { copied_campaign_id?: string };
-    await clearRows(context.userId);
+    await clearRows(ownerId);
     return { ok: true, newId: res.copied_campaign_id ?? null };
   });
 

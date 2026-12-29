@@ -32,9 +32,12 @@ export function MetaConnectCard() {
   const key = ["meta", userId, "connection"];
   const data = connection.data;
   const profiles = data?.profiles ?? [];
+  // Connected by a group peer: this member sees it but cannot change it.
+  const shared = !!data?.shared;
   // The guide starts open until the first app is connected; afterwards the member opens it on demand.
   const [guideChoice, setGuideChoice] = useState<boolean | null>(null);
   const guideOpen = guideChoice ?? (!!data && profiles.length === 0);
+  const sharedNote = `Compartilhada pelo seu grupo${data?.ownerName ? ` · conectada por ${data.ownerName}` : ""}`;
 
   const disconnect = useMutation({
     mutationFn: (connectionId: string) => disconnectFn({ data: { connectionId } }),
@@ -62,11 +65,11 @@ export function MetaConnectCard() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium">Conectar seu app Meta</p>
-          <p className="text-xs text-muted-foreground">{connection.isPending ? "Consultando conexões…" : connection.isError ? "Não foi possível consultar suas conexões." : !data?.configured ? "Aguardando ativação pela administração." : profiles.length ? `${profiles.length} conex${profiles.length === 1 ? "ão ativa" : "ões ativas"} · suas campanhas aparecem no Dashboard` : "Crie seu próprio app na Meta e veja suas campanhas no Dashboard. Leva uns 10 a 15 minutos."}</p>
+          <p className="text-xs text-muted-foreground">{connection.isPending ? "Consultando conexões…" : connection.isError ? "Não foi possível consultar suas conexões." : !data?.configured ? "Aguardando ativação pela administração." : shared ? `${sharedNote} · só quem conectou pode desconectar` : profiles.length ? `${profiles.length} conex${profiles.length === 1 ? "ão ativa" : "ões ativas"} · suas campanhas aparecem no Dashboard` : "Crie seu próprio app na Meta e veja suas campanhas no Dashboard. Leva uns 10 a 15 minutos."}</p>
         </div>
         {connection.isError ? <Button variant="outline" size="sm" onClick={() => connection.refetch()}>Tentar novamente</Button> :
           <Button size="sm" variant={profiles.length ? "outline" : "ghost"} disabled={!data?.configured} aria-expanded={guideOpen} onClick={() => setGuideChoice(!guideOpen)}>
-            {profiles.length ? "Conectar outro app" : "Passo a passo"}<ChevronDown className={`transition-transform ${guideOpen ? "rotate-180" : ""}`} />
+            {shared ? "Conectar meu app" : profiles.length ? "Conectar outro app" : "Passo a passo"}<ChevronDown className={`transition-transform ${guideOpen ? "rotate-180" : ""}`} />
           </Button>}
       </div>
       {guideOpen && data?.configured && <div className="mt-4 border-t border-border/60 pt-4">
@@ -80,7 +83,7 @@ export function MetaConnectCard() {
       return <div key={p.id} className="rounded-xl border border-border bg-card/60 p-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span data-sensitive className="truncate">{p.name}</span>{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
+            <div className="flex items-center gap-2 text-sm font-medium"><CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" /><span data-sensitive className="truncate">{p.name}</span>{shared && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Do grupo</Badge>}{!p.canManage && <Badge variant="outline" className="shrink-0 text-xs text-muted-foreground">Somente leitura</Badge>}</div>
             <p className="mt-0.5 text-xs text-muted-foreground">{p.ownApp ? `App próprio${p.appId ? ` ${p.appId}` : ""} · ` : "App da Nebula · "}{p.expiresAt ? `acesso válido até ${new Date(p.expiresAt).toLocaleDateString("pt-BR")}` : "acesso sem data de validade"}</p>
             {(() => {
               // Tokens set to "60 dias" are not renewed automatically: warn a week ahead so automations don't stop silently.
@@ -92,13 +95,13 @@ export function MetaConnectCard() {
           </div>
           <div className="flex shrink-0 gap-2">
             <Button size="sm" variant="outline" disabled={connection.isFetching} onClick={() => connection.refetch()}><RefreshCw className={connection.isFetching ? "animate-spin" : ""} /> Sincronizar</Button>
-            <Button size="sm" variant="ghost" disabled={disconnect.isPending} onClick={() => remove(p.id, p.name)}><Unlink /> Desconectar</Button>
+            {!shared && <Button size="sm" variant="ghost" disabled={disconnect.isPending} onClick={() => remove(p.id, p.name)}><Unlink /> Desconectar</Button>}
           </div>
         </div>
         <div className="mt-3 border-t border-border/60 pt-3">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs uppercase tracking-wide text-muted-foreground">Contas de anúncio {p.accounts.length > 0 && `· ${enabledCount}/${p.accounts.length} ativas`}</span>
-            {p.accounts.length > 0 && <div className="flex gap-2">
+            {p.accounts.length > 0 && !shared && <div className="flex gap-2">
               <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={toggle.isPending || enabledCount === p.accounts.length} onClick={() => toggle.mutate({ accountIds: p.accounts.map((a) => a.id), enabled: true })}>Ativar todas</Button>
               <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={toggle.isPending || enabledCount === 0} onClick={() => toggle.mutate({ accountIds: p.accounts.map((a) => a.id), enabled: false })}>Desativar todas</Button>
             </div>}
@@ -109,7 +112,7 @@ export function MetaConnectCard() {
               <div className="flex shrink-0 items-center gap-2">
                 <Badge variant="outline" className={`text-xs ${st.className}`}>{st.label}</Badge>
                 <Badge variant="outline" className="text-xs">{a.currency}</Badge>
-                <Switch aria-label={`Ativar ${a.name}`} checked={a.enabled} disabled={toggle.isPending} onCheckedChange={(c) => toggle.mutate({ accountIds: [a.id], enabled: c })} />
+                <Switch aria-label={`Ativar ${a.name}`} checked={a.enabled} disabled={toggle.isPending || shared} onCheckedChange={(c) => toggle.mutate({ accountIds: [a.id], enabled: c })} />
               </div>
             </li>; })}</ul>}
           {p.partial && <p className="mt-2 text-xs text-muted-foreground">Algumas contas não puderam ser carregadas agora.</p>}

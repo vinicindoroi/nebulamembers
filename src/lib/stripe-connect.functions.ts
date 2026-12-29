@@ -67,14 +67,17 @@ export const getStripeConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertApproved(context.supabase);
+    const { ownerId, shared, ownerName } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from(TABLE)
       .select("key_last4, account_name, livemode, connected_at")
-      .eq("user_id", context.userId)
+      .eq("user_id", ownerId)
       .maybeSingle();
     if (error) throw new Error((error as any).message);
-    return (data as { key_last4: string; account_name: string | null; livemode: boolean; connected_at: string } | null) ?? null;
+    const row = data as { key_last4: string; account_name: string | null; livemode: boolean; connected_at: string } | null;
+    // shared = connected by a group peer: this member only reads it.
+    return row ? { ...row, shared, ownerName } : null;
   });
 
 export const connectStripe = createServerFn({ method: "POST" })
@@ -150,11 +153,12 @@ export const getStripeSales = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertApproved(context.supabase);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin
       .from(TABLE)
       .select("key_ciphertext, account_name, livemode, updated_at")
-      .eq("user_id", context.userId)
+      .eq("user_id", ownerId)
       .maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };
@@ -170,9 +174,9 @@ export const getStripeSales = createServerFn({ method: "POST" })
       // One read covering the current and the previous window feeds the comparison; the history
       // reuses the same snapshot. A truncated combined read never replaces exact current numbers.
       const prevWin = previousWindow(data.period as SalesWindow, since, now);
-      let read = prevWin ? await cachedStripeSales(context.userId, r.updated_at, key, prevWin[0], now) : null;
+      let read = prevWin ? await cachedStripeSales(ownerId, r.updated_at, key, prevWin[0], now) : null;
       if (read?.truncated) read = null;
-      const current = read ? { ...read, sales: read.sales.filter((s) => s.created >= since && s.created <= now) } : await cachedStripeSales(context.userId, r.updated_at, key, since, now);
+      const current = read ? { ...read, sales: read.sales.filter((s) => s.created >= since && s.created <= now) } : await cachedStripeSales(ownerId, r.updated_at, key, since, now);
       const { sales, truncated, checkoutRead } = current;
       const summary = summarizeSales(sales);
       const previous = read && prevWin ? previousTotals(salesBetween(read.sales, prevWin[0], prevWin[1]), summary.currency) : null;
@@ -200,6 +204,7 @@ export const getStripeLifetimeRevenue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertApproved(context.supabase);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe");
     const { data: reported, error: reportedError } = await context.supabase
       .from("member_reported_revenue")
       .select("amount_brl")
@@ -213,12 +218,12 @@ export const getStripeLifetimeRevenue = createServerFn({ method: "POST" })
     };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin.from(TABLE)
-      .select("key_ciphertext, livemode").eq("user_id", context.userId).maybeSingle();
+      .select("key_ciphertext, livemode").eq("user_id", ownerId).maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };
     const r = row as { key_ciphertext: string; livemode: boolean };
 
-    const cached = await readLifetimeCache(context.userId);
+    const cached = await readLifetimeCache(ownerId);
     if (cached && cached.currency && cached.livemode === r.livemode) {
       // Show the stored total at once; a stale one is refreshed in the background.
       return {
@@ -233,7 +238,7 @@ export const getStripeLifetimeRevenue = createServerFn({ method: "POST" })
     const { StripeError } = await import("./stripe-api.server");
     const key = await decryptStripeKey(r.key_ciphertext);
     try {
-      const summary = await recomputeLifetimeTotals(context.userId, key, r.livemode);
+      const summary = await recomputeLifetimeTotals(ownerId, key, r.livemode);
       return { connected: true as const, livemode: r.livemode, summary, stale: false as const };
     } catch (e) {
       if (e instanceof StripeError && (e.status === 401 || e.status === 403)) {
@@ -248,15 +253,16 @@ export const refreshStripeLifetimeRevenue = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertApproved(context.supabase);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin.from(TABLE)
-      .select("key_ciphertext, livemode").eq("user_id", context.userId).maybeSingle();
+      .select("key_ciphertext, livemode").eq("user_id", ownerId).maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { ok: false as const };
     const r = row as { key_ciphertext: string; livemode: boolean };
     const { decryptStripeKey } = await import("./stripe-crypto.server");
     const key = await decryptStripeKey(r.key_ciphertext);
-    await recomputeLifetimeTotals(context.userId, key, r.livemode);
+    await recomputeLifetimeTotals(ownerId, key, r.livemode);
     return { ok: true as const };
   });
 
@@ -274,6 +280,7 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertApproved(context.supabase);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe");
     const now = Math.floor(Date.now() / 1000);
     const to = Math.min(data.to, now);
     const invalid = validateRange(data.from, to, now);
@@ -283,7 +290,7 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
     const { data: row, error } = await supabaseAdmin
       .from(TABLE)
       .select("key_ciphertext, livemode, updated_at")
-      .eq("user_id", context.userId)
+      .eq("user_id", ownerId)
       .maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };
@@ -296,7 +303,7 @@ export const getStripeSalesHistory = createServerFn({ method: "POST" })
     const key = await decryptStripeKey(r.key_ciphertext);
     try {
       const [{ sales, truncated }, failed] = await Promise.all([
-        cachedStripeSales(context.userId, r.updated_at, key, data.from, to, reader),
+        cachedStripeSales(ownerId, r.updated_at, key, data.from, to, reader),
         reader.fetchDeclines(key, data.from, to).catch((e) => { console.error("declines", e); return null; }),
       ]);
       const summary = summarizeSales(sales);
@@ -323,11 +330,12 @@ export const getStripeHealth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertApproved(context.supabase);
+    const { ownerId } = await (await import("./group-integrations.server")).integrationOwner(context.userId, "stripe");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin
       .from(TABLE)
       .select("key_ciphertext, account_name, livemode")
-      .eq("user_id", context.userId)
+      .eq("user_id", ownerId)
       .maybeSingle();
     if (error) throw new Error((error as any).message);
     if (!row) return { connected: false as const };

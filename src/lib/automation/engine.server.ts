@@ -72,7 +72,9 @@ export async function evaluateAutomationRule(admin: Db, inputRule: AutomationRul
   const { level, wantActive } = automationApplyToLevel(rule.apply_to);
   const { from, to } = automationPeriodRange(rule.period);
   const { fetchMetaCampaignRows } = await import("@/lib/meta/campaign-data.server");
-  const fetched = await fetchMetaCampaignRows(rule.user_id, { level, from, to, adAccountIds: rule.ad_account_ids });
+  // A member without their own Meta connection runs rules through the one shared by their group.
+  const { ownerId: metaOwnerId } = await (await import("@/lib/group-integrations.server")).integrationOwner(rule.user_id, "meta");
+  const fetched = await fetchMetaCampaignRows(metaOwnerId, { level, from, to, adAccountIds: rule.ad_account_ids });
   const nameFilter = rule.name_filter?.trim().toLowerCase();
   let candidates = fetched.rows.filter((row) => automationStatusMatches(row.status, wantActive) && (!nameFilter || row.name.toLowerCase().includes(nameFilter)));
   if (!candidates.length) return { objectsEvaluated: 0, affected: [], result: "no_match" };
@@ -170,7 +172,7 @@ export async function evaluateAutomationRule(admin: Db, inputRule: AutomationRul
       affected.push({ ...base, error: error instanceof Error ? error.message : "Falha ao atualizar na Meta" });
     }
   }
-  if (!simulate && applied) await admin.from("student_meta_reports").delete().eq("user_id", rule.user_id).like("cache_key", "rows:%");
+  if (!simulate && applied) await admin.from("student_meta_reports").delete().eq("user_id", metaOwnerId).like("cache_key", "rows:%");
   const successful = affected.filter((object) => !object.error).length;
   return {
     objectsEvaluated: fetched.rows.length,

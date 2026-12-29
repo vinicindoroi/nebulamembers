@@ -77,10 +77,12 @@ export function StripeConnectCard() {
               Chave ••••{c.key_last4} · {c.livemode ? "modo real" : "modo teste"} · desde {new Date(c.connected_at).toLocaleDateString("pt-BR")}
             </div>
           </div>
-          <button onClick={() => setEditing(true)} disabled={busy} className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted/50 transition">Trocar chave</button>
-          <button onClick={remove} disabled={busy} className="text-xs px-3 py-1.5 rounded-lg border border-border text-destructive hover:bg-destructive/10 transition inline-flex items-center gap-1.5">
-            <Unplug className="h-3.5 w-3.5" /> Desconectar
-          </button>
+          {c.shared ? <span className="text-xs text-muted-foreground">Compartilhada pelo seu grupo{c.ownerName ? ` · conectada por ${c.ownerName}` : ""}</span> : <>
+            <button onClick={() => setEditing(true)} disabled={busy} className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted/50 transition">Trocar chave</button>
+            <button onClick={remove} disabled={busy} className="text-xs px-3 py-1.5 rounded-lg border border-border text-destructive hover:bg-destructive/10 transition inline-flex items-center gap-1.5">
+              <Unplug className="h-3.5 w-3.5" /> Desconectar
+            </button>
+          </>}
         </div>
       ) : (
         <>

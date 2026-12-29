@@ -45,3 +45,5 @@
 - [x] Modo apresentação por ?apresentationmode: desfoque dos dados sensíveis e conferência da navegação
 
 - [x] Criar retrospectiva anual de 2026 no Dashboard e conferir exportação PNG.
+
+- [x] Compartilhar Stripe e Meta conectadas com todo o grupo (ver e editar campanhas; só quem conectou desconecta)

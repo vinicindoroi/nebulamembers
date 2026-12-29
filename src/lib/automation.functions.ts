@@ -138,7 +138,7 @@ export const setAutomationSettings = createServerFn({ method: "POST" }).middlewa
 export const listAutomationAccounts = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   await approvedAutomation(context.supabase);
   const { loadProfiles } = await import("./meta/profiles.server");
-  const { profiles } = await loadProfiles(context.userId);
+  const { profiles } = await loadProfiles((await (await import("./group-integrations.server")).integrationOwner(context.userId, "meta")).ownerId);
   const seen = new Set<string>();
   return profiles.flatMap((profile) => profile.accounts).filter((account) => account.enabled && !seen.has(account.id) && seen.add(account.id)).map((account) => ({ id: account.id, name: account.name }));
 });
