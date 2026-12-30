@@ -87,6 +87,20 @@ const PixIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
+// Chat funnel icon - conversation bubbles (incoming, outgoing, typing)
+const ChatFunnelIcon = ({ className }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    {/* Incoming bubble */}
+    <path d="M3 4.5h9a1.5 1.5 0 011.5 1.5v3a1.5 1.5 0 01-1.5 1.5H6.5L4 12.5v-2h-1a1.5 1.5 0 01-1.5-1.5v-3A1.5 1.5 0 013 4.5z" />
+    {/* Outgoing bubble */}
+    <path d="M21 11.5h-7a1.5 1.5 0 00-1.5 1.5v2.5a1.5 1.5 0 001.5 1.5h4.5l2.5 2v-2h0a1.5 1.5 0 001.5-1.5V13a1.5 1.5 0 00-1.5-1.5z" />
+    {/* Typing dots */}
+    <circle cx="5.5" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="7.5" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+    <circle cx="9.5" cy="7.5" r="0.6" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 // Quiz funnel icon - horizontal connected steps
 const QuizFunnelIcon = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -319,6 +333,7 @@ export const iconMap: Record<string, LucideIcon | React.ComponentType<{ classNam
   'affiliates': Handshake,
   'webinar': Tv,
   'quiz': QuizFunnelIcon,
+  'chat-funnel': ChatFunnelIcon,
   'vsl': VslIcon,
   'presell': ScrollText,
   'webhook': Webhook,
@@ -377,6 +392,7 @@ export const categoryMap: Record<string, 'traffic' | 'page' | 'action' | 'paymen
   'affiliates': 'traffic',
   'webinar': 'page',
   'quiz': 'page',
+  'chat-funnel': 'page',
   'vsl': 'page',
   'presell': 'page',
   'webhook': 'automation',
@@ -1385,6 +1401,7 @@ export const funnelElements = {
     { type: 'members-area', label: 'Área de Membros', icon: GraduationCap },
     { type: 'webinar', label: 'Webinário', icon: Tv },
     { type: 'quiz', label: 'Quiz', icon: QuizFunnelIcon },
+    { type: 'chat-funnel', label: 'Funil Chat', icon: ChatFunnelIcon },
     { type: 'vsl', label: 'VSL', icon: VslIcon },
     { type: 'presell', label: 'Presell', icon: ScrollText },
     { type: 'form', label: 'Formulário', icon: ClipboardList },
