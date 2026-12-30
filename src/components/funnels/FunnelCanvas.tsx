@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, useEffect } from 'react';
+import { snapMovedNodes } from '@/lib/funnel-snap';
 import { cn } from '@/lib/utils';
 import {
   ReactFlow,
@@ -815,154 +816,86 @@ export function FunnelCanvas({ funnel, onSave, isSaving, onRegisterFlush, presen
     [nodes]
   );
 
+  // Absolute target position of every moved node for the current snap (dragged node, other
+  // selected nodes and group members). Absolute, so re-applying it on drag stop is idempotent.
+  const snapTargetsRef = useRef<Map<string, { x: number; y: number }> | null>(null);
+
   const onNodeDrag = useCallback(
     (event: React.MouseEvent, draggedNode: Node, draggedNodes: Node[]) => {
-      const draggedNodeIds = new Set(draggedNodes.map(n => n.id));
       const draggedData = draggedNode.data as FunnelNodeData;
       const groupId = draggedData.groupId;
 
+      // Where each moved node is right now, before any magnetic snap. Selected nodes come from
+      // React Flow; group members that are not selected follow the grabbed node's delta.
+      const current = new Map<string, { x: number; y: number }>();
+      draggedNodes.forEach((n) => current.set(n.id, { ...n.position }));
+      current.set(draggedNode.id, { ...draggedNode.position });
       if (groupId && isDraggingGroupRef.current) {
-        nodes
-          .filter(n => (n.data as FunnelNodeData).groupId === groupId)
-          .forEach(n => draggedNodeIds.add(n.id));
+        const start = dragStartPositionsRef.current.get(draggedNode.id);
+        if (start) {
+          const dx = draggedNode.position.x - start.x;
+          const dy = draggedNode.position.y - start.y;
+          dragStartPositionsRef.current.forEach((pos, id) => {
+            if (!current.has(id)) current.set(id, { x: pos.x + dx, y: pos.y + dy });
+          });
+        }
       }
+      const movedIds = new Set(current.keys());
 
-      // Ctrl held = free movement, no snapping
+      // Ctrl held = free movement, no snapping (the group still moves together)
       if (event.ctrlKey || event.metaKey) {
         setHelperLines({ horizontal: null, vertical: null });
         snapPositionRef.current = { x: null, y: null };
+        snapTargetsRef.current = current;
+        if (movedIds.size > draggedNodes.length) {
+          setNodes((nds) => nds.map((node) => {
+            const target = current.get(node.id);
+            return target && !draggedNodes.some((d) => d.id === node.id) ? { ...node, position: target } : node;
+          }));
+        }
         return;
       }
 
-      const draggedWidth = draggedNode.measured?.width ?? 160;
-      const draggedHeight = draggedNode.measured?.height ?? 80;
-      const draggedCenterX = draggedNode.position.x + draggedWidth / 2;
-      const draggedCenterY = draggedNode.position.y + draggedHeight / 2;
+      const { targets, guideX, guideY } = snapMovedNodes(
+        { id: draggedNode.id, position: draggedNode.position, width: draggedNode.measured?.width, height: draggedNode.measured?.height },
+        current,
+        nodes.map((n) => ({ id: n.id, position: n.position, width: n.measured?.width, height: n.measured?.height })),
+        SNAP_THRESHOLD,
+      );
+      setHelperLines({ horizontal: guideY, vertical: guideX });
+      snapPositionRef.current = { x: guideX, y: guideY };
+      snapTargetsRef.current = targets;
+      const grabbedTarget = targets.get(draggedNode.id)!;
+      const dx = grabbedTarget.x - draggedNode.position.x;
+      const dy = grabbedTarget.y - draggedNode.position.y;
 
-      let snapX: number | null = null;
-      let snapY: number | null = null;
-      let helperLineX: number | null = null;
-      let helperLineY: number | null = null;
-
-      // Check if any dragged node is in a group - if so, add all group members to draggedNodes
-      if (groupId && isDraggingGroupRef.current) {
-        // Get all nodes in the same group
-        const groupNodes = nodes.filter(n => (n.data as FunnelNodeData).groupId === groupId);
-        groupNodes.forEach(n => draggedNodeIds.add(n.id));
-        
-        // Calculate delta from the INITIAL position (stored at drag start)
-        const initialPosition = dragStartPositionsRef.current.get(draggedNode.id);
-        if (initialPosition) {
-          const deltaX = draggedNode.position.x - initialPosition.x;
-          const deltaY = draggedNode.position.y - initialPosition.y;
-          
-          // Move all group nodes together based on their initial positions
-          setNodes((nds) =>
-            nds.map((node) => {
-              if (node.id === draggedNode.id) return node; // Already moved by React Flow
-              const nodeInitialPos = dragStartPositionsRef.current.get(node.id);
-              if ((node.data as FunnelNodeData).groupId === groupId && nodeInitialPos) {
-                return {
-                  ...node,
-                  position: {
-                    x: nodeInitialPos.x + deltaX,
-                    y: nodeInitialPos.y + deltaY,
-                  },
-                };
-              }
-              return node;
-            })
-          );
-        }
+      const needsWrite = dx !== 0 || dy !== 0 || movedIds.size > draggedNodes.length;
+      if (needsWrite) {
+        setNodes((nds) => nds.map((node) => {
+          const target = targets.get(node.id);
+          return target ? { ...node, position: target } : node;
+        }));
       }
-
-      nodes.forEach((node) => {
-        // Skip if this node is being dragged
-        if (draggedNodeIds.has(node.id)) return;
-
-        const nodeWidth = node.measured?.width ?? 160;
-        const nodeHeight = node.measured?.height ?? 80;
-        const nodeCenterX = node.position.x + nodeWidth / 2;
-        const nodeCenterY = node.position.y + nodeHeight / 2;
-
-        // Check horizontal center alignment (priority)
-        if (snapX === null && Math.abs(draggedCenterX - nodeCenterX) < SNAP_THRESHOLD) {
-          snapX = nodeCenterX - draggedWidth / 2;
-          helperLineX = nodeCenterX;
-        }
-
-        // Check vertical center alignment (priority)
-        if (snapY === null && Math.abs(draggedCenterY - nodeCenterY) < SNAP_THRESHOLD) {
-          snapY = nodeCenterY - draggedHeight / 2;
-          helperLineY = nodeCenterY;
-        }
-
-        // Check left edge alignment (only if center didn't snap)
-        if (snapX === null && Math.abs(draggedNode.position.x - node.position.x) < SNAP_THRESHOLD) {
-          snapX = node.position.x;
-          helperLineX = node.position.x;
-        }
-
-        // Check top edge alignment (only if center didn't snap)
-        if (snapY === null && Math.abs(draggedNode.position.y - node.position.y) < SNAP_THRESHOLD) {
-          snapY = node.position.y;
-          helperLineY = node.position.y;
-        }
-      });
-
-      setHelperLines({ horizontal: helperLineY, vertical: helperLineX });
-      
-      // Store snap position and apply immediately during drag
-      snapPositionRef.current = { x: snapX, y: snapY };
-      
-      // Apply snap position immediately while dragging
-      if (snapX !== null || snapY !== null) {
-        setNodes((nds) =>
-          nds.map((node) => {
-            if (node.id === draggedNode.id) {
-              return {
-                ...node,
-                position: {
-                  x: snapX !== null ? snapX : draggedNode.position.x,
-                  y: snapY !== null ? snapY : draggedNode.position.y,
-                },
-              };
-            }
-            return node;
-          })
-        );
-      }
-
     },
     [nodes, setNodes]
   );
 
   const onNodeDragStop = useCallback(
-    (_: React.MouseEvent, draggedNode: Node, _draggedNodes: Node[]) => {
+    (_: React.MouseEvent, _draggedNode: Node, _draggedNodes: Node[]) => {
       setHelperLines({ horizontal: null, vertical: null });
-      
-      // Apply the snap position on drag stop to ensure it sticks
-      const { x: snapX, y: snapY } = snapPositionRef.current;
-      if (snapX !== null || snapY !== null) {
-        setNodes((nds) =>
-          nds.map((node) => {
-            if (node.id === draggedNode.id) {
-              return {
-                ...node,
-                position: {
-                  x: snapX !== null ? snapX : node.position.x,
-                  y: snapY !== null ? snapY : node.position.y,
-                },
-              };
-            }
-            return node;
-          })
-        );
-      }
-      
-      // Reset snap position ref
-      snapPositionRef.current = { x: null, y: null };
 
+      // Re-apply the last absolute targets so React Flow's final (unsnapped) positions don't win,
+      // for every moved node at once.
+      const targets = snapTargetsRef.current;
+      if (targets && targets.size) {
+        setNodes((nds) => nds.map((node) => {
+          const target = targets.get(node.id);
+          return target ? { ...node, position: target } : node;
+        }));
+      }
+
+      snapPositionRef.current = { x: null, y: null };
+      snapTargetsRef.current = null;
     },
     [setNodes]
   );

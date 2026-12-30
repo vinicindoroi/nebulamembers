@@ -11,6 +11,7 @@
 - Mount the shared edge shader only after hydration in the member shell; read its palette from semantic CSS tokens, cap rendering at 30fps, and pause hidden/reduced-motion animation to keep every tab consistent and lightweight.
 
 - Scope funnel-editor visual rules under `.funnel-studio`, but inherit the platform's semantic colors and Plus Jakarta Sans typography so the workspace stays visually consistent.
+- Funnel magnetic snapping lives in the pure src/lib/funnel-snap.ts (tests/funnel-snap.mjs): only the grabbed node is compared to static nodes, and every moved node (multi-selection and group members) gets the same whole-pixel shift as absolute targets, re-applied on drag stop, so moving several nodes never breaks their alignment.
 - Route funnel connections between perpendicular anchors with corner-aware cubic curves so branches bend concavely toward their destination.
 - Keep existing funnel connection anchors fixed when nodes move; users reposition anchors manually.
 - Store member classification tags and assignments in separate admin-only RLS tables; tags must never grant access or become editable through student profiles.
